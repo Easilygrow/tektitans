@@ -1,0 +1,53 @@
+const router = require('express').Router();
+const { Job, Question, Company } = require('../models');
+const { ah } = require('../utils/http');
+const { optionalAuth } = require('../middleware/auth');
+const { computeMatch } = require('../utils/match');
+
+const live = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: new Date() } }] });
+
+// GET /api/meta/home — landing page data (real counts only, no marketing numbers)
+router.get('/home', optionalAuth, ah(async (req, res) => {
+  const latest = await Job.find(live()).sort({ plan: -1, createdAt: -1 }).limit(6).populate('company', 'name type city');
+  const topCompanies = await Job.aggregate([
+    { $match: live() },
+    { $group: { _id: '$company', jobs: { $sum: 1 } } },
+    { $sort: { jobs: -1 } },
+    { $limit: 8 },
+    { $lookup: { from: 'companies', localField: '_id', foreignField: '_id', as: 'company' } },
+    { $unwind: '$company' },
+    { $project: { _id: 0, id: '$company._id', name: '$company.name', verification: '$company.verification', jobs: 1 } }
+  ]);
+  const popularSkills = await Job.aggregate([
+    { $match: live() }, { $unwind: '$skills' }, { $group: { _id: '$skills', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }
+  ]);
+  const testSkills = await Question.aggregate([{ $match: { status: 'active' } }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
+  const u = req.user;
+  res.json({
+    latest: latest.map((j) => {
+      const m = u && u.role === 'candidate' ? computeMatch(j, u) : null;
+      return { ...j.toObject(), match: m ? m.match : null, qualifies: m ? m.qualifies : null };
+    }),
+    topCompanies,
+    popularSkills: popularSkills.map((s) => s._id),
+    testSkills: testSkills.map((s) => s._id)
+  });
+}));
+
+router.get('/skills', ah(async (_req, res) => {
+  const [jobSkills, testSkills, locations] = await Promise.all([
+    Job.distinct('skills', { status: 'approved' }),
+    Question.distinct('skill', { status: 'active' }),
+    Job.distinct('location', { status: 'approved' })
+  ]);
+  res.json({ jobSkills: jobSkills.sort(), testSkills: testSkills.sort(), locations: locations.sort() });
+}));
+
+router.get('/companies/:id', ah(async (req, res) => {
+  const company = await Company.findById(req.params.id).select('name website about city industry size type verification');
+  if (!company) return res.status(404).json({ error: 'Company not found' });
+  const jobs = await Job.find({ company: company._id, ...live() }).sort({ createdAt: -1 });
+  res.json({ company, jobs });
+}));
+
+module.exports = router;

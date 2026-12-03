@@ -1,0 +1,39 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, tokenStore } from './client';
+
+const AuthCtx = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!tokenStore.get()) { setUser(null); setReady(true); return null; }
+    try { const { user: u } = await api('/auth/me'); setUser(u); return u; }
+    catch { tokenStore.set(null); setUser(null); return null; }
+    finally { setReady(true); }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    const onLogout = () => setUser(null);
+    window.addEventListener('portal:logout', onLogout);
+    return () => window.removeEventListener('portal:logout', onLogout);
+  }, []);
+
+  const login = useCallback(async (email, password, role) => {
+    const { token, user: u } = await api('/auth/login', { method: 'POST', body: { email, password, role } });
+    tokenStore.set(token); setUser(u); return u;
+  }, []);
+  const register = useCallback(async (data) => {
+    const { token, user: u } = await api('/auth/register', { method: 'POST', body: data });
+    tokenStore.set(token); setUser(u); return u;
+  }, []);
+  const logout = useCallback(() => { tokenStore.set(null); setUser(null); }, []);
+
+  const value = useMemo(() => ({ user, ready, login, register, logout, refresh, setUser }), [user, ready, login, register, logout, refresh]);
+  return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+}
+
+export const useAuth = () => useContext(AuthCtx);
+export const homeFor = (u) => (!u ? '/' : u.role === 'superadmin' ? '/admin' : u.role === 'employer' ? '/employer' : '/candidate');

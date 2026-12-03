@@ -1,0 +1,50 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { useApi } from '../../api/hooks';
+import { api, qs } from '../../api/client';
+import { Empty, ErrorBox, Icon, Pager, Spinner, Status, Steps, usePaged, useToast } from '../../components/ui';
+import { date } from '../../utils';
+
+const FILTERS = ['', 'applied', 'shortlisted', 'interview', 'offer', 'rejected'];
+
+export default function Applications() {
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') || '';
+  const { data, loading, error, reload } = useApi(`/candidate/applications${qs({ status })}`);
+  const toast = useToast();
+  const paged = usePaged(data?.items, { resetKey: status });
+  const total = data ? Object.values(data.counts).reduce((a, b) => a + b, 0) : 0;
+
+  async function withdraw(id) {
+    if (!window.confirm('Withdraw this application?')) return;
+    try { await api(`/candidate/applications/${id}`, { method: 'DELETE' }); toast('Application withdrawn'); reload(); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  return (
+    <div className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-20)' }}>
+      <div className="stack-6">
+        <div className="page-head"><div><h1 className="pw-h2">My applications</h1><p className="pw-support">Track every job you have applied to.</p></div><Link className="pw-btn pw-btn--primary" to="/jobs">Find more jobs</Link></div>
+        <div className="chips" role="group" aria-label="Filter by status">
+          {FILTERS.map((s) => <button key={s || 'all'} className="chip" aria-pressed={status === s} onClick={() => setParams(s ? { status: s } : {})} style={{ textTransform: 'capitalize' }}>{s || 'All'} · {s ? data?.counts?.[s] || 0 : total}</button>)}
+        </div>
+        <ErrorBox error={error} onRetry={reload} />
+        {loading && !data ? <Spinner /> : data && !data.items.length ? <div className="pw-card"><Empty title="Nothing here yet" text="Applications with this status will appear here." /></div> : (
+          <div className="stack-4">
+            {paged.items.map((a) => (
+              <article key={a._id} className="pw-card" style={{ gap: 'var(--space-4)' }}>
+                <div className="row-between" style={{ alignItems: 'flex-start' }}>
+                  <div className="cell-title"><Link to={`/jobs/${a.job?._id}`} style={{ color: 'var(--ink)', fontWeight: 600, fontSize: 18, textDecoration: 'none' }}>{a.job?.title || 'Job removed'}</Link><span>{a.job?.company?.name} · {a.job?.location} · applied {date(a.createdAt)}</span></div>
+                  <Status value={a.status} />
+                </div>
+                <Steps app={a} />
+                {a.status === 'interview' && a.interviewAt && <div className="callout"><Icon name="calendar" />Interview on {new Date(a.interviewAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{a.interviewNote ? ` · ${a.interviewNote}` : ''}</div>}
+                {a.status === 'applied' && <div><button className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => withdraw(a._id)}>Withdraw</button></div>}
+              </article>
+            ))}
+            <Pager {...paged.pager} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
