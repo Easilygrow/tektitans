@@ -76,7 +76,6 @@ jobs:
             pm2 restart tektitans-api --update-env"
 
       - name: Upload client build
-        env:
         run: |
           rsync -az --delete -e "ssh -i ~/.ssh/deploy_key" dist/ ubuntu@"$HOST":/opt/tektitans/client/dist/
 
