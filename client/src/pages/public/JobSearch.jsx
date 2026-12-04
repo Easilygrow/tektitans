@@ -10,13 +10,15 @@ import { Empty, ErrorBox, Pager, Spinner, Switch } from '../../components/ui';
 const MODES = [['onsite', 'On-site'], ['hybrid', 'Hybrid'], ['remote', 'Remote']];
 const SALARY = [['', 'Any salary'], ['300000', '₹3 LPA+'], ['400000', '₹4 LPA+'], ['600000', '₹6 LPA+']];
 const POSTED = [['', 'Any time'], ['1', 'Last 24 hours'], ['7', 'Last 7 days'], ['30', 'Last 30 days']];
+const PAGE_SIZE = 6;
 const CTYPES = [['', 'Any company'], ['startup', 'Startup'], ['product', 'Product'], ['service', 'IT services'], ['mnc', 'MNC']];
 
 export default function JobSearch() {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const p = Object.fromEntries(params.entries());
-  const limit = Number(p.limit) || 12;
+  const limit = PAGE_SIZE;
+  delete p.limit; // older links may still carry a page size
   const query = useMemo(() => qs({ ...p, limit }), [params]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data, loading, error, reload } = useApi(`/jobs${query}`);
   const meta = useApi('/meta/skills');
@@ -48,7 +50,7 @@ export default function JobSearch() {
             <select id="f-ct" className="chip" value={p.companyType || ''} onChange={(e) => update({ companyType: e.target.value })}>{CTYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             <label className="sr-only" htmlFor="f-date">Date posted</label>
             <select id="f-date" className="chip" value={p.postedWithin || ''} onChange={(e) => update({ postedWithin: e.target.value })}>{POSTED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            {Object.keys(p).some((k) => k !== 'sort' && k !== 'limit') && <button className="chip" onClick={() => setParams(p.limit ? { limit: p.limit } : {})}>Clear all</button>}
+            {Object.keys(p).some((k) => k !== 'sort' && k !== 'page') && <button className="chip" onClick={() => setParams({})}>Clear all</button>}
           </div>
           <div className="row">
             {user?.role === 'candidate'
@@ -64,11 +66,11 @@ export default function JobSearch() {
         <ErrorBox error={error} onRetry={reload} />
         {loading && !data && <Spinner />}
         {data && !data.items.length && (
-          <Empty title="No jobs match these filters" text={p.qualifyOnly ? 'Take a skill test to unlock more jobs, or turn off the qualify filter.' : 'Try removing a filter or searching a broader skill.'}
+          <Empty title="No jobs match these filters" text={p.qualifyOnly ? 'Take a skill test to qualify for more jobs, or turn off the qualify filter.' : 'Try removing a filter or searching a broader skill.'}
             action={p.qualifyOnly && <Link className="pw-btn pw-btn--primary" to="/candidate/tests">Take a skill test</Link>} />
         )}
         <div className="pw-grid pw-grid--3" style={{ opacity: loading ? 0.6 : 1 }}>{data?.items.map((j) => <JobCard key={j._id} job={j} />)}</div>
-        {data && <Pager page={data.page} total={data.total} limit={limit} sizes={[12, 24, 48]} onPage={(n) => { update({ page: String(n) }); window.scrollTo(0, 0); }} onLimit={(n) => update({ limit: n === 12 ? '' : String(n) })} />}
+        {data && data.total > PAGE_SIZE && <Pager page={data.page} total={data.total} limit={limit} onPage={(n) => { update({ page: String(n) }); window.scrollTo(0, 0); }} />}
       </div>
     </section>
   );

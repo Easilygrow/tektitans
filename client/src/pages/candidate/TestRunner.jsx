@@ -9,6 +9,7 @@ const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 
 export default function TestRunner() {
   const [params] = useSearchParams();
   const skill = params.get('skill') || '';
+  const applyJob = params.get('applyJob') || ''; // set when the test was opened from a job's Apply button
   const nav = useNavigate();
   const [attempt, setAttempt] = useState(null);
   const [answers, setAnswers] = useState([]);
@@ -48,9 +49,19 @@ export default function TestRunner() {
     try {
       const r = await api(`/tests/${attempt._id}/submit`, { method: 'POST', body: { answers: answers.map((a) => (a === null ? -1 : a)) } });
       try { sessionStorage.removeItem(`test_${attempt._id}`); } catch { /* ignore */ }
-      nav(`/candidate/tests/result/${r.resultId}`, { replace: true, state: { badgeEarned: r.badgeEarned } });
+      // Started from a job's Apply button: send the application now (the score is already on the profile).
+      let apply = null;
+      if (applyJob) {
+        try { await api(`/jobs/${applyJob}/apply`, { method: 'POST', body: {} }); apply = { status: 'applied', jobId: applyJob }; }
+        catch (e) {
+          apply = e.details?.needsTest ? { status: 'next', jobId: applyJob, skill: e.details.needsTest }
+            : e.status === 409 ? { status: 'applied', jobId: applyJob }
+              : { status: 'error', jobId: applyJob, message: e.message };
+        }
+      }
+      nav(`/candidate/tests/result/${r.resultId}`, { replace: true, state: { badgeEarned: r.badgeEarned, apply } });
     } catch (e) { submitted.current = false; setSubmitting(false); setError(e); }
-  }, [attempt, answers, nav]);
+  }, [attempt, answers, nav, applyJob]);
 
   // Timer
   useEffect(() => {

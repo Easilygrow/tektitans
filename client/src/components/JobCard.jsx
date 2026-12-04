@@ -4,12 +4,14 @@ import { Icon, LogoTile, MatchMeter, useToast } from './ui';
 import { ago, ctcRange, expRange, modeLabel } from '../utils';
 import { api } from '../api/client';
 import { useAuth } from '../api/auth';
+import { useApply } from './useApply';
 
-export default function JobCard({ job, onChange }) {
+export default function JobCard({ job, onChange, variant }) {
   const { user } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const [saved, setSaved] = useState(!!job.saved);
+  const [applied, setApplied] = useState(!!job.applied);
   const isCandidate = user?.role === 'candidate';
   const needsScore = job.minScores?.length > 0;
 
@@ -19,9 +21,70 @@ export default function JobCard({ job, onChange }) {
     catch (e) { toast(e.message, 'error'); }
   }
 
-  const primary = !isCandidate || job.qualifies !== false
-    ? { to: `/jobs/${job._id}`, label: isCandidate ? 'Quick apply' : 'View job', cls: 'pw-btn--primary' }
-    : { to: `/candidate/tests?skill=${encodeURIComponent((job.matchBreakdown?.find((b) => !b.meets) || job.minScores?.[0] || {}).skill || '')}`, label: 'Take skill test', cls: 'pw-btn--secondary' };
+  // Apply follows the job's method: direct, test first, or the company website.
+  const { apply, busy: applying, dialog } = useApply(job, { onApplied: () => { setApplied(true); onChange?.(); } });
+  const external = job.applyMode === 'external';
+
+  const canApply = !user || isCandidate;
+  const actions = (
+    <>
+      {job.applyMode === 'test' && !applied && canApply && <span className="job-apply-note"><Icon name="badge" size={14} />Skill test before applying</span>}
+      <div className={`job-actions ${canApply ? '' : 'job-actions--single'}`}>
+        <Link className="pw-btn pw-btn--secondary pw-btn--sm job-actions__secondary" to={`/jobs/${job._id}`}>View details</Link>
+        {canApply && (applied
+          ? <button type="button" className="pw-btn pw-btn--sm job-actions__applied" disabled><Icon name="check" size={16} />Applied</button>
+          : <button type="button" className="pw-btn pw-btn--primary pw-btn--sm" onClick={apply} disabled={applying}
+              title={external ? 'Opens the company website in a new tab' : undefined}>
+              {applying ? 'Applying…' : external ? <>Apply on site<Icon name="external" size={15} /></> : 'Apply'}
+            </button>)}
+      </div>
+      {dialog}
+    </>
+  );
+
+  const saveBtn = user?.role !== 'employer' && user?.role !== 'superadmin' && (
+    <button className="icon-btn" aria-pressed={saved} aria-label={saved ? `Unsave ${job.title}` : `Save ${job.title}`} onClick={toggleSave}><Icon name="bookmark" size={18} /></button>
+  );
+
+  // Smallest card (home page): logo, title, company, one meta line, actions.
+  if (variant === 'mini') {
+    return (
+      <article className="jm">
+        <div className="jm__top">
+          <span className="jc__logo jm__logo" aria-hidden="true">{(job.company?.name || '?').trim()[0]?.toUpperCase()}</span>
+          <div className="jm__head">
+            <h3><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
+            <span>{job.company?.name}</span>
+          </div>
+          {saveBtn}
+        </div>
+        <p className="jm__meta"><Icon name="mapPin" size={13} />{job.location}<span aria-hidden="true">•</span>{expRange(job)}<span aria-hidden="true">•</span>{ctcRange(job)}</p>
+        {actions}
+      </article>
+    );
+  }
+
+  // Smaller card for dashboard lists: one meta line with icons and an outlined action.
+  if (variant === 'compact') {
+    return (
+      <article className="jc">
+        <div className="jc__top">
+          <span className="jc__logo" aria-hidden="true">{(job.company?.name || '?').trim()[0]?.toUpperCase()}</span>
+          <div className="jc__co"><strong>{job.company?.name}</strong><span>{ago(job.createdAt)}</span></div>
+          {saveBtn}
+        </div>
+        <h3 className="jc__title"><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
+        <ul className="jc__meta">
+          <li><Icon name="mapPin" size={15} />{job.location} · {modeLabel[job.workMode]}</li>
+          <li><Icon name="briefcase" size={15} />{expRange(job)}</li>
+          <li><Icon name="rupee" size={15} />{ctcRange(job)}</li>
+        </ul>
+        {job.skills?.length > 0 && <div className="jc__tags">{job.skills.slice(0, 3).map((s) => <span key={s} className="pill">{s}</span>)}</div>}
+        {isCandidate && <MatchMeter match={job.match} qualifies={job.qualifies} />}
+        {actions}
+      </article>
+    );
+  }
 
   return (
     <article className="pw-card job-card">
@@ -33,9 +96,7 @@ export default function JobCard({ job, onChange }) {
             <span className="pw-label" style={{ fontWeight: 500 }}>{ago(job.createdAt)}</span>
           </div>
         </div>
-        {user?.role !== 'employer' && user?.role !== 'superadmin' && (
-          <button className="icon-btn" aria-pressed={saved} aria-label={saved ? `Unsave ${job.title}` : `Save ${job.title}`} onClick={toggleSave}><Icon name="bookmark" size={18} /></button>
-        )}
+        {saveBtn}
       </div>
       <div className="stack-2" style={{ gap: 'var(--space-1)' }}>
         <h3 className="pw-h4" style={{ fontSize: 20 }}><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
@@ -47,7 +108,7 @@ export default function JobCard({ job, onChange }) {
         {needsScore && !isCandidate && <span className="pw-badge">Min score: {job.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}</span>}
       </div>
       {isCandidate && <div className="divider-top"><MatchMeter match={job.match} qualifies={job.qualifies} /></div>}
-      <Link className={`pw-btn ${primary.cls} pw-btn--block`} to={primary.to}>{primary.label}</Link>
+      {actions}
     </article>
   );
 }

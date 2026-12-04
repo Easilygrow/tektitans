@@ -63,7 +63,9 @@ export default function Auth({ mode }) {
             </div>
           )}
           <div className="field">
-            <label htmlFor="a-pass">Password</label>
+            {isLogin
+              ? <div className="row-between"><label htmlFor="a-pass">Password</label><Link className="fp-forgot" to="/forgot-password" state={{ email: f.email }}>Forgot password?</Link></div>
+              : <label htmlFor="a-pass">Password</label>}
             <input id="a-pass" className="input" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} required minLength={8} value={f.password} onChange={set('password')} />
             {!isLogin && <span className="hint">At least 8 characters.</span>}
           </div>

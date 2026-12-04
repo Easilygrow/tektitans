@@ -3,7 +3,7 @@ import { Icon } from '../../components/ui';
 
 const POINTS = [
   ['badge', 'Verified skill scores', 'Every candidate score comes from a timed, proctored test on the platform, not self-reported skills.'],
-  ['shield', 'Minimum score per job', 'Set Java 70, SQL 60 and only candidates who meet every minimum can apply.'],
+  ['shield', 'Minimum score per job', 'Set Java 70, SQL 60 and see at a glance which applicants meet every minimum.'],
   ['users', 'Applicant tracking built in', 'Move candidates through Applied → Shortlisted → Interview → Offer, in bulk, and export to CSV.'],
   ['search', 'Search pre-assessed talent', 'Find candidates by skill, score and city before you even post a job.']
 ];
@@ -27,7 +27,7 @@ export default function Employers() {
       <section className="pw-section pw-section--subtle">
         <div className="pw-container pw-section-inner">
           <div className="pw-heading-group pw-heading-group--center"><p className="pw-eyebrow">Plans</p><h2 className="pw-h2">Start free, upgrade for reach</h2></div>
-          <div className="pw-grid pw-grid--3 pw-pricing-grid">
+          <div className="pw-grid pw-grid--3 pw-pricing-grid" id="pricing" style={{ scrollMarginTop: 96 }}>
             {[['Basic', 'Free', 'Standard listing for 30 days', false], ['Standard', '[Price]', 'Higher placement in search', false], ['Featured', '[Price]', 'Top of search and home page', true]].map(([n, price, d, feat]) => (
               <article key={n} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
                 <div className="pw-plan__head"><div className="pw-plan__title-row"><h3 className="pw-h4">{n}</h3>{feat && <span className="pw-badge">Most visible</span>}</div><p className="pw-support">{d}</p></div>

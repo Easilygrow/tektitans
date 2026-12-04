@@ -16,16 +16,51 @@ const skillScoreSchema = new Schema(
   { _id: false }
 );
 
+const workExperienceSchema = new Schema(
+  {
+    company: { type: String, trim: true, required: true },
+    designation: { type: String, trim: true },
+    from: Number, // year
+    to: Number // year; empty means "present"
+  },
+  { _id: false }
+);
+
+const educationSchema = new Schema(
+  {
+    qualification: { type: String, trim: true },
+    institution: { type: String, trim: true },
+    specialization: { type: String, trim: true },
+    passingYear: Number
+  },
+  { _id: false }
+);
+
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, select: false },
+    passwordChangedAt: Date, // set on reset; login tokens issued before it stop working
+    // Forgot-password code: only a hash is stored. Never selected unless asked for.
+    resetOtp: {
+      type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
+      select: false
+    },
     role: { type: String, enum: ROLES, required: true },
     phone: { type: String, trim: true },
     status: { type: String, enum: ['active', 'blocked'], default: 'active' },
     // candidate profile
     city: String,
+    country: { type: String, default: 'India' },
+    state: String,
+    pinCode: String,
+    address: String,
+    githubUrl: String,
+    linkedinUrl: String,
+    workExperience: [workExperienceSchema],
+    // education[0] is the highest qualification; it is mirrored into degree / college / graduationYear
+    education: [educationSchema],
     degree: String,
     college: String,
     graduationYear: Number,
@@ -54,7 +89,7 @@ const userSchema = new Schema(
 userSchema.methods.profileCompleteness = function () {
   if (this.role !== 'candidate') return 100;
   const checks = [
-    !!this.name, !!this.phone, !!this.city, !!this.degree, !!this.college,
+    !!this.name, !!this.phone, !!this.city, !!this.state, !!this.address, !!this.degree, !!this.college,
     !!this.graduationYear, (this.skills || []).length > 0, !!this.projectLink,
     !!this.resumeUrl, (this.skillScores || []).length > 0
   ];
@@ -64,6 +99,8 @@ userSchema.methods.profileCompleteness = function () {
 userSchema.methods.toSafeJSON = function () {
   const o = this.toObject();
   delete o.password;
+  delete o.resetOtp;
+  delete o.passwordChangedAt;
   o.profileCompleteness = this.profileCompleteness();
   return o;
 };
@@ -109,7 +146,17 @@ const jobSchema = new Schema(
     openings: { type: Number, default: 1, min: 1 },
     deadline: Date,
     eligibility: String,
-    hiringProcess: String,
+    hiringProcess: String, // legacy free text; selectionSteps replaces it
+    employmentType: { type: String, enum: ['full-time', 'internship', 'contract', 'part-time'], default: 'full-time' },
+    joining: String, // e.g. "Within 30 days"
+    responsibilities: [String], // "What you'll do"
+    requirements: [String], // "What we're looking for"
+    perks: [String],
+    selectionSteps: [String], // e.g. ["Java test", "Technical round", "HR round", "Offer"]
+    // How candidates apply: 'direct' (one click), 'test' (skill test on minScores skills first), 'external' (company website).
+    // No default on purpose: older jobs without it are read through applyModeOf().
+    applyMode: { type: String, enum: ['direct', 'test', 'external'] },
+    applyUrl: { type: String, trim: true },
     screening: { type: String, enum: ['none', 'minScore', 'test'], default: 'none' },
     minScores: [minScoreSchema],
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },

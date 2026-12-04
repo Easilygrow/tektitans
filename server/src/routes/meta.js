@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { Job, Question, Company } = require('../models');
+const { Job, Question, Company, User } = require('../models');
 const { ah } = require('../utils/http');
 const { optionalAuth } = require('../middleware/auth');
 const { computeMatch } = require('../utils/match');
@@ -35,12 +35,17 @@ router.get('/home', optionalAuth, ah(async (req, res) => {
 }));
 
 router.get('/skills', ah(async (_req, res) => {
-  const [jobSkills, testSkills, locations] = await Promise.all([
+  const [jobSkills, testSkills, locations, candidateSkills] = await Promise.all([
     Job.distinct('skills', { status: 'approved' }),
     Question.distinct('skill', { status: 'active' }),
-    Job.distinct('location', { status: 'approved' })
+    Job.distinct('location', { status: 'approved' }),
+    // Skills candidates added themselves (via "Others"), so everyone can pick them. Blocked accounts are left out.
+    User.distinct('skills', { role: 'candidate', status: 'active' })
   ]);
-  res.json({ jobSkills: jobSkills.sort(), testSkills: testSkills.sort(), locations: locations.sort() });
+  res.json({
+    jobSkills: jobSkills.sort(), testSkills: testSkills.sort(), locations: locations.sort(),
+    candidateSkills: candidateSkills.filter((s) => s && s.length <= 40).sort()
+  });
 }));
 
 router.get('/companies/:id', ah(async (req, res) => {

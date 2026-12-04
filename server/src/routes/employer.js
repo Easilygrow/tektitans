@@ -8,7 +8,12 @@ const { spamCheck } = require('../utils/spam');
 
 router.use(requireAuth, requireRole('employer'));
 
-const JOB_FIELDS = ['title', 'description', 'location', 'workMode', 'ctcMin', 'ctcMax', 'experienceMin', 'experienceMax', 'openings', 'deadline', 'eligibility', 'hiringProcess', 'screening', 'plan'];
+const JOB_FIELDS = ['title', 'description', 'location', 'workMode', 'ctcMin', 'ctcMax', 'experienceMin', 'experienceMax', 'openings', 'deadline', 'eligibility', 'hiringProcess', 'screening', 'plan', 'employmentType', 'joining', 'applyMode', 'applyUrl'];
+const JOB_LISTS = ['responsibilities', 'requirements', 'perks', 'selectionSteps'];
+const EMPLOYMENT_TYPES = ['full-time', 'internship', 'contract', 'part-time'];
+// Accepts an array or one-item-per-line text; trims, drops blanks, caps count and length.
+const cleanList = (v, max = 12) => (Array.isArray(v) ? v : String(v || '').split('\n'))
+  .map((s) => String(s).replace(/^[\s•*-]+/, '').trim().slice(0, 200)).filter(Boolean).slice(0, max);
 
 async function myCompany(req) {
   const company = await Company.findById(req.user.company);
@@ -34,6 +39,22 @@ function readJobBody(body) {
   if (data.deadline === '') data.deadline = null;
   if (data.ctcMin !== undefined && data.ctcMax !== undefined && data.ctcMin > data.ctcMax) throw new HttpError(400, 'Minimum CTC cannot be more than maximum CTC');
   if (data.experienceMin !== undefined && data.experienceMax !== undefined && data.experienceMin > data.experienceMax) throw new HttpError(400, 'Minimum experience cannot be more than maximum');
+  for (const k of JOB_LISTS) if (body[k] !== undefined) data[k] = cleanList(body[k], k === 'selectionSteps' ? 8 : 12);
+  if (data.employmentType !== undefined && !EMPLOYMENT_TYPES.includes(data.employmentType)) throw new HttpError(400, 'Choose a valid employment type');
+  if (data.joining !== undefined) data.joining = String(data.joining).trim().slice(0, 60);
+  if (data.applyMode !== undefined) {
+    if (!['direct', 'test', 'external'].includes(data.applyMode)) throw new HttpError(400, 'Choose how candidates apply');
+    if (data.applyMode === 'external') {
+      data.applyUrl = String(data.applyUrl || '').trim();
+      if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(data.applyUrl) || data.applyUrl.length > 500) throw new HttpError(400, 'Enter the company application link, starting with https://');
+      data.screening = 'none';
+    } else {
+      data.applyUrl = '';
+      // Direct apply may still carry minimum scores, used only to highlight applicants.
+      data.screening = data.applyMode === 'test' ? 'test' : (data.minScores || []).length ? 'minScore' : 'none';
+    }
+    if (data.applyMode === 'test' && !(data.minScores || []).length) throw new HttpError(400, 'Add at least one skill test, or choose another way to apply');
+  }
   if (data.screening === 'none') data.minScores = [];
   if ((data.screening === 'minScore' || data.screening === 'test') && data.minScores && !data.minScores.length) throw new HttpError(400, 'Add at least one minimum skill score, or choose no screening');
   return data;

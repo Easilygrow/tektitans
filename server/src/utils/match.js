@@ -34,4 +34,9 @@ function computeMatch(job, user) {
   return { match, qualifies: match >= 60, breakdown };
 }
 
-module.exports = { computeMatch };
+// Older jobs have no applyMode: their "screening test" setting meant a test before applying.
+function applyModeOf(job) {
+  return job.applyMode || (job.screening === 'test' && (job.minScores || []).length ? 'test' : 'direct');
+}
+
+module.exports = { computeMatch, applyModeOf };

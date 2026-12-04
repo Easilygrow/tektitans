@@ -4,10 +4,12 @@ import { qs } from '../../api/client';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner } from '../../components/ui';
 import { date } from '../../utils';
+import { testRunUrl } from '../../components/useApply';
 
 export default function TestResult() {
   const { id } = useParams();
   const loc = useLocation();
+  const applyState = loc.state?.apply; // set when this test was taken as part of applying to a job
   const { data, loading, error } = useApi(`/tests/attempts/${id}`);
   const skill = data?.attempt.skill;
   const jobs = useApi(skill ? `/jobs${qs({ skills: skill, qualifyOnly: 'true', sort: 'match', limit: 3 })}` : null, [skill]);
@@ -22,7 +24,16 @@ export default function TestResult() {
     <div className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-20)' }}>
       <div className="stack-6">
         <div className="page-head"><div><p className="pw-label">{a.skill} test · {date(a.submittedAt)}</p><h1 className="pw-h2">Your result</h1></div><Link className="pw-btn pw-btn--secondary" to="/candidate/tests">Back to practice hub</Link></div>
-        {loc.state?.badgeEarned && <div className="callout"><Icon name="badge" /><span><strong>Verified badge earned.</strong> Your {a.skill} score of {a.score} is now on your profile and used to match you with jobs.</span></div>}
+        {applyState?.status === 'applied' && (
+          <div className="callout apply-result"><Icon name="check" /><span><strong>Application sent.</strong> Your {a.skill} score of {a.score} was shared with the employer.</span><Link className="pw-btn pw-btn--secondary pw-btn--sm" to={`/jobs/${applyState.jobId}`}>View job</Link></div>
+        )}
+        {applyState?.status === 'next' && (
+          <div className="callout apply-result"><Icon name="badge" /><span><strong>One more step.</strong> This job also asks for a {applyState.skill} test. Your application is sent when you submit it.</span><Link className="pw-btn pw-btn--primary pw-btn--sm" to={testRunUrl(applyState.skill, applyState.jobId)}>Start {applyState.skill} test</Link></div>
+        )}
+        {applyState?.status === 'error' && (
+          <div className="callout callout--danger apply-result" role="alert"><Icon name="alert" /><span><strong>Your application was not sent.</strong> {applyState.message}</span><Link className="pw-btn pw-btn--secondary pw-btn--sm" to={`/jobs/${applyState.jobId}`}>Back to job</Link></div>
+        )}
+        {loc.state?.badgeEarned &&<div className="callout"><Icon name="badge" /><span><strong>Verified badge earned.</strong> Your {a.skill} score of {a.score} is now on your profile and used to match you with jobs.</span></div>}
         {a.status === 'expired' && <div className="callout callout--muted">Time ran out before submission; answers saved up to that point were graded.</div>}
         <div className="tiles">
           <div className="tile"><span className="pw-label">Score</span><span className="tile__value">{a.score}<span className="pw-label" style={{ fontSize: 15 }}> / 100</span></span></div>

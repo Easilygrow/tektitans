@@ -19,3 +19,23 @@ export function stageReached(app) {
   const last = [...(app.history || [])].reverse().find((h) => h.status !== 'rejected');
   return last ? STAGES.indexOf(last.status) + 1 : 1;
 }
+
+// Shrinks a picked image to fit 256×256 and returns a JPEG data URL (keeps the user record small).
+export function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, 256 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file is not an image we can read')); };
+    img.src = url;
+  });
+}

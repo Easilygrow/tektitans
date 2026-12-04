@@ -5,6 +5,10 @@ import { api, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, useToast } from '../../components/ui';
 import { ctcRange, date } from '../../utils';
 
+const APPLY_LABEL = { direct: 'Direct', test: 'Skill test', external: 'Company site' };
+// Older jobs have no applyMode: a "screening test" meant test before applying.
+const applyModeOf = (j) => j.applyMode || (j.screening === 'test' && j.minScores?.length ? 'test' : 'direct');
+
 export default function AdminJobs() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
@@ -31,12 +35,13 @@ export default function AdminJobs() {
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data ? <Spinner /> : !data?.items.length ? <div className="pw-card"><Empty title="Queue is clear" text="No jobs with this status." /></div> : (
         <div className="pw-card"><div className="table-wrap"><table className="table" style={{ minWidth: 900 }}>
-          <thead><tr><th>Job</th><th>Company</th><th>Posted</th><th>Flags</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Job</th><th>Company</th><th>Posted</th><th>Apply via</th><th>Flags</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{data.items.map((j) => (
             <tr key={j._id}>
               <td><button className="cell-title" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit' }} onClick={() => setOpen(j)}><strong style={{ color: 'var(--accent)' }}>{j.title}</strong><span>{j.location} · {ctcRange(j)}</span></button></td>
               <td><div className="cell-title"><strong>{j.company?.name}</strong><span><Status value={j.company?.verification} /></span></div></td>
               <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(j.createdAt)}</td>
+              <td><span className="pill">{APPLY_LABEL[applyModeOf(j)]}</span></td>
               <td>{j.spamFlag ? <Status value="spam">Possible spam</Status> : <span className="muted">—</span>}</td>
               <td><Status value={j.status} /></td>
               <td><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
@@ -60,7 +65,12 @@ export default function AdminJobs() {
           <p className="pw-support">{open.company?.name} · {open.location} · {ctcRange(open)} · posted by {open.postedBy?.name} ({open.postedBy?.email})</p>
           <div className="chips">{open.skills.map((s) => <span key={s} className="tag">{s}</span>)}</div>
           <p className="prose">{open.description}</p>
-          {open.minScores?.length > 0 && <p className="pw-support">Minimum scores: {open.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}</p>}
+          <div className="callout callout--muted" style={{ flexDirection: 'column', gap: 'var(--space-1)' }}>
+            <strong>How candidates apply: {APPLY_LABEL[applyModeOf(open)]}</strong>
+            {applyModeOf(open) === 'test' && <span>Tests before applying: {open.minScores.map((m) => `${m.skill} (cutoff ${m.score})`).join(', ')}</span>}
+            {applyModeOf(open) === 'direct' && open.minScores?.length > 0 && <span>Minimum scores (highlight only): {open.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}</span>}
+            {applyModeOf(open) === 'external' && <span className="admin-url">Link: <a href={open.applyUrl} target="_blank" rel="noopener noreferrer">{open.applyUrl}</a>. Check it belongs to {open.company?.name} before approving.</span>}
+          </div>
         </Modal>
       )}
     </>

@@ -1,10 +1,112 @@
-import { useState } from 'react';
+import { useApply } from '../../components/useApply';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
-import { ErrorBox, Icon, LogoTile, MatchMeter, Spinner, Status, useToast } from '../../components/ui';
+import { ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
 import { STAGES, ago, ctcRange, date, expRange, modeLabel, stageReached } from '../../utils';
+
+export const EMPLOYMENT = { 'full-time': 'Full-time', internship: 'Internship', contract: 'Contract', 'part-time': 'Part-time' };
+
+// Older jobs only have free-text hiring process / eligibility; turn them into lists.
+const stepsOf = (job) => (job.selectionSteps?.length ? job.selectionSteps : String(job.hiringProcess || '').split(/→|->|\n|,/).map((s) => s.trim()).filter(Boolean));
+
+function Bullets({ items }) {
+  return <ul className="jd-list">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>;
+}
+
+const testSkillsOf = (job) => (job.minScores || []).map((m) => m.skill);
+export function applyMethodText(job) {
+  if (job.applyMode === 'external') return 'On the company website';
+  if (job.applyMode === 'test') return `Skill test first (${(job.minScores || []).map((m) => `${m.skill} ${m.score}+`).join(', ')})`;
+  return 'Direct apply';
+}
+
+function ScoreCard({ job, user, onApplied, id }) {
+  const isCandidate = user?.role === 'candidate';
+  const app = job.application;
+  const mode = job.applyMode;
+  const { apply, busy, dialog } = useApply(job, { onApplied });
+  const externalBtn = (
+    <>
+      <button type="button" className="pw-btn pw-btn--primary pw-btn--block" onClick={apply}>Apply on company website<Icon name="external" size={17} /></button>
+      <span className="jd-score__hint">Opens {job.company?.name || 'the company'}’s careers page in a new tab.</span>
+    </>
+  );
+  if (!user) {
+    return (
+      <section className="db-card">
+        <h2 className="jd-side-title">Apply for this job</h2>
+        {mode === 'external' ? externalBtn : <>
+          <p className="db-muted">Log in to see how your verified skill scores match this job{mode === 'test' ? ', take the required test' : ''} and apply.</p>
+          <Link className="pw-btn pw-btn--primary pw-btn--block" to="/login" state={{ from: `/jobs/${id}` }}>Log in to apply</Link>
+        </>}
+      </section>
+    );
+  }
+  if (!isCandidate) {
+    return (
+      <section className="db-card">
+        <h2 className="jd-side-title">How candidates apply</h2>
+        <p className="db-muted">{applyMethodText(job)}</p>
+        {mode === 'external' && job.applyUrl && <a className="db-more jd-url" href={job.applyUrl} target="_blank" rel="noopener noreferrer">{job.applyUrl}<Icon name="external" size={15} /></a>}
+      </section>
+    );
+  }
+  if (app) {
+    const n = stageReached(app);
+    return (
+      <section className="db-card">
+        <div className="row-between"><h2 className="jd-side-title">Your application</h2><Status value={app.status} /></div>
+        <ol className="jd-stages">
+          {STAGES.map((s, i) => {
+            const reached = i < n;
+            const rej = app.status === 'rejected' && i === n - 1;
+            return <li key={s} className={rej ? 'is-rejected' : reached ? 'is-on' : ''}><span />{s}</li>;
+          })}
+        </ol>
+        <p className="db-muted" style={{ fontSize: 13 }}>Applied {date(app.createdAt)}</p>
+        {app.status === 'interview' && app.interviewAt && <div className="callout"><Icon name="calendar" size={18} />Interview on {new Date(app.interviewAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{app.interviewNote ? ` · ${app.interviewNote}` : ''}</div>}
+      </section>
+    );
+  }
+
+  const required = (job.matchBreakdown || []).filter((b) => b.required);
+  const main = required[0];
+  const gap = required.find((b) => !b.meets); // only skills with an employer minimum have a test to suggest
+  const untested = testSkillsOf(job).filter((s) => !required.some((b) => b.skill === s && b.yours != null));
+  const value = main ? (main.yours ?? 0) : (job.match ?? 0);
+  const ok = main ? main.meets : job.qualifies !== false;
+  return (
+    <section className="db-card">
+      <span className="jd-score__label">{main ? `Your ${main.skill} skill score` : 'Your skill match'}</span>
+      <strong className="jd-score__value">{main && main.yours == null ? '—' : `${value}%`}</strong>
+      <div className={`jd-score__bar ${ok ? '' : 'is-low'}`}><span style={{ width: `${Math.max(2, value)}%` }} /></div>
+      <span className={`jd-score__state ${ok ? 'is-ok' : 'is-low'}`}>
+        <Icon name={ok ? 'check' : 'alert'} size={15} />
+        {main ? (ok ? `Meets the ${main.required}% cutoff` : main.yours == null ? `Needs a verified ${main.skill} score (${main.required}%+)` : `Below the ${main.required}% cutoff`) : (ok ? 'You can apply' : 'Add the listed skills to match')}
+      </span>
+      {required.length > 1 && (
+        <ul className="jd-score__more">
+          {required.slice(1).map((b) => <li key={b.skill}><span>{b.skill}</span><span>{b.yours ?? '—'} / {b.required}+</span><Icon name={b.meets ? 'check' : 'close'} size={14} /></li>)}
+        </ul>
+      )}
+      {mode === 'external' ? externalBtn : <>
+        {mode === 'test' && untested.length > 0 && (
+          <div className="callout jd-test-note"><Icon name="badge" size={18} /><span>This employer asks for a <strong>{untested.join(' and ')}</strong> {untested.length === 1 ? 'test' : 'tests'} before applying. Apply opens the test, and your application is sent when you submit it.</span></div>
+        )}
+        <button type="button" className="pw-btn pw-btn--primary pw-btn--block" onClick={apply} disabled={busy}>{busy ? 'Applying…' : 'Apply now'}</button>
+        {mode === 'direct' && gap && (
+          <Link className="pw-btn pw-btn--secondary pw-btn--block jd-test-btn" to={`/candidate/tests?skill=${encodeURIComponent(gap.skill)}`}>
+            <Icon name="badge" size={18} />Take {gap.skill} test <span className="jd-optional">Optional</span>
+          </Link>
+        )}
+        <span className="jd-score__hint">{mode === 'test' && untested.length ? 'Tests are timed. Find a quiet moment before you start.' : mode === 'direct' && gap ? 'Apply now, or take the test first: a verified score helps employers shortlist you.' : 'One tap. Your profile and verified scores are shared.'}</span>
+      </>}
+      {dialog}
+    </section>
+  );
+}
 
 export default function JobDetail() {
   const { id } = useParams();
@@ -12,114 +114,131 @@ export default function JobDetail() {
   const nav = useNavigate();
   const toast = useToast();
   const { data, loading, error, reload } = useApi(`/jobs/${id}`);
-  const [busy, setBusy] = useState(false);
 
   if (loading && !data) return <Spinner />;
   if (error) return <div className="pw-container" style={{ padding: 'var(--space-12) 0' }}><ErrorBox error={error} /><p style={{ marginTop: 16 }}><Link to="/jobs">Back to jobs</Link></p></div>;
   const job = data.job;
+  const similar = data.similar || [];
   const isCandidate = user?.role === 'candidate';
-  const app = job.application;
-  const blocked = isCandidate && job.screening !== 'none' && job.minScores?.length > 0 && !job.qualifies;
-  const firstGap = job.matchBreakdown?.find((b) => !b.meets);
+  const steps = stepsOf(job);
+  const companyName = job.company?.name || 'Company';
 
-  async function apply() {
-    if (!user) return nav('/login', { state: { from: `/jobs/${id}` } });
-    setBusy(true);
-    try { await api(`/jobs/${id}/apply`, { method: 'POST' }); toast('Application sent'); reload(); }
-    catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
-  }
   async function save() {
     if (!user) return nav('/login', { state: { from: `/jobs/${id}` } });
     try { const r = await api(`/jobs/${id}/save`, { method: 'POST' }); toast(r.saved ? 'Job saved' : 'Removed from saved'); reload(); }
     catch (e) { toast(e.message, 'error'); }
   }
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: job.title, text: `${job.title} at ${companyName}`, url });
+      else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+    } catch { /* share sheet closed */ }
+  }
+
+  const overview = [
+    ['Type', EMPLOYMENT[job.employmentType] || 'Full-time'],
+    ['Experience', expRange(job)],
+    ['Salary', ctcRange(job)],
+    job.joining && ['Joining', job.joining],
+    job.deadline && ['Apply by', date(job.deadline)],
+    ['Openings', job.openings],
+    ['Apply via', job.applyMode === 'external' ? 'Company website' : job.applyMode === 'test' ? 'Skill test + apply' : 'Direct apply']
+  ].filter(Boolean);
 
   return (
-    <section className="pw-section" style={{ paddingTop: 'var(--space-8)' }}>
-      <div className="pw-container stack-6">
-        <Link to="/jobs" className="row" style={{ textDecoration: 'none', fontWeight: 600, fontSize: 15, gap: 'var(--space-2)' }}><Icon name="arrowLeft" size={18} />All jobs</Link>
+    <div className="db-page">
+      <div className="pw-container db-wrap">
+        <Link to="/jobs" className="jd-back"><Icon name="arrowLeft" size={18} />Back to jobs</Link>
         {job.status !== 'approved' && <div className="callout callout--muted">This job is <Status value={job.status} /> and is not visible to candidates.</div>}
 
-        <div className="pw-card" style={{ gap: 'var(--space-6)' }}>
-          <div className="row-between" style={{ alignItems: 'flex-start' }}>
-            <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-              <LogoTile name={job.company?.name} />
-              <div className="stack-2">
-                <h1 className="pw-h3">{job.title}</h1>
-                <p className="pw-support">{job.company?.name}{job.company?.verification === 'verified' && <> · <span style={{ color: 'var(--accent)', fontWeight: 600 }}>Verified employer</span></>} · {ago(job.createdAt)}</p>
-                <div className="chips">
-                  <span className="tag">{job.location}</span><span className="tag">{modeLabel[job.workMode]}</span><span className="tag">{expRange(job)}</span>
-                  <span className="tag">{ctcRange(job)}</span><span className="tag">{job.openings} {job.openings === 1 ? 'opening' : 'openings'}</span>
-                  {job.deadline && <span className="tag">Apply by {date(job.deadline)}</span>}
-                </div>
-              </div>
+        {/* ---------- header ---------- */}
+        <section className="db-card jd-hero" aria-labelledby="jd-title">
+          <span className="jc__logo jd-hero__logo" aria-hidden="true">{companyName.trim()[0]?.toUpperCase()}</span>
+          <div className="jd-hero__body">
+            <span className="jd-hero__co">{companyName}{job.company?.verification === 'verified' && <span className="jd-verified"><Icon name="badge" size={15} label="Verified employer" /></span>}</span>
+            <h1 id="jd-title">{job.title}</h1>
+            <ul className="jc__meta jd-hero__meta">
+              <li><Icon name="mapPin" size={16} />{job.location}</li>
+              <li><Icon name="monitor" size={16} />{modeLabel[job.workMode]}</li>
+              <li><Icon name="briefcase" size={16} />{expRange(job)}</li>
+              <li><Icon name="rupee" size={16} />{ctcRange(job)}</li>
+              <li><Icon name="clock" size={16} />{ago(job.createdAt)}</li>
+            </ul>
+            <div className="jc__tags">
+              {job.skills.map((s) => <span key={s} className="pill jd-skill">{s}</span>)}
+              <span className="pill">{job.openings} {job.openings === 1 ? 'opening' : 'openings'}</span>
+              <span className="pill">{job.applicants ?? 0} {job.applicants === 1 ? 'applicant' : 'applicants'}</span>
             </div>
-            {(!user || isCandidate) && (
-              <div className="pw-actions">
-                <button className="pw-btn pw-btn--secondary" onClick={save} aria-pressed={job.saved}><Icon name="bookmark" size={18} />{job.saved ? 'Saved' : 'Save'}</button>
-                {app ? <span className="pw-btn pw-btn--secondary" aria-disabled="true" style={{ cursor: 'default' }}><Icon name="check" size={18} />Applied</span>
-                  : blocked ? <Link className="pw-btn pw-btn--primary" to={`/candidate/tests?skill=${encodeURIComponent(firstGap?.skill || '')}`}>Take {firstGap?.skill} test to apply</Link>
-                    : <button className="pw-btn pw-btn--primary" onClick={apply} disabled={busy}>{busy ? 'Applying…' : 'Apply with one tap'}</button>}
-              </div>
+          </div>
+          <div className="jd-hero__actions">
+            {(!user || isCandidate) && <button type="button" className="icon-btn" aria-pressed={!!job.saved} aria-label={job.saved ? 'Unsave job' : 'Save job'} title={job.saved ? 'Saved' : 'Save'} onClick={save}><Icon name="bookmark" size={18} /></button>}
+            <button type="button" className="icon-btn" aria-label="Share job" title="Share" onClick={share}><Icon name="share" size={18} /></button>
+          </div>
+        </section>
+
+        <div className="db-grid">
+          <div className="db-main">
+            {/* ---------- description ---------- */}
+            <section className="db-card jd-body">
+              <div className="jd-sec"><h2>About the role</h2><p className="prose">{job.description}</p></div>
+              {job.responsibilities?.length > 0 && <div className="jd-sec"><h2>What you’ll do</h2><Bullets items={job.responsibilities} /></div>}
+              {(job.requirements?.length > 0 || job.eligibility) && (
+                <div className="jd-sec"><h2>What we’re looking for</h2>
+                  {job.requirements?.length > 0 ? <Bullets items={job.requirements} /> : <p className="prose">{job.eligibility}</p>}
+                  {job.requirements?.length > 0 && job.eligibility && <p className="jd-elig"><strong>Eligibility:</strong> {job.eligibility}</p>}
+                </div>
+              )}
+              {steps.length > 0 && (
+                <div className="jd-sec"><h2>Selection process</h2>
+                  <ol className="jd-steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'is-first' : ''}><span>{i + 1}. {s}</span>{i < steps.length - 1 && <Icon name="arrowRight" size={16} />}</li>)}</ol>
+                </div>
+              )}
+              {job.perks?.length > 0 && <div className="jd-sec"><h2>Perks</h2><Bullets items={job.perks} /></div>}
+            </section>
+
+            {/* ---------- similar ---------- */}
+            {similar.length > 0 && (
+              <section className="db-card" aria-labelledby="sim-h">
+                <div className="row-between"><h2 id="sim-h" className="jd-side-title">Similar jobs</h2><Link className="db-more" to={`/jobs?skills=${encodeURIComponent(job.skills[0] || '')}`}>View all<Icon name="arrowRight" size={16} /></Link></div>
+                <div className="jd-similar">
+                  {similar.map((s) => {
+                    const gap = s.matchBreakdown?.find((b) => !b.meets && b.required);
+                    return (
+                      <Link key={s._id} to={`/jobs/${s._id}`} className="jd-sim">
+                        <span className="jd-sim__co">{s.company?.name}</span>
+                        <strong>{s.title}</strong>
+                        <span className="jd-sim__meta">{s.location} · {ctcRange(s)}</span>
+                        {isCandidate && s.qualifies != null && (
+                          <span className={`jd-sim__state ${s.qualifies ? 'is-ok' : 'is-low'}`}><Icon name={s.qualifies ? 'check' : 'shield'} size={14} />{s.qualifies ? 'You qualify' : gap ? `${gap.skill} test recommended` : 'Partial match'}</span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
             )}
           </div>
 
-          {app && (
-            <div className="stack-4 divider-top">
-              <div className="row-between"><strong>Your application</strong><Status value={app.status} /></div>
-              <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--space-2)' }}>
-                {STAGES.map((s, i) => {
-                  const reached = i < stageReached(app);
-                  const rej = app.status === 'rejected' && i === stageReached(app) - 1;
-                  return (
-                    <li key={s} className="stack-2">
-                      <span style={{ height: 6, borderRadius: 3, background: rej ? 'var(--danger)' : reached ? 'var(--accent)' : 'var(--line)' }} />
-                      <span style={{ fontSize: 14, fontWeight: 600, textTransform: 'capitalize', color: reached ? 'var(--ink)' : 'var(--ink-subtle)' }}>{s}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-              {app.status === 'interview' && app.interviewAt && <div className="callout"><Icon name="calendar" />Interview on {new Date(app.interviewAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{app.interviewNote ? ` · ${app.interviewNote}` : ''}</div>}
-            </div>
-          )}
-        </div>
+          <aside className="db-side">
+            <ScoreCard job={job} user={user} onApplied={reload} id={id} />
 
-        <div className="two-col">
-          <div className="main-col">
-            <div className="pw-card stack-6">
-              <div className="stack-2"><h2 className="pw-h4">About the role</h2><p className="prose">{job.description}</p></div>
-              <div className="stack-2"><h2 className="pw-h4">Skills</h2><div className="chips">{job.skills.map((s) => <span key={s} className="tag">{s}</span>)}</div></div>
-              {job.eligibility && <div className="stack-2"><h2 className="pw-h4">Eligibility</h2><p className="prose">{job.eligibility}</p></div>}
-              {job.hiringProcess && <div className="stack-2"><h2 className="pw-h4">Hiring process</h2><p className="prose">{job.hiringProcess}</p></div>}
-            </div>
-          </div>
-          <aside className="side-col">
-            <div className="pw-card stack-4">
-              <h2 className="pw-h4">Your skill match</h2>
-              {!user && <><p className="pw-support">Log in to see how your verified scores match this job.</p><Link className="pw-btn pw-btn--secondary pw-btn--block" to="/login" state={{ from: `/jobs/${id}` }}>Log in</Link></>}
-              {isCandidate && <>
-                <MatchMeter match={job.match} qualifies={job.qualifies} />
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} className="stack-2">
-                  {(job.matchBreakdown || []).map((b) => (
-                    <li key={b.skill} className="row-between" style={{ fontSize: 15, padding: 'var(--space-2) 0', borderBottom: '1px solid var(--line)' }}>
-                      <span style={{ fontWeight: 600 }}>{b.skill}</span>
-                      <span className="pw-support">{b.required ? `needs ${b.required} · ` : ''}you {b.yours ?? '—'}</span>
-                      <Status value={b.meets ? 'approved' : 'rejected'}>{b.meets ? (b.required ? 'Meets' : 'Listed') : b.required ? 'Below' : 'Missing'}</Status>
-                    </li>
-                  ))}
-                </ul>
-                {!job.qualifies && firstGap && <Link className="pw-btn pw-btn--primary pw-btn--block" to={`/candidate/tests?skill=${encodeURIComponent(firstGap.skill)}`}>Take the {firstGap.skill} screening test</Link>}
-              </>}
-              {user && !isCandidate && <p className="pw-support">Minimum scores: {job.minScores?.length ? job.minScores.map((m) => `${m.skill} ${m.score}`).join(', ') : 'none set'}.</p>}
-            </div>
-            <div className="pw-card stack-4">
-              <div className="row" style={{ flexWrap: 'nowrap' }}><LogoTile name={job.company?.name} /><div className="stack-2" style={{ gap: 2 }}><strong>{job.company?.name}</strong><span className="pw-label" style={{ fontWeight: 500 }}>{[job.company?.industry, job.company?.size && `${job.company.size} people`, job.company?.city].filter(Boolean).join(' · ')}</span></div></div>
-              {job.company?.about && <p className="pw-support">{job.company.about}</p>}
-              {job.company?.website && <a href={job.company.website} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, fontSize: 15 }}>Visit website</a>}
-            </div>
+            <section className="db-card" aria-labelledby="ov-h">
+              <h2 id="ov-h" className="jd-side-title">Job overview</h2>
+              <dl className="jd-overview">{overview.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            </section>
+
+            <section className="db-card" aria-labelledby="co-h">
+              <h2 id="co-h" className="jd-side-title">About the company</h2>
+              <p className="db-muted">{job.company?.about || [job.company?.industry, job.company?.size && `${job.company.size} employees`, job.company?.city && `based in ${job.company.city}`].filter(Boolean).join(', ') || companyName}</p>
+              <div className="row" style={{ gap: 'var(--space-4)' }}>
+                {job.moreFromCompany > 0 && <Link className="db-more" to={`/jobs?q=${encodeURIComponent(companyName)}`}>View {job.moreFromCompany} more {job.moreFromCompany === 1 ? 'job' : 'jobs'}<Icon name="arrowRight" size={16} /></Link>}
+                {job.company?.website && <a className="db-more" href={job.company.website} target="_blank" rel="noopener noreferrer">Website<Icon name="arrowRight" size={16} /></a>}
+              </div>
+            </section>
           </aside>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

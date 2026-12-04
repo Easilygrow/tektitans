@@ -1,121 +1,187 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
-import { qs } from '../../api/client';
 import { useAuth } from '../../api/auth';
-import SearchBar from '../../components/SearchBar';
 import JobCard from '../../components/JobCard';
-import { Empty, ErrorBox, Icon, LogoTile, Spinner } from '../../components/ui';
+import { ErrorBox, Icon, Spinner } from '../../components/ui';
 
-const PATHS = [
-  { title: 'Frontend', skills: ['JavaScript', 'React'], text: 'HTML, CSS, JavaScript and React for UI roles.' },
-  { title: 'Java Backend', skills: ['Java', 'SQL'], text: 'Core Java, OOP, collections and SQL for backend roles.' },
-  { title: 'Data Analyst', skills: ['SQL', 'Aptitude'], text: 'SQL queries, aggregates and quantitative aptitude.' },
-  { title: 'QA', skills: ['Aptitude', 'SQL'], text: 'Testing basics, SQL checks and logical reasoning.' }
+const STEPS = [
+  ['book', 'Learn', 'Pick a path for the role you want.'],
+  ['code', 'Practice', 'Solve topic-wise questions.'],
+  ['chart', 'Get Scored', 'Take timed tests and earn a verified score.'],
+  ['rocket', 'Apply', 'Find jobs you qualify for and apply in one tap.']
 ];
 
+// `tests` lists platform tests in order of preference; the first one that exists is used.
+const PATHS = [
+  { key: 'blue', icon: 'code', title: 'Frontend', text: 'Build modern web interfaces.', chips: ['React', 'JavaScript', 'HTML'], tests: ['JavaScript', 'React', 'HTML'] },
+  { key: 'green', icon: 'layers', title: 'Java Backend', text: 'Develop scalable backend applications.', chips: ['Java', 'Spring Boot', 'APIs'], tests: ['Java', 'SQL'] },
+  { key: 'purple', icon: 'chart', title: 'Data Analyst', text: 'Analyse data and find insights.', chips: ['Python', 'SQL', 'Data Viz'], tests: ['SQL', 'Python', 'Aptitude'] },
+  { key: 'orange', icon: 'shield', title: 'QA', text: 'Test software for high quality.', chips: ['Selenium', 'Test Cases', 'Bug Tracking'], tests: ['Selenium', 'Aptitude', 'SQL'] }
+];
+
+const testLink = (s) => `/candidate/tests?skill=${encodeURIComponent(s)}`;
+
+/* ---------- original hero illustration (decorative) ---------- */
+function HeroArt() {
+  return (
+    <svg className="home-art" viewBox="0 0 440 340" aria-hidden="true">
+      <ellipse className="t1" cx="250" cy="300" rx="190" ry="26" />
+      <circle className="t1" cx="300" cy="150" r="120" />
+      <circle className="t2" cx="120" cy="60" r="6" /><circle className="t2" cx="410" cy="120" r="5" /><circle className="t3" cx="96" cy="120" r="4" />
+      {/* growth arrows */}
+      <path className="arrow" d="M330 250c30-20 50-50 62-92" /><path className="arrow-head" d="M384 160l9-8 3 12z" />
+      <path className="arrow" d="M350 280c25-10 45-30 58-58" /><path className="arrow-head" d="M400 226l9-6 1 12z" />
+      {/* plant */}
+      <path className="leaf" d="M86 228c-26-14-34-48-22-66 20 12 28 42 22 66z" />
+      <path className="leaf2" d="M92 226c2-30 22-50 46-52-2 26-20 46-46 52z" />
+      <path className="leaf" d="M90 230c-30-2-50-20-54-40 24-2 44 14 54 40z" />
+      <path className="pot" d="M66 228h52l-7 52H73z" /><rect className="pot-rim" x="62" y="222" width="60" height="10" rx="4" />
+      {/* person: legs */}
+      <path className="pants" d="M168 266c10-26 54-34 92-26l50 10c22 4 26 34 2 38l-118 8c-26 2-34-14-26-30z" />
+      <path className="pants" d="M300 262c-12-22-56-30-90-22l-46 12c-20 6-20 34 4 36l112 6c26 2 32-14 20-32z" />
+      <path className="shoe" d="M150 292c-6-14 4-24 20-22l26 4c6 12-2 24-16 24z" />
+      <path className="shoe" d="M330 292c6-14-4-24-20-22l-26 4c-6 12 2 24 16 24z" />
+      {/* torso and arms */}
+      <path className="hoodie" d="M190 250c-6-50 2-104 46-112h18c44 8 52 62 46 112z" />
+      <path className="hoodie-dark" d="M232 138h26l-13 20z" />
+      <path className="hoodie" d="M200 170c-20 22-26 52-14 76l24-4c-6-22-2-44 10-60z" />
+      <path className="hoodie" d="M290 170c20 22 26 52 14 76l-24-4c6-22 2-44-10-60z" />
+      {/* laptop */}
+      <path className="laptop" d="M176 196h110l14 60H190z" />
+      <path className="laptop-base" d="M176 256h150v10H186z" />
+      <path className="laptop-mark" d="M232 222l10-5 10 5-10 5zM236 226v6c4 3 8 3 12 0v-6" />
+      {/* head */}
+      <rect className="skin" x="236" y="118" width="18" height="22" rx="6" />
+      <circle className="skin" cx="245" cy="98" r="30" />
+      <path className="hair" d="M214 96c-4-30 18-48 42-46 22 2 34 18 32 40-8-10-20-16-34-14-14 2-24 10-40 20z" />
+      <path className="hair" d="M222 70c4-12 14-18 26-18-6 6-8 12-6 18z" />
+      <circle className="eye" cx="236" cy="102" r="2.6" /><circle className="eye" cx="256" cy="102" r="2.6" />
+      <path className="smile" d="M238 114c5 5 11 5 16 0" />
+    </svg>
+  );
+}
+
+function Trophy() {
+  return (
+    <svg className="home-trophy" viewBox="0 0 100 100" aria-hidden="true">
+      <path className="cup" d="M30 16h40v22c0 14-9 24-20 24S30 52 30 38z" />
+      <path className="handle" d="M30 22H18c0 14 6 20 14 22M70 22h12c0 14-6 20-14 22" />
+      <path className="cup" d="M44 60h12v12H44zM34 74h32v8H34z" />
+      <path className="star" d="m50 24 3.5 7 7.5 1-5.5 5.2 1.3 7.6L50 41.3l-6.8 3.5 1.3-7.6L39 32l7.5-1z" />
+      <path className="spark" d="M10 50l4 2M88 50l-4 2M16 70l4-2M84 70l-4-2" />
+    </svg>
+  );
+}
+
 export default function Landing() {
-  const nav = useNavigate();
   const { user } = useAuth();
   const { data, loading, error, reload } = useApi('/meta/home');
+  const isCandidate = user?.role === 'candidate';
+  const isEmployer = user?.role === 'employer';
+  const tests = data?.testSkills || [];
+  const testFor = (p) => p.tests.find((t) => tests.some((x) => x.toLowerCase() === t.toLowerCase())) || p.tests[0];
 
   return (
-    <>
-      <section className="pw-section pw-section--lg">
-        <div className="pw-container hero-grid">
-          <div className="pw-heading-group">
-            <p className="pw-eyebrow">For tech &amp; IT freshers in India</p>
-            <h1 className="pw-h1">Practise. Get a verified skill score. Get hired.</h1>
-            <p className="pw-lead">Employers here see your verified skill scores, not just your resume. Take free skill tests, see which jobs you qualify for, and apply in one tap.</p>
-          </div>
-          <SearchBar onSearch={(p) => nav(`/jobs${qs(p)}`)} />
-          {data?.popularSkills?.length > 0 && (
-            <div className="row">
-              <span className="pw-label">Popular:</span>
-              <div className="chips">{data.popularSkills.map((s) => <Link key={s} className="chip" to={`/jobs${qs({ skills: s })}`}>{s}</Link>)}</div>
+    <div className="home">
+      {/* ---------- hero ---------- */}
+      <section className="home-hero">
+        <div className="pw-container home-hero__grid">
+          <div className="home-hero__text">
+            <span className="home-pill"><Icon name="zap" size={15} />Learn • Practice • Get Hired</span>
+            <h1>From Practice to Offer,<span>in Four Simple Steps</span></h1>
+            <p>Build skills, ace interviews and kickstart your career with confidence.</p>
+            <div className="home-hero__actions">
+              <Link className="pw-btn pw-btn--primary pw-btn--lg home-btn" to={isCandidate ? '/candidate/tests' : '/register'}>Start Learning<Icon name="arrowRight" size={18} /></Link>
+              <a className="pw-btn pw-btn--secondary pw-btn--lg home-btn home-btn--ghost" href="#how"><span className="home-play"><Icon name="play" size={12} /></span>See How It Works</a>
             </div>
-          )}
-          <div className="pw-actions">
-            <Link className="pw-btn pw-btn--primary pw-btn--lg" to={user?.role === 'candidate' ? '/candidate/tests' : '/register'}>Get my skill score free</Link>
-            <Link className="pw-btn pw-btn--secondary pw-btn--lg" to="/jobs">Browse jobs</Link>
+          </div>
+          <div className="home-hero__art">
+            <HeroArt />
+            <span className="home-bubble home-bubble--learn"><Icon name="book" size={24} />Learn</span>
+            <span className="home-bubble home-bubble--practice"><Icon name="code" size={24} />Practice</span>
+            <span className="home-bubble home-bubble--hired"><Icon name="briefcase" size={24} />Get Hired</span>
           </div>
         </div>
       </section>
 
-      {data?.topCompanies?.length > 0 && (
-        <section className="pw-section pw-section--sm pw-section--subtle">
-          <div className="pw-container stack-4">
-            <p className="pw-label">Top hiring companies</p>
-            <div className="logo-strip">
-              {data.topCompanies.map((c) => (
-                <Link key={c.id} className="company-pill" to={`/jobs${qs({ q: c.name })}`}>
-                  <LogoTile name={c.name} />{c.name}<span className="pw-label" style={{ fontWeight: 500 }}>{c.jobs} {c.jobs === 1 ? 'job' : 'jobs'}</span>
-                </Link>
-              ))}
-            </div>
+      {/* ---------- how it works ---------- */}
+      <section className="home-sec" id="how">
+        <div className="pw-container home-split">
+          <div className="home-intro">
+            <p className="home-eyebrow">How it works</p>
+            <h2>Your Career Journey in Four Steps</h2>
           </div>
-        </section>
-      )}
-
-      <section className="pw-section">
-        <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group">
-            <p className="pw-eyebrow">How it works</p>
-            <h2 className="pw-h2">From practice to offer, in four steps</h2>
-          </div>
-          <div className="steps-grid">
-            {[['Learn', 'Pick a learning path that matches the role you want.'], ['Practise', 'Solve topic-wise questions until you feel ready.'], ['Get scored', 'Take a timed test and earn a verified skill score.'], ['Apply', 'See the jobs your scores qualify for and apply in one tap.']].map(([t, d], i) => (
-              <div key={t} className="pw-card"><span className="step-num">{i + 1}</span><h3 className="pw-h4">{t}</h3><p className="pw-support">{d}</p></div>
+          <ol className="home-steps">
+            {STEPS.map(([icon, t, d], i) => (
+              <li key={t} className="home-step">
+                <span className="home-step__num">{i + 1}</span>
+                <Icon name={icon} size={32} strokeWidth={1.8} />
+                <strong>{t}</strong>
+                <span>{d}</span>
+                {i < STEPS.length - 1 && <span className="home-step__arrow" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>}
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      <section className="pw-section pw-section--subtle">
-        <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group">
-            <p className="pw-eyebrow">Learning paths</p>
-            <h2 className="pw-h2">Choose a path, prove the skills</h2>
+      {/* ---------- paths ---------- */}
+      <section className="home-sec" id="paths">
+        <div className="pw-container home-split">
+          <div className="home-intro">
+            <p className="home-eyebrow">Explore paths</p>
+            <h2>Choose a path, prove the skills</h2>
+            <p>Sharpen your skills with industry-relevant tracks.</p>
+            <Link className="pw-btn pw-btn--primary home-btn" to="/practice"><Icon name="check" size={18} />Explore All Paths<Icon name="arrowRight" size={18} /></Link>
           </div>
-          <div className="pw-grid pw-grid--3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+          <div className="home-paths">
             {PATHS.map((p) => (
-              <article key={p.title} className="pw-card">
-                <span className="pw-card__icon"><Icon name="code" size={22} /></span>
-                <h3 className="pw-h4">{p.title}</h3>
-                <p className="pw-support">{p.text}</p>
-                <div className="chips">{p.skills.map((s) => <span key={s} className="tag">{s} test</span>)}</div>
-                <Link className="pw-btn pw-btn--secondary pw-btn--block" to={user?.role === 'candidate' ? `/candidate/tests?skill=${p.skills[0]}` : '/practice'}>Start {p.title} path</Link>
+              <article key={p.title} className={`home-path home-path--${p.key}`}>
+                <span className="home-path__icon"><Icon name={p.icon} size={24} /></span>
+                <h3>{p.title}</h3>
+                <p>{p.text}</p>
+                <div className="home-path__chips">{p.chips.map((c) => <span key={c}>{c}</span>)}</div>
+                <Link className="home-path__btn" to={testLink(testFor(p))}>Start Practice<Icon name="arrowRight" size={16} /></Link>
               </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="pw-section">
-        <div className="pw-container pw-section-inner">
-          <div className="row-between" style={{ alignItems: 'flex-end' }}>
-            <div className="pw-heading-group"><p className="pw-eyebrow">Latest jobs</p><h2 className="pw-h2">Fresher roles open now</h2></div>
-            <Link className="pw-btn pw-btn--secondary" to="/jobs">See all jobs</Link>
+      {/* ---------- jobs ---------- */}
+      <section className="home-sec" id="jobs">
+        <div className="pw-container home-split">
+          <div className="home-intro">
+            <p className="home-eyebrow">Jobs • Fresher</p>
+            <h2>Fresher roles open now</h2>
+            <p>Kickstart your career with top companies.</p>
+            <Link className="pw-btn pw-btn--secondary home-btn home-btn--ghost" to="/jobs">View All Jobs<Icon name="arrowRight" size={18} /></Link>
           </div>
-          {loading && <Spinner />}
-          <ErrorBox error={error} onRetry={reload} />
-          {data && !data.latest.length && <Empty title="No live jobs yet" text="New jobs appear here as soon as they are approved." />}
-          <div className="pw-grid pw-grid--3">{data?.latest.map((j) => <JobCard key={j._id} job={j} />)}</div>
+          <div>
+            {loading && <Spinner />}
+            <ErrorBox error={error} onRetry={reload} />
+            {data && !data.latest.length && <p className="pw-support">New jobs appear here as soon as they are approved.</p>}
+            <div className="home-jobs">{data?.latest.slice(0, 6).map((j) => <JobCard key={j._id} job={j} variant="mini" />)}</div>
+          </div>
         </div>
       </section>
 
-      <section className="pw-section pw-section--inverse">
-        <div className="pw-container row-between" style={{ gap: 'var(--space-8)' }}>
-          <div className="pw-heading-group">
-            <p className="pw-eyebrow" style={{ color: '#2dd4bf' }}>For employers</p>
-            <h2 className="pw-h2">Shortlist freshers who have already proved their skills</h2>
-            <p className="pw-lead">Set a minimum skill score per job, and only candidates who meet it can apply.</p>
-          </div>
-          <div className="pw-actions">
-            <Link className="pw-btn pw-btn--lg" style={{ background: '#2dd4bf', color: '#04211e' }} to="/register?role=employer">Post a job free</Link>
-            <Link className="pw-btn pw-btn--lg" style={{ border: '1px solid #6b7484', color: '#f3f4f6' }} to="/employers">How it works</Link>
+      {/* ---------- employers ---------- */}
+      <section className="home-sec home-sec--cta">
+        <div className="pw-container">
+          <div className="home-cta">
+            <Trophy />
+            <div className="home-cta__text">
+              <h2>Shortlist freshers who have already proved their skills</h2>
+              <p>Get access to skilled, job-ready freshers who have taken verified skill tests.</p>
+            </div>
+            <div className="home-cta__actions">
+              <Link className="pw-btn pw-btn--lg home-cta__primary" to={isEmployer ? '/employer/jobs/new' : '/register?role=employer'}>Post a Job Free<Icon name="arrowRight" size={18} /></Link>
+              <Link className="pw-btn pw-btn--lg home-cta__ghost" to={isEmployer ? '/employer/candidates' : '/employers'}>Explore Talent</Link>
+            </div>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

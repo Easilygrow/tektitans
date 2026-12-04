@@ -1,5 +1,8 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const { sendMail, isMailConfigured } = require('../utils/mail');
 const { User, Company } = require('../models');
 const { ah, HttpError, isEmail } = require('../utils/http');
 const { signToken, requireAuth } = require('../middleware/auth');
@@ -59,6 +62,87 @@ router.post('/change-password', requireAuth, ah(async (req, res) => {
   user.password = await bcrypt.hash(String(newPassword), 10);
   await user.save();
   res.json({ ok: true });
+}));
+
+// ---------- forgot password (6-digit code by email) ----------
+const OTP_TTL_MIN = 10;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_SEC = 60;
+const GENERIC_SENT = `If an account exists for this email, we sent a 6-digit code. It expires in ${OTP_TTL_MIN} minutes.`;
+const INVALID_CODE = 'This code is invalid or has expired. Request a new one.';
+
+// Only a keyed hash of the code is stored, tied to the user, so a database leak does not reveal live codes.
+const otpHash = (userId, otp) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${userId}:${otp}`).digest('hex');
+const sameHash = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// Tighter limits than the rest of /api/auth: codes are short, so guessing must stay slow.
+const limit = (max) => (process.env.NODE_ENV === 'test'
+  ? (_req, _res, next) => next()
+  : rateLimit({ windowMs: 15 * 60 * 1000, limit: max, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Please wait a few minutes and try again.' } }));
+
+function resetEmail(name, otp) {
+  const text = `Hi ${name},\n\nYour password reset code is ${otp}. It expires in ${OTP_TTL_MIN} minutes.\n\nIf you did not ask to reset your password, ignore this email. Your password stays the same.`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0e1116;line-height:1.5">
+    <p>Hi ${String(name).replace(/[<>&"]/g, '')},</p>
+    <p>Your password reset code is:</p>
+    <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#0f766e;margin:16px 0">${otp}</p>
+    <p>It expires in ${OTP_TTL_MIN} minutes.</p>
+    <p style="color:#4b5462">If you did not ask to reset your password, ignore this email. Your password stays the same.</p></div>`;
+  return { subject: `${otp} is your password reset code`, text, html };
+}
+
+// POST /api/auth/forgot-password { email } — always answers the same way, so it cannot reveal who has an account.
+router.post('/forgot-password', limit(5), ah(async (req, res) => {
+  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+  if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address');
+  if (process.env.NODE_ENV === 'production' && !isMailConfigured()) throw new HttpError(503, 'Password reset by email is not available right now. Contact support.');
+
+  const user = await User.findOne({ email }).select('+resetOtp');
+  const recentlySent = user?.resetOtp?.sentAt && Date.now() - user.resetOtp.sentAt.getTime() < OTP_RESEND_SEC * 1000;
+  if (user && user.status === 'active' && !recentlySent) {
+    const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    user.resetOtp = { hash: otpHash(user._id, otp), expiresAt: new Date(Date.now() + OTP_TTL_MIN * 60000), attempts: 0, sentAt: new Date() };
+    await user.save();
+    try { await sendMail({ to: user.email, ...resetEmail(user.name, otp) }); }
+    catch (e) { console.error('[forgot-password] email failed:', e.message); }
+  }
+  res.json({ ok: true, message: GENERIC_SENT, resendIn: OTP_RESEND_SEC, expiresInMin: OTP_TTL_MIN });
+}));
+
+// Checks a code; each wrong guess counts, and too many wrong guesses cancel the code.
+async function checkOtp(emailIn, otpIn) {
+  const email = String(emailIn || '').trim().toLowerCase();
+  const otp = String(otpIn || '').trim();
+  if (!/^\d{6}$/.test(otp)) throw new HttpError(400, 'Enter the 6-digit code from the email');
+  const user = await User.findOne({ email }).select('+resetOtp +password');
+  const r = user?.resetOtp;
+  if (!user || user.status !== 'active' || !r?.hash || !r.expiresAt || r.expiresAt < new Date() || r.attempts >= OTP_MAX_ATTEMPTS) throw new HttpError(400, INVALID_CODE);
+  if (!sameHash(otpHash(user._id, otp), r.hash)) {
+    r.attempts += 1;
+    const left = OTP_MAX_ATTEMPTS - r.attempts;
+    if (left <= 0) user.resetOtp = undefined;
+    await user.save();
+    throw new HttpError(400, left > 0 ? `Incorrect code. ${left} ${left === 1 ? 'attempt' : 'attempts'} left.` : 'Too many incorrect attempts. Request a new code.');
+  }
+  return user;
+}
+
+// POST /api/auth/verify-reset-otp { email, otp } — lets the page confirm the code before asking for a new password.
+router.post('/verify-reset-otp', limit(20), ah(async (req, res) => {
+  await checkOtp(req.body?.email, req.body?.otp);
+  res.json({ ok: true });
+}));
+
+// POST /api/auth/reset-password { email, otp, newPassword } — sets the password, signs out other sessions, logs in.
+router.post('/reset-password', limit(20), ah(async (req, res) => {
+  const newPassword = String(req.body?.newPassword || '');
+  if (newPassword.length < 8) throw new HttpError(400, 'Password must be at least 8 characters');
+  const user = await checkOtp(req.body?.email, req.body?.otp);
+  user.password = await bcrypt.hash(newPassword, 10);
+  user.resetOtp = undefined;
+  user.passwordChangedAt = new Date();
+  await user.save();
+  res.json({ token: signToken(user), user: user.toSafeJSON() });
 }));
 
 module.exports = router;
