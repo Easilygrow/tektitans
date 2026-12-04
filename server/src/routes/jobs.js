@@ -29,9 +29,20 @@ router.get('/', optionalAuth, ah(async (req, res) => {
 
   const and = [LIVE()];
   if (q) {
-    const rx = new RegExp(escapeRegex(q), 'i');
-    const companies = await Company.find({ name: rx }).select('_id');
-    and.push({ $or: [{ title: rx }, { skills: rx }, { description: rx }, { company: { $in: companies.map((c) => c._id) } }] });
+    // One box, several comma-separated terms: "Java, React, Infosys, Noida".
+    // Terms naming a place jobs are posted in become a location filter; the rest match title, skills, description or company.
+    // A job matches if it matches any keyword term AND (when places are given) any of the places.
+    const terms = String(q).split(/[,;|]+/).map((t) => t.trim()).filter(Boolean).slice(0, 10);
+    const places = (await Job.distinct('location', LIVE())).filter(Boolean).map((l) => String(l).toLowerCase());
+    const isPlace = (t) => { const s = t.toLowerCase(); return places.some((l) => l === s || l.split(/[\s,/]+/).includes(s)); };
+    const placeTerms = terms.filter(isPlace);
+    const keywordTerms = terms.filter((t) => !isPlace(t));
+    if (keywordTerms.length) {
+      const rxs = keywordTerms.map((t) => new RegExp(escapeRegex(t), 'i'));
+      const companies = await Company.find({ name: { $in: rxs } }).select('_id');
+      and.push({ $or: [{ title: { $in: rxs } }, { skills: { $in: rxs } }, { description: { $in: rxs } }, { company: { $in: companies.map((c) => c._id) } }] });
+    }
+    if (placeTerms.length) and.push({ location: { $in: placeTerms.map((t) => new RegExp(escapeRegex(t), 'i')) } });
   }
   if (location) and.push({ location: new RegExp(escapeRegex(location), 'i') });
   if (experience !== undefined && experience !== '') {
@@ -98,9 +109,18 @@ router.get('/:id', optionalAuth, ah(async (req, res) => {
       : [],
     Job.countDocuments({ ...LIVE(), company: job.company._id, _id: { $ne: job._id } })
   ]);
+  // Applicant counts for the similar jobs, in one query.
+  const simCounts = similarDocs.length
+    ? await Application.aggregate([{ $match: { job: { $in: similarDocs.map((j) => j._id) } } }, { $group: { _id: '$job', n: { $sum: 1 } } }])
+    : [];
+  const simApplicants = new Map(simCounts.map((c) => [String(c._id), c.n]));
   const similar = similarDocs.map((j) => {
     const s = shapeJob(j, u);
-    return { _id: s._id, title: s.title, location: s.location, ctcMin: s.ctcMin, ctcMax: s.ctcMax, company: s.company, minScores: s.minScores, qualifies: s.qualifies, matchBreakdown: s.matchBreakdown };
+    return {
+      _id: s._id, title: s.title, location: s.location, workMode: s.workMode, experienceMin: s.experienceMin, experienceMax: s.experienceMax,
+      ctcMin: s.ctcMin, ctcMax: s.ctcMax, createdAt: s.createdAt, skills: s.skills, openings: s.openings, applicants: simApplicants.get(String(s._id)) || 0,
+      company: s.company, minScores: s.minScores, qualifies: s.qualifies, matchBreakdown: s.matchBreakdown
+    };
   });
   res.json({ job: shapeJob(job, u, { application, applicants, moreFromCompany }), similar });
 }));

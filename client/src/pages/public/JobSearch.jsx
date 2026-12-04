@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { qs } from '../../api/client';
 import { useAuth } from '../../api/auth';
 import SearchBar from '../../components/SearchBar';
 import JobCard from '../../components/JobCard';
-import { Empty, ErrorBox, Pager, Spinner, Switch } from '../../components/ui';
+import { Empty, ErrorBox, Icon, Pager, Spinner, Switch } from '../../components/ui';
 
 const MODES = [['onsite', 'On-site'], ['hybrid', 'Hybrid'], ['remote', 'Remote']];
 const SALARY = [['', 'Any salary'], ['300000', '₹3 LPA+'], ['400000', '₹4 LPA+'], ['600000', '₹6 LPA+']];
@@ -29,37 +29,73 @@ export default function JobSearch() {
     setParams(next);
   };
   const modes = (p.workMode || '').split(',').filter(Boolean);
-  const toggleMode = (m) => update({ workMode: (modes.includes(m) ? modes.filter((x) => x !== m) : [...modes, m]).join(',') });
+  // Older links may hold several modes ("onsite,hybrid"); the dropdown shows one, and choosing replaces them.
+  const modeValue = modes.length === 1 ? modes[0] : '';
+
+  // Phone filter sheet
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const FILTER_KEYS = ['workMode', 'ctcMin', 'skills', 'companyType', 'postedWithin', 'qualifyOnly', 'sort'];
+  const activeFilters = FILTER_KEYS.filter((k) => p[k]).length;
+  // Clears the filters in the sheet but keeps what was typed in the search box.
+  const clearFilters = () => { const keep = {}; ['q', 'location', 'experience'].forEach((k) => { if (p[k]) keep[k] = p[k]; }); setParams(keep); };
+  useEffect(() => {
+    if (!filtersOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') closeFilters(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [filtersOpen, closeFilters]);
 
   return (
     <section className="pw-section" style={{ paddingTop: 'var(--space-10)' }}>
       <div className="pw-container stack-6">
         <div className="stack-2"><h1 className="pw-h2">Jobs for tech freshers</h1><p className="pw-support">{data ? `${data.total} ${data.total === 1 ? 'job' : 'jobs'} found` : 'Searching…'}</p></div>
-        <SearchBar key={`${p.q}|${p.location}|${p.experience}`} initial={p} locations={meta.data?.locations || []} onSearch={(s) => update(s)} />
+        <div className="js-searchrow">
+          <SearchBar key={`${p.q}|${p.location}|${p.experience}`} initial={p} locations={meta.data?.locations || []} onSearch={(s) => update(s)} />
+          {/* Phones only: filters live in a bottom sheet opened by this button. */}
+          <button type="button" className="js-filter-btn" onClick={() => setFiltersOpen(true)} aria-expanded={filtersOpen} aria-controls="job-filters"
+            aria-label={activeFilters ? `Filters, ${activeFilters} applied` : 'Filters'}>
+            <Icon name="filter" size={22} />{activeFilters > 0 && <span className="js-filter-badge" aria-hidden="true">{activeFilters}</span>}
+          </button>
+        </div>
 
-        <div className="row-between">
+        {filtersOpen && <div className="js-scrim" onClick={closeFilters} />}
+        <div id="job-filters" className={`row-between js-filters ${filtersOpen ? 'is-open' : ''}`} role={filtersOpen ? 'dialog' : undefined} aria-modal={filtersOpen || undefined} aria-label={filtersOpen ? 'Filters' : undefined}>
+          <div className="js-sheet-head">
+            <h2>Filters</h2>
+            <button type="button" className="icon-btn" onClick={closeFilters} aria-label="Close filters"><Icon name="close" /></button>
+          </div>
           <div className="chips" role="group" aria-label="Filters">
-            {MODES.map(([v, l]) => <button key={v} className="chip" aria-pressed={modes.includes(v)} onClick={() => toggleMode(v)}>{l}</button>)}
-            <label className="sr-only" htmlFor="f-sal">Salary</label>
+            <label className="sr-only js-flabel" htmlFor="f-mode">Work mode</label>
+            <select id="f-mode" className="chip" value={modeValue} onChange={(e) => update({ workMode: e.target.value })}>
+              <option value="">Any work mode</option>{MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <label className="sr-only js-flabel" htmlFor="f-sal">Salary</label>
             <select id="f-sal" className="chip" value={p.ctcMin || ''} onChange={(e) => update({ ctcMin: e.target.value })}>{SALARY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            <label className="sr-only" htmlFor="f-skill">Skill</label>
+            <label className="sr-only js-flabel" htmlFor="f-skill">Skill</label>
             <select id="f-skill" className="chip" value={p.skills || ''} onChange={(e) => update({ skills: e.target.value })}>
               <option value="">Any skill</option>{(meta.data?.jobSkills || []).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <label className="sr-only" htmlFor="f-ct">Company type</label>
+            <label className="sr-only js-flabel" htmlFor="f-ct">Company type</label>
             <select id="f-ct" className="chip" value={p.companyType || ''} onChange={(e) => update({ companyType: e.target.value })}>{CTYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            <label className="sr-only" htmlFor="f-date">Date posted</label>
+            <label className="sr-only js-flabel" htmlFor="f-date">Date posted</label>
             <select id="f-date" className="chip" value={p.postedWithin || ''} onChange={(e) => update({ postedWithin: e.target.value })}>{POSTED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            {Object.keys(p).some((k) => k !== 'sort' && k !== 'page') && <button className="chip" onClick={() => setParams({})}>Clear all</button>}
+            {Object.keys(p).some((k) => k !== 'sort' && k !== 'page') && <button className="chip js-clear-inline" onClick={() => setParams({})}>Clear all</button>}
           </div>
           <div className="row">
             {user?.role === 'candidate'
               ? <Switch checked={p.qualifyOnly === 'true'} onChange={(v) => update({ qualifyOnly: v ? 'true' : '' })} label="Only jobs my scores qualify for" />
-              : !user && <Link className="pw-support" to="/login" state={{ from: '/jobs?qualifyOnly=true' }}>Log in to see jobs you qualify for</Link>}
-            <label className="sr-only" htmlFor="f-sort">Sort</label>
+              : !user && <Link className="pw-support js-login-hint" to="/login" state={{ from: '/jobs?qualifyOnly=true' }}>Log in to see jobs you qualify for</Link>}
+            <label className="sr-only js-flabel" htmlFor="f-sort">Sort</label>
             <select id="f-sort" className="select" style={{ width: 'auto', height: 40 }} value={p.sort || 'recent'} onChange={(e) => update({ sort: e.target.value === 'recent' ? '' : e.target.value })}>
               <option value="recent">Most recent</option><option value="ctc">Highest CTC</option>{user?.role === 'candidate' && <option value="match">Best skill match</option>}
             </select>
+          </div>
+          <div className="js-sheet-foot">
+            <button type="button" className="pw-btn pw-btn--secondary" onClick={clearFilters} disabled={!activeFilters}>Clear all</button>
+            <button type="button" className="pw-btn pw-btn--primary" onClick={closeFilters}>{data ? `Show ${data.total} ${data.total === 1 ? 'job' : 'jobs'}` : 'Show jobs'}</button>
           </div>
         </div>
 

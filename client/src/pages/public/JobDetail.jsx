@@ -115,7 +115,9 @@ export default function JobDetail() {
   const toast = useToast();
   const { data, loading, error, reload } = useApi(`/jobs/${id}`);
 
-  if (loading && !data) return <Spinner />;
+  // Opening another job (e.g. from Similar jobs) shows the spinner instead of the previous job while it loads.
+  const stale = data && String(data.job?._id) !== id;
+  if ((loading && !data) || (stale && !error)) return <Spinner />;
   if (error) return <div className="pw-container" style={{ padding: 'var(--space-12) 0' }}><ErrorBox error={error} /><p style={{ marginTop: 16 }}><Link to="/jobs">Back to jobs</Link></p></div>;
   const job = data.job;
   const similar = data.similar || [];
@@ -145,6 +147,16 @@ export default function JobDetail() {
     ['Openings', job.openings],
     ['Apply via', job.applyMode === 'external' ? 'Company website' : job.applyMode === 'test' ? 'Skill test + apply' : 'Direct apply']
   ].filter(Boolean);
+  // Shown in the sidebar on desktop and inside the "About the role" card on phones/tablets.
+  const companyInfo = (showMoreJobs = true) => (
+    <>
+      <p className="db-muted">{job.company?.about || [job.company?.industry, job.company?.size && `${job.company.size} employees`, job.company?.city && `based in ${job.company.city}`].filter(Boolean).join(', ') || companyName}</p>
+      <div className="row" style={{ gap: 'var(--space-4)' }}>
+        {showMoreJobs && job.moreFromCompany > 0 && <Link className="db-more" to={`/jobs?q=${encodeURIComponent(companyName)}`}>View {job.moreFromCompany} more {job.moreFromCompany === 1 ? 'job' : 'jobs'}<Icon name="arrowRight" size={16} /></Link>}
+        {job.company?.website && <a className="db-more" href={job.company.website} target="_blank" rel="noopener noreferrer">Website<Icon name="arrowRight" size={16} /></a>}
+      </div>
+    </>
+  );
 
   return (
     <div className="db-page">
@@ -177,7 +189,7 @@ export default function JobDetail() {
           </div>
         </section>
 
-        <div className="db-grid">
+        <div className="db-grid jd-grid">
           <div className="db-main">
             {/* ---------- description ---------- */}
             <section className="db-card jd-body">
@@ -189,17 +201,22 @@ export default function JobDetail() {
                   {job.requirements?.length > 0 && job.eligibility && <p className="jd-elig"><strong>Eligibility:</strong> {job.eligibility}</p>}
                 </div>
               )}
+              {/* jd-sec--mobile blocks show here on phones/tablets; desktop shows them in the sidebar (switched in CSS). */}
+              <div className="jd-sec jd-sec--mobile"><h2>Job overview</h2>
+                <dl className="jd-overview">{overview.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+              </div>
               {steps.length > 0 && (
                 <div className="jd-sec"><h2>Selection process</h2>
                   <ol className="jd-steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'is-first' : ''}><span>{i + 1}. {s}</span>{i < steps.length - 1 && <Icon name="arrowRight" size={16} />}</li>)}</ol>
                 </div>
               )}
               {job.perks?.length > 0 && <div className="jd-sec"><h2>Perks</h2><Bullets items={job.perks} /></div>}
+              <div className="jd-sec jd-sec--mobile"><h2>About the company</h2>{companyInfo(false)}</div>
             </section>
 
             {/* ---------- similar ---------- */}
             {similar.length > 0 && (
-              <section className="db-card" aria-labelledby="sim-h">
+              <section className="db-card jd-similar-card" aria-labelledby="sim-h">
                 <div className="row-between"><h2 id="sim-h" className="jd-side-title">Similar jobs</h2><Link className="db-more" to={`/jobs?skills=${encodeURIComponent(job.skills[0] || '')}`}>View all<Icon name="arrowRight" size={16} /></Link></div>
                 <div className="jd-similar">
                   {similar.map((s) => {
@@ -209,9 +226,26 @@ export default function JobDetail() {
                         <span className="jd-sim__co">{s.company?.name}</span>
                         <strong>{s.title}</strong>
                         <span className="jd-sim__meta">{s.location} · {ctcRange(s)}</span>
+                        {/* Phones/tablets: full details (switched in CSS). */}
+                        <div className="jd-sim__full">
+                          <ul className="jc__meta">
+                            <li><Icon name="mapPin" size={15} />{s.location}</li>
+                            {s.workMode && <li><Icon name="monitor" size={15} />{modeLabel[s.workMode]}</li>}
+                            <li><Icon name="briefcase" size={15} />{expRange(s)}</li>
+                            <li><Icon name="rupee" size={15} />{ctcRange(s)}</li>
+                            {s.createdAt && <li><Icon name="clock" size={15} />{ago(s.createdAt)}</li>}
+                          </ul>
+                          <div className="jc__tags">
+                            {(s.skills || []).map((k) => <span key={k} className="pill jd-skill">{k}</span>)}
+                            {s.openings != null && <span className="pill">{s.openings} {s.openings === 1 ? 'opening' : 'openings'}</span>}
+                            <span className="pill">{s.applicants ?? 0} {s.applicants === 1 ? 'applicant' : 'applicants'}</span>
+                          </div>
+                        </div>
                         {isCandidate && s.qualifies != null && (
                           <span className={`jd-sim__state ${s.qualifies ? 'is-ok' : 'is-low'}`}><Icon name={s.qualifies ? 'check' : 'shield'} size={14} />{s.qualifies ? 'You qualify' : gap ? `${gap.skill} test recommended` : 'Partial match'}</span>
                         )}
+                        {/* The whole card is the link; this only looks like a button (a link cannot hold another link). */}
+                        <span className="pw-btn pw-btn--secondary pw-btn--sm job-actions__secondary jd-sim__btn" aria-hidden="true">View details<Icon name="arrowRight" size={16} /></span>
                       </Link>
                     );
                   })}
@@ -221,20 +255,16 @@ export default function JobDetail() {
           </div>
 
           <aside className="db-side">
-            <ScoreCard job={job} user={user} onApplied={reload} id={id} />
+            <div className="jd-apply"><ScoreCard job={job} user={user} onApplied={reload} id={id} /></div>
 
-            <section className="db-card" aria-labelledby="ov-h">
+            <section className="db-card jd-desktop-card" aria-labelledby="ov-h">
               <h2 id="ov-h" className="jd-side-title">Job overview</h2>
               <dl className="jd-overview">{overview.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             </section>
 
-            <section className="db-card" aria-labelledby="co-h">
+            <section className="db-card jd-desktop-card" aria-labelledby="co-h">
               <h2 id="co-h" className="jd-side-title">About the company</h2>
-              <p className="db-muted">{job.company?.about || [job.company?.industry, job.company?.size && `${job.company.size} employees`, job.company?.city && `based in ${job.company.city}`].filter(Boolean).join(', ') || companyName}</p>
-              <div className="row" style={{ gap: 'var(--space-4)' }}>
-                {job.moreFromCompany > 0 && <Link className="db-more" to={`/jobs?q=${encodeURIComponent(companyName)}`}>View {job.moreFromCompany} more {job.moreFromCompany === 1 ? 'job' : 'jobs'}<Icon name="arrowRight" size={16} /></Link>}
-                {job.company?.website && <a className="db-more" href={job.company.website} target="_blank" rel="noopener noreferrer">Website<Icon name="arrowRight" size={16} /></a>}
-              </div>
+              {companyInfo()}
             </section>
           </aside>
         </div>

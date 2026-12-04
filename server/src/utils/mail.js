@@ -4,9 +4,13 @@
 // production refuses, so codes are never silently lost.
 const nodemailer = require('nodemailer');
 
+// A login without its password (e.g. a Gmail address whose app password is not filled in yet) counts as not configured,
+// so development keeps printing codes to the console instead of failing.
+const isMailConfigured = () => !!process.env.SMTP_HOST && !(process.env.SMTP_USER && !process.env.SMTP_PASS);
+
 let transport = null;
 function getTransport() {
-  if (!process.env.SMTP_HOST) return null;
+  if (!isMailConfigured()) return null;
   if (!transport) {
     const port = Number(process.env.SMTP_PORT) || 587;
     transport = nodemailer.createTransport({
@@ -18,8 +22,6 @@ function getTransport() {
   }
   return transport;
 }
-
-const isMailConfigured = () => !!process.env.SMTP_HOST;
 
 async function sendMail({ to, subject, text, html }) {
   const t = getTransport();
