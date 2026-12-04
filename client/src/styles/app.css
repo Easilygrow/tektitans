@@ -759,3 +759,9 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .home-cta__ghost { border-radius: var(--radius-full); border: 1.5px solid rgba(255,255,255,.85); color: #fff; background: transparent; }
 .home-cta__ghost:hover { background: rgba(255,255,255,.12); }
 @media (max-width: 640px) { .home-cta { padding: var(--space-6); } }
+
+/* Brand logo image: light-surface variant by default, Logo.png on dark theme / dark sidebar */
+.pw-logo__img { display: block; height: 53px; width: auto; }
+.pw-logo__img--on-dark { display: none; }
+.pw-root[data-theme="dark"] .pw-logo__img--on-light, .sidebar--dark .pw-logo__img--on-light { display: none; }
+.pw-root[data-theme="dark"] .pw-logo__img--on-dark, .sidebar--dark .pw-logo__img--on-dark { display: block; }

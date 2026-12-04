@@ -6,8 +6,20 @@ import { api } from '../api/client';
 import { initials } from '../utils';
 import { useApi } from '../api/hooks';
 import { useTheme } from '../api/theme';
+import logoDark from '../images/Logo.png';
+import logoLight from '../images/tektitans-logo-horizontal-light.png';
 
-export const BRAND = '[Portal name]';
+export const BRAND = 'TekTitans';
+
+// Logo.png has light lettering for dark backgrounds; the light-surface variant is shown otherwise (switched in CSS).
+export function BrandLogo() {
+  return (
+    <>
+      <img className="pw-logo__img pw-logo__img--on-light" src={logoLight} alt="TekTitans" />
+      <img className="pw-logo__img pw-logo__img--on-dark" src={logoDark} alt="TekTitans" />
+    </>
+  );
+}
 
 export function RequireRole({ roles }) {
   const { user, ready } = useAuth();
@@ -143,7 +155,7 @@ export function PublicLayout() {
       <a href="#main" className="sr-only">Skip to content</a>
       <header className="pw-header">
         <div className="pw-container pw-header__inner">
-          <Link className="pw-logo" to={user ? homeFor(user) : '/'}><span className="pw-logo__mark" />{BRAND}</Link>
+          <Link className="pw-logo" to={user ? homeFor(user) : '/'}><BrandLogo /></Link>
           {isCandidate ? (
             <nav className="pw-nav" aria-label="Main">
               {candidateLinks.map(([to, label]) => <NavLink key={label} to={to} end={to === '/candidate'}>{label}</NavLink>)}
@@ -203,7 +215,7 @@ function SiteFooter() {
     <footer className="site-footer">
       <div className="pw-container site-footer__grid">
         <div className="site-footer__brand">
-          <span className="pw-logo"><span className="pw-logo__mark" />{BRAND}</span>
+          <span className="pw-logo"><BrandLogo /></span>
           <p>Learn. Practice. Get Hired.</p>
         </div>
         {cols.map(([title, links]) => (
@@ -246,7 +258,7 @@ export function PanelLayout({ items, dark = false, title }) {
         {open && <div className="scrim" onClick={() => setOpen(false)} />}
         <aside className={`sidebar ${dark ? 'sidebar--dark' : ''} ${open ? 'is-open' : ''}`} aria-label={`${title} navigation`}>
           <div className="row-between">
-            <Link className="pw-logo" to="/"><span className="pw-logo__mark" />{BRAND}</Link>
+            <Link className="pw-logo" to="/"><BrandLogo /></Link>
             {open && <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close menu"><Icon name="close" /></button>}
           </div>
           <nav className="side-nav">

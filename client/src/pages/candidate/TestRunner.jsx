@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
-import { BRAND } from '../../components/Layouts';
+import { BrandLogo } from '../../components/Layouts';
 import { ErrorBox, Icon, Modal, Spinner } from '../../components/ui';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -104,7 +104,7 @@ export default function TestRunner() {
   return (
     <div className="pw-root no-select" style={{ background: 'var(--surface-subtle)' }}>
       <header className="pw-header"><div className="pw-container pw-header__inner">
-        <span className="pw-logo"><span className="pw-logo__mark" />{BRAND}</span>
+        <span className="pw-logo"><BrandLogo /></span>
         <div className="row"><span className="pw-support">{attempt.skill} test</span><span className={`timer ${left <= 60 ? 'is-low' : ''}`} aria-live={left <= 60 ? 'polite' : 'off'} aria-label={`Time left ${fmt(left)}`}>{fmt(left)}</span></div>
       </div></header>
       <main className="pw-container" style={{ paddingBlock: 'var(--space-8) var(--space-16)' }}>
