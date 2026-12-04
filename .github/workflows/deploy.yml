@@ -47,6 +47,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: production
+    env:
+      HOST: 15.207.184.75  # tektitans-ip (Lightsail static IP)
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -56,15 +58,14 @@ jobs:
       - name: Set up SSH
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Pinned host key of the Lightsail server (public, not a secret)
+          echo "$HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIANuj/LtDb4gSH3Vjlmlbs2kS1p7+QDHg7GzpbtSogZL" > ~/.ssh/known_hosts
 
       - name: Update server code and restart API
         env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
           SHA: ${{ github.sha }}
         run: |
           ssh -i ~/.ssh/deploy_key ubuntu@"$HOST" "set -e
@@ -76,7 +77,6 @@ jobs:
 
       - name: Upload client build
         env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
           rsync -az --delete -e "ssh -i ~/.ssh/deploy_key" dist/ ubuntu@"$HOST":/opt/tektitans/client/dist/
 
