@@ -1,3 +1,4 @@
+import Seo from '../../components/Seo';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, tokenStore } from '../../api/client';
@@ -70,6 +71,7 @@ export default function ForgotPassword() {
 
   return (
     <div className="auth-wrap">
+      <Seo title="Reset your password" noindex />
       <div className="pw-card auth-card" style={{ gap: 'var(--space-6)' }}>
         <div className="stack-2">
           <span className="fp-icon"><Icon name={step === 2 ? 'shield' : 'mail'} size={22} /></span>

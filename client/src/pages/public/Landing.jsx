@@ -1,3 +1,4 @@
+import Seo, { SITE_NAME, SITE_URL } from '../../components/Seo';
 import { Link } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { useAuth } from '../../api/auth';
@@ -73,6 +74,12 @@ function Trophy() {
   );
 }
 
+// Tells Google the site's name and logo (shown beside search results).
+const HOME_LD = [
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/og-image.png` },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL }
+];
+
 export default function Landing() {
   const { user } = useAuth();
   const { data, loading, error, reload } = useApi('/meta/home');
@@ -83,6 +90,7 @@ export default function Landing() {
 
   return (
     <div className="home">
+      <Seo jsonLd={HOME_LD} />
       {/* ---------- hero ---------- */}
       <section className="home-hero">
         <div className="pw-container home-hero__grid">

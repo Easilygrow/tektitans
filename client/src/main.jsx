@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HelmetProvider } from 'react-helmet-async';
 import './styles/tokens.css';
 import './styles/bundle.css';
 import './styles/app.css';
@@ -53,6 +54,7 @@ const adminNav = [
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    <HelmetProvider>
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
@@ -102,5 +104,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
+    </HelmetProvider>
   </React.StrictMode>
 );

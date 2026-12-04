@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../api/auth';
 import { Icon, Modal, Spinner, useToast } from './ui';
+import Seo from './Seo';
 import { api } from '../api/client';
 import { initials } from '../utils';
 import { useApi } from '../api/hooks';
@@ -27,7 +28,8 @@ export function RequireRole({ roles }) {
   if (!ready) return <Spinner />;
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
   if (!roles.includes(user.role)) return <Navigate to={homeFor(user)} replace />;
-  return <Outlet />;
+  // Signed-in areas never belong in search results.
+  return <><Seo title="My account" noindex /><Outlet /></>;
 }
 
 function useCloseOnRoute(setOpen) {

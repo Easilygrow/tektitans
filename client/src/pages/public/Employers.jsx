@@ -1,3 +1,4 @@
+import Seo from '../../components/Seo';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 
@@ -11,6 +12,7 @@ const POINTS = [
 export default function Employers() {
   return (
     <>
+      <Seo title="Hire pre-assessed tech freshers" desc="Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Faster, fairer hiring for startups and IT companies." />
       <section className="pw-section pw-section--lg">
         <div className="pw-container pw-section-inner">
           <div className="pw-heading-group">

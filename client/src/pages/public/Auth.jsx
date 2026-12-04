@@ -1,3 +1,4 @@
+import Seo from '../../components/Seo';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { homeFor, useAuth } from '../../api/auth';
@@ -31,6 +32,7 @@ export default function Auth({ mode }) {
 
   return (
     <div className="auth-wrap">
+      <Seo title={isLogin ? 'Log in' : 'Create your account'} desc={isLogin ? 'Log in to TekTitans.' : 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.'} noindex={isLogin} />
       <div className="pw-card auth-card" style={{ gap: 'var(--space-6)' }}>
         <div className="stack-2">
           <h1 className="pw-h3">{isLogin ? 'Log in' : 'Create your account'}</h1>

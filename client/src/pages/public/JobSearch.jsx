@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { qs } from '../../api/client';
 import { useAuth } from '../../api/auth';
+import Seo from '../../components/Seo';
 import SearchBar from '../../components/SearchBar';
 import JobCard from '../../components/JobCard';
 import { Empty, ErrorBox, Icon, Pager, Spinner, Switch } from '../../components/ui';
@@ -50,6 +51,10 @@ export default function JobSearch() {
 
   return (
     <section className="pw-section" style={{ paddingTop: 'var(--space-10)' }}>
+      {/* Every search/filter combination points Google at /jobs, so they are not indexed as duplicates. */}
+      <Seo path="/jobs"
+        title={p.q ? `${p.q} jobs for freshers` : 'Fresher tech jobs'}
+        desc={`${p.q ? `${p.q} jobs` : 'Latest tech jobs'} for freshers and 0–2 years experience${p.location ? ` in ${p.location}` : ' across India'}. Apply with a verified skill score on TekTitans.`} />
       <div className="pw-container stack-6">
         <div className="stack-2"><h1 className="pw-h2">Jobs for tech freshers</h1><p className="pw-support">{data ? `${data.total} ${data.total === 1 ? 'job' : 'jobs'} found` : 'Searching…'}</p></div>
         <div className="js-searchrow">

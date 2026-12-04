@@ -1,0 +1,11 @@
+# Search engines may crawl the public site; signed-in areas are also marked noindex in the pages.
+User-agent: *
+Allow: /
+Disallow: /candidate
+Disallow: /employer
+Disallow: /admin
+Disallow: /login
+Disallow: /forgot-password
+
+# Replace with the live domain when you deploy.
+Sitemap: https://YOUR-DOMAIN/sitemap.xml

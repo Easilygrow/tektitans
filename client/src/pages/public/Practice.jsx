@@ -1,3 +1,4 @@
+import Seo from '../../components/Seo';
 import { Link, Navigate } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { useAuth } from '../../api/auth';
@@ -9,6 +10,7 @@ export default function Practice() {
   if (user?.role === 'candidate') return <Navigate to="/candidate/tests" replace />;
   return (
     <section className="pw-section">
+      <Seo title="Free skill tests for tech freshers" desc="Take free, timed skill tests in Java, JavaScript, Python, SQL and more. Earn a verified score that employers trust when shortlisting freshers." />
       <div className="pw-container pw-section-inner">
         <div className="pw-heading-group">
           <p className="pw-eyebrow">Practice &amp; mock tests</p>

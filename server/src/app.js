@@ -24,6 +24,7 @@ function createApp() {
   app.use('/api/employer', require('./routes/employer'));
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api/meta', require('./routes/meta'));
+  app.use(require('./routes/seo')); // /sitemap.xml
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 

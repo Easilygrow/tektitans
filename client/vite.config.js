@@ -7,6 +7,6 @@ export default defineConfig({
     port: 5173,
     // Allow access through Microsoft Dev Tunnels (*.devtunnels.ms)
     allowedHosts: ['.devtunnels.ms'],
-    proxy: { '/api': 'http://localhost:5000' }
+    proxy: { '/api': 'http://localhost:5000', '/sitemap.xml': 'http://localhost:5000' }
   }
 });
