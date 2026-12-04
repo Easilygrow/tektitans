@@ -1,0 +1,89 @@
+name: Deploy to tektitans.in
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Server unit tests
+        working-directory: server
+        run: npm ci && npm test
+
+      - name: Build client
+        working-directory: client
+        run: |
+          echo "VITE_SITE_URL=https://tektitans.in" > .env.production
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-dist
+          path: client/dist
+          retention-days: 3
+
+  deploy:
+    # Only deploy pushes to main (or a manual run), never pull requests.
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      HOST: 15.207.184.75  # tektitans-ip (Lightsail static IP)
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: dist
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # Pinned host key of the Lightsail server (public, not a secret)
+          echo "$HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIANuj/LtDb4gSH3Vjlmlbs2kS1p7+QDHg7GzpbtSogZL" > ~/.ssh/known_hosts
+
+      - name: Update server code and restart API
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key ubuntu@"$HOST" "set -e
+            cd /opt/tektitans
+            git fetch --depth 1 origin $SHA
+            git reset --hard $SHA
+            cd server && npm ci --omit=dev --no-audit --no-fund
+            pm2 restart tektitans-api --update-env"
+
+      - name: Upload client build
+        env:
+        run: |
+          rsync -az --delete -e "ssh -i ~/.ssh/deploy_key" dist/ ubuntu@"$HOST":/opt/tektitans/client/dist/
+
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS https://tektitans.in/api/health | grep -q '"db":true'; then echo "Healthy"; exit 0; fi
+            sleep 5
+          done
+          echo "Health check failed"; exit 1
