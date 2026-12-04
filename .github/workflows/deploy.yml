@@ -60,7 +60,14 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # Rebuild the key from its base64 body so stray spaces, CRLF or line
+          # wrapping from copy-pasting into the GitHub secret don't break it.
+          body=$(printf '%s' "$SSH_KEY" | tr -d ' \t\r\n')
+          body=${body#*-----BEGINOPENSSHPRIVATEKEY-----}
+          body=${body%-----ENDOPENSSHPRIVATEKEY-----*}
+          { echo "-----BEGIN OPENSSH PRIVATE KEY-----"; printf '%s' "$body" | fold -w 70; echo; echo "-----END OPENSSH PRIVATE KEY-----"; } > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null && echo "Deploy key OK"
           # Pinned host key of the Lightsail server (public, not a secret)
           echo "$HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIANuj/LtDb4gSH3Vjlmlbs2kS1p7+QDHg7GzpbtSogZL" > ~/.ssh/known_hosts
 
