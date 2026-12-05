@@ -3,10 +3,12 @@ import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
 import { resizeImage } from '../../utils';
+import { useAuth } from '../../api/auth';
 
 const FIELDS = ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'type', 'about'];
 
 export default function CompanyProfile() {
+  const { refresh } = useAuth();
   const { data, loading, error } = useApi('/employer/company');
   const toast = useToast();
   const [f, setF] = useState(null);
@@ -30,7 +32,7 @@ export default function CompanyProfile() {
     try {
       const body = { ...f }; Object.keys(body).forEach((k) => body[k] === '' && delete body[k]);
       body.logo = logo; // '' removes it
-      await api('/employer/company', { method: 'PUT', body }); toast('Company profile saved');
+      await api('/employer/company', { method: 'PUT', body }); toast('Company profile saved'); refresh();
     }
     catch (e2) { setErr(e2); } finally { setBusy(false); }
   }

@@ -324,11 +324,13 @@ function PanelUser({ user, onProfile, profileLabel, onLogout }) {
   const show = () => { clearTimeout(timer.current); setOpen(true); };
   const hide = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 180); };
   const pick = (fn) => () => { setOpen(false); fn(); };
+  // Employers see their company's name in the top bar.
+  const shown = (user.role === 'employer' && user.company?.name) || user.name;
   return (
     <div className="panel-user" ref={ref} onMouseEnter={show} onMouseLeave={hide}>
       <button type="button" className="panel-user__btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="panel-user__text"><span className="panel-user__hello">{greeting()},</span><strong className="panel-user__name">{user.name}</strong></span>
-        <span className="user-menu__avatar panel-user__avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}</span>
+        <span className="panel-user__text"><span className="panel-user__hello">{greeting()},</span><strong className="panel-user__name">{shown}</strong></span>
+        <span className="user-menu__avatar panel-user__avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(shown)}</span>
         <Icon name="chevronDown" size={16} style={{ transition: 'transform .15s', transform: open ? 'rotate(180deg)' : 'none' }} />
       </button>
       {open && (
