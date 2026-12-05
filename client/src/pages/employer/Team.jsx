@@ -33,7 +33,7 @@ export default function Team() {
     if (form.password && form.password !== form.confirmPassword) { toast('Password and confirm password do not match', 'error'); return; }
     setBusy(true);
     try {
-      const body = { ...form }; delete body._id; delete body.confirmPassword;
+      const body = { ...form }; delete body._id; delete body.confirmPassword; if (form._id) delete body.email;
       if (form._id && !body.password) delete body.password;
       if (form._id) await api(`/employer/team/${form._id}`, { method: 'PATCH', body });
       else await api('/employer/team', { method: 'POST', body });
@@ -107,7 +107,7 @@ export default function Team() {
           <form id="tm-form" className="form-stack" onSubmit={save}>
             <div className="form-grid">
               <div className="field"><label htmlFor="tm-name">Full name<span className="req" aria-hidden="true">*</span></label><input id="tm-name" className="input" required maxLength={80} value={form.name} onChange={set('name')} /></div>
-              <div className="field"><label htmlFor="tm-email">Email<span className="req" aria-hidden="true">*</span></label><input id="tm-email" className="input" type="email" required maxLength={120} value={form.email} onChange={set('email')} /></div>
+              <div className="field"><label htmlFor="tm-email">Email<span className="req" aria-hidden="true">*</span></label><input id="tm-email" className="input" type="email" required maxLength={120} value={form.email} onChange={set('email')} readOnly={!!form._id} disabled={!!form._id} />{form._id && <span className="hint">The login email cannot be changed.</span>}</div>
               <div className="field"><label htmlFor="tm-phone">Mobile number</label><input id="tm-phone" className="input" inputMode="tel" maxLength={14} value={form.phone} onChange={set('phone')} placeholder="98765 43210" /></div>
               <div className="field"><label htmlFor="tm-des">Designation</label><input id="tm-des" className="input" maxLength={80} value={form.designation} onChange={set('designation')} placeholder="e.g. HR executive" /></div>
               <div className="field"><label htmlFor="tm-role-f">Role<span className="req" aria-hidden="true">*</span></label>

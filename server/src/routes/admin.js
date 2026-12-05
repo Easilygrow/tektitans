@@ -345,7 +345,9 @@ async function readUserForm(body, existing) {
   const str = (k) => (b[k] === undefined || b[k] === null ? undefined : String(b[k]).trim());
 
   if (creating || b.name !== undefined) { out.name = str('name'); if (!out.name) throw new HttpError(400, 'Full name is required'); }
-  if (creating || b.email !== undefined) {
+  // The login email is set when the account is created and cannot be changed afterwards.
+  if (!creating && b.email !== undefined && String(b.email).trim().toLowerCase() !== existing.email) throw new HttpError(400, 'The login email cannot be changed');
+  if (creating) {
     out.email = (str('email') || '').toLowerCase();
     if (!isEmail(out.email)) throw new HttpError(400, 'Enter a valid email');
     if ((!existing || out.email !== existing.email) && await User.exists({ email: out.email })) throw new HttpError(409, 'Another account already uses this email');

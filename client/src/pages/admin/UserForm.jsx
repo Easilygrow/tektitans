@@ -90,7 +90,7 @@ export default function UserForm({ user, me, onClose, onSaved, title }) {
     if (Object.keys(e).length) { document.getElementById(`uf-${Object.keys(e)[0]}`)?.focus(); return; }
     setBusy(true);
     try {
-      const body = { name: f.name, email: f.email, phone: f.phone, designation: f.designation, organization: f.organization, avatar: f.avatar };
+      const body = { name: f.name, ...(creating ? { email: f.email } : {}), phone: f.phone, designation: f.designation, organization: f.organization, avatar: f.avatar };
       if (f.password) body.password = f.password;
       if (!statusLocked) body.status = f.status;
       if (!creating && !isSelf && f.choice !== (user.accessRole ? `role:${user.accessRole._id || user.accessRole}` : user.role)) body.role = f.choice;
@@ -110,7 +110,7 @@ export default function UserForm({ user, me, onClose, onSaved, title }) {
         <h3 id="uf-s1" className="fsec__head"><span className="fsec__num">1</span>Account</h3>
         <div className="fsec__grid">
           <Field id="uf-name" label="Full name" required error={errors.name}><input id="uf-name" className="input" placeholder="e.g. Asha Devi" value={f.name} onChange={set('name')} {...inv('name')} /></Field>
-          <Field id="uf-email" label="Email" required error={errors.email} hint="Used to log in"><input id="uf-email" className="input" type="email" placeholder="name@organisation.org" value={f.email} onChange={set('email')} {...inv('email')} /></Field>
+          <Field id="uf-email" label="Email" required error={errors.email} hint={creating ? 'Used to log in. It cannot be changed later.' : 'The login email cannot be changed.'}><input id="uf-email" className="input" type="email" placeholder="name@organisation.org" value={f.email} readOnly={!creating} disabled={!creating} onChange={set('email')} {...inv('email')} /></Field>
           <Field id="uf-password" label={creating ? 'Password' : 'New password'} required={creating} error={errors.password} hint={creating ? 'At least 8 characters. Share it with the user privately.' : 'Leave blank to keep the current password'}>
             <div className="input-wrap">
               <input id="uf-password" className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" placeholder={creating ? 'At least 8 characters' : 'Leave blank to keep the current password'} value={f.password} onChange={set('password')} {...inv('password')} />

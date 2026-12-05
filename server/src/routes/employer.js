@@ -334,7 +334,7 @@ router.patch('/team/:id', ah(async (req, res) => {
   // A limited member cannot change someone who has full company access.
   if (isLimited(req.user) && !u.accessRole) throw new HttpError(403, 'Only a full company admin can change this user');
   const out = readTeamBody(b, false);
-  if (out.email && out.email !== u.email && await User.exists({ email: out.email })) throw new HttpError(409, 'Another account already uses this email');
+  if (out.email && out.email !== u.email) throw new HttpError(400, 'The login email cannot be changed');
   if (b.role !== undefined && b.role !== '') out.accessRole = await teamRole(req, b.role);
   if (b.password) { if (String(b.password).length < 8) throw new HttpError(400, 'Password must be at least 8 characters'); out.password = await bcrypt.hash(String(b.password), 10); }
   Object.assign(u, out);
