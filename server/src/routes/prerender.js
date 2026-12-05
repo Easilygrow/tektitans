@@ -17,7 +17,7 @@ const { ah } = require('../utils/http');
 const { siteUrl, jobPath, idFromParam, ctcRange, expRange, jobPostingLd } = require('../utils/seo');
 
 const SITE_NAME = 'TekTitans';
-const HOME_TITLE = `${SITE_NAME}: Learn. Practice. Get Hired.`;
+const HOME_TITLE = `${SITE_NAME} – Skill Tests & IT Jobs for Freshers in India`;
 const DEFAULT_DESC = 'TekTitans helps tech freshers practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates.';
 const OG_IMAGE = '/og-image.png';
 
@@ -98,19 +98,38 @@ const POINTS = [
   ['Search pre-assessed talent', 'Find candidates by skill, score and city before you even post a job.']
 ];
 
+// Same text as HOME_DESC/FAQS in client/src/pages/public/Landing.jsx; keep the two in step.
+const HOME_DESC = 'Practise free skill tests, earn a verified score and get hired for fresher IT jobs in India. Employers post jobs and shortlist pre-assessed tech freshers.';
+const FAQS = [
+  ['What is TekTitans?', 'TekTitans is a career platform for tech freshers in India. You learn, practise topic-wise questions, take timed skill tests and apply to fresher jobs with a verified score that employers can see.'],
+  ['Are the skill tests free?', 'Yes. Create a free account to start practising and taking skill tests in areas like Java, JavaScript, Python and SQL. Longer plans are available once you sign up.'],
+  ['What is a verified skill score?', 'It is the score you earn in a timed TekTitans skill test. It appears on your profile and applications, so recruiters can shortlist you on what you can actually do, not just your resume.'],
+  ['What kind of jobs are listed?', 'Fresher and early-career tech roles such as frontend and backend developer, data analyst, QA and testing, from companies hiring across India and remotely.'],
+  ['Can I apply with no work experience?', 'Yes. TekTitans is built for freshers. Many jobs need no experience, and a strong verified score helps you stand out.'],
+  ['How do employers hire on TekTitans?', 'Employers post a job, choose the skills it needs and shortlist candidates who have already passed the relevant tests. Posting a job is free.']
+];
+
 const HOME_LD = () => [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png` },
-  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: siteUrl() }
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png`, description: HOME_DESC },
+  {
+    '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: siteUrl(),
+    potentialAction: { '@type': 'SearchAction', target: `${siteUrl()}/jobs?q={search_term_string}`, 'query-input': 'required name=search_term_string' }
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: FAQS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } }))
+  }
 ];
 
 const PAGES = {
   '/': async () => ({
-    head: { path: '/', jsonLd: HOME_LD() },
-    body: `<h1>From Practice to Offer, in Four Simple Steps</h1><p>Build skills, ace interviews and kickstart your career with confidence.</p>
+    head: { path: '/', desc: HOME_DESC, jsonLd: HOME_LD() },
+    body: `<h1>Skill Tests &amp; IT Jobs for Tech Freshers</h1><p>From practice to offer in four simple steps. Build skills, ace interviews and kickstart your career with confidence.</p>
 <h2>Your Career Journey in Four Steps</h2><ol>${STEPS.map(([t, d]) => `<li><strong>${t}</strong>: ${d}</li>`).join('')}</ol>
 <h2>Choose a path, prove the skills</h2><ul>${PATHS.map(([t, d]) => `<li><strong>${t}</strong>: ${d}</li>`).join('')}</ul>
 <h2>Fresher roles open now</h2>${jobListHtml(await liveJobs(6))}<p><a href="/jobs">See all fresher jobs</a></p>
-<h2>Shortlist freshers who have already proved their skills</h2><p>Get access to skilled, job-ready freshers who have taken verified skill tests. <a href="/employers">Hire on TekTitans</a></p>`
+<h2>Shortlist freshers who have already proved their skills</h2><p>Get access to skilled, job-ready freshers who have taken verified skill tests. <a href="/employers">Hire on TekTitans</a></p>
+<h2>Frequently asked questions</h2>${FAQS.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}`
   }),
   '/jobs': async () => ({
     head: { path: '/jobs', title: 'Fresher tech jobs', desc: 'Latest tech jobs for freshers and 0–2 years experience across India. Apply with a verified skill score on TekTitans.' },
