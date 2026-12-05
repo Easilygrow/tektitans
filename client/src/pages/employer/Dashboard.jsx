@@ -15,7 +15,6 @@ export default function EmployerDashboard() {
     <>
       <div className="page-head">
         <div><p className="pw-label">{company.name}</p><h1 className="pw-h2">Hiring dashboard</h1></div>
-        <Link className="pw-btn pw-btn--primary" to="/employer/jobs/new">Post a job</Link>
       </div>
       {company.verification !== 'verified' && (
         <div className={`callout ${company.verification === 'rejected' ? 'callout--danger' : 'callout--muted'}`}>
