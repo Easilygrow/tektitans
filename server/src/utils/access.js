@@ -7,7 +7,7 @@ const ADMIN_MENUS = [
 ];
 const EMPLOYER_MENUS = [
   ['dashboard', 'Dashboard'], ['jobs', 'Jobs & applicants'], ['post', 'Post a job'], ['candidates', 'Candidate search'],
-  ['subjects', 'Subjects'], ['topics', 'Topics'], ['company', 'Company profile']
+  ['subjects', 'Subjects'], ['topics', 'Topics'], ['questions', 'Question bank'], ['users', 'Manage users'], ['company', 'Company profile']
 ];
 const MENUS = { admin: ADMIN_MENUS, employer: EMPLOYER_MENUS };
 
@@ -54,6 +54,7 @@ const employerRules = (req) => {
   }
   if (s === 'applications') return ['jobs'];
   if (s === 'candidates') return ['candidates'];
+  if (s === 'team') return ['users'];
   return null;
 };
 
@@ -66,6 +67,7 @@ const bankRules = (req) => {
   if (!writes) return null;
   if (kind === 'subjects') return ['subjects'];
   if (kind === 'topics') return ['topics'];
+  if (kind === 'questions') return ['questions'];
   return null;
 };
 

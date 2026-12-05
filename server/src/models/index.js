@@ -101,6 +101,9 @@ const userSchema = new Schema(
     accessRole: { type: Schema.Types.ObjectId, ref: 'Role' },
     // The main super admin (the first one). Only this account manages roles & access.
     isOwner: { type: Boolean, default: false },
+    // Team members a company adds from its own Manage Users page (the company that added them).
+    createdByCompany: { type: Schema.Types.ObjectId, ref: 'Company' },
+    addedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     // shown in admin user management
     designation: { type: String, trim: true },
     organization: { type: String, trim: true }, // admins only; employers use company, candidates use college
@@ -251,6 +254,8 @@ const questionSchema = new Schema(
     explanation: String,
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     usage: { type: Number, default: 0 },
+    // Set for a company's own questions: used only in that company's job tests, never in candidate skill tests.
+    company: { type: Schema.Types.ObjectId, ref: 'Company' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
   },
   { timestamps: true }

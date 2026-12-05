@@ -7,6 +7,10 @@ const TYPES = ['single', 'multiple'];
 // Candidate tests can only show single-answer questions for now.
 // (null also matches very old questions saved without a type.)
 const TESTABLE = { type: { $in: ['single', 'mcq', null] } };
+// TekTitans questions (no company): the only ones in candidate skill tests.
+const SHARED = { company: null };
+// Questions a job poster may use: TekTitans ones plus, for a company, its own.
+const questionScope = (user) => (user && user.role === 'employer' && user.company ? { company: { $in: [null, user.company] } } : SHARED);
 
 const keyOf = (s) => String(s).trim().toLowerCase();
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -86,4 +90,4 @@ function buildQuestion(b, place) {
   return q;
 }
 
-module.exports = { LEVELS, TYPES, TESTABLE, keyOf, clean, ensureSubjectsSeeded, resolvePlacement, buildQuestion };
+module.exports = { SHARED, questionScope, LEVELS, TYPES, TESTABLE, keyOf, clean, ensureSubjectsSeeded, resolvePlacement, buildQuestion };

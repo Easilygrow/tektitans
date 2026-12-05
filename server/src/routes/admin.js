@@ -274,6 +274,7 @@ async function userFilter(query) {
     filter.accessRole = mongoose.isValidObjectId(id) ? id : null;
   } else if (query.role) filter.role = query.role;
   if (query.status) filter.status = query.status;
+  if (query.company && mongoose.isValidObjectId(query.company)) filter.company = query.company;
   if (query.q) {
     const rx = new RegExp(escapeRegex(String(query.q).trim()), 'i');
     const companies = await Company.find({ name: rx }).select('_id');
@@ -293,6 +294,11 @@ router.get('/users', ah(async (req, res) => {
 }));
 
 // GET /api/admin/users/export.csv — same filters as the list, every matching user
+// GET /api/admin/users/companies — company names for the Organization filter
+router.get('/users/companies', ah(async (_req, res) => {
+  res.json({ items: await Company.find().sort({ name: 1 }).select('name').limit(2000).lean() });
+}));
+
 router.get('/users/export.csv', ah(async (req, res) => {
   const items = await User.find(await userFilter(req.query)).sort({ createdAt: -1 }).limit(5000).populate('company', 'name').populate('accessRole', 'name').lean();
   const csv = toCSV(items, [
@@ -678,8 +684,10 @@ router.get('/questions', ah(async (req, res) => {
   for (const k of ['skill', 'difficulty', 'status', 'topic']) if (req.query[k]) filter[k] = req.query[k];
   if (req.query.type) filter.type = req.query.type === 'single' ? { $in: ['single', 'mcq'] } : req.query.type;
   if (req.query.q) filter.text = new RegExp(escapeRegex(req.query.q), 'i');
+  if (req.query.owner === 'tektitans') filter.company = null;
+  if (req.query.owner === 'company') filter.company = { $ne: null };
   const [items, total, skills, topics] = await Promise.all([
-    Question.find(filter).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l),
+    Question.find(filter).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).populate('company', 'name'),
     Question.countDocuments(filter),
     Question.distinct('skill'),
     Question.distinct('topic')

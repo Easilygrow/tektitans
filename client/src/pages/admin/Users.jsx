@@ -18,20 +18,27 @@ function org(u) {
 export default function AdminUsers() {
   const [params, setParams] = useSearchParams();
   const role = params.get('role') || '';
+  const company = params.get('company') || '';
   const q = params.get('q') || '';
   const page = Number(params.get('page')) || 1;
   const limit = Number(params.get('limit')) || 10;
   const [search, setSearch] = useState(q);
-  const { data, loading, error, reload } = useApi(`/admin/users${qs({ role, q, page, limit })}`);
+  const { data, loading, error, reload } = useApi(`/admin/users${qs({ role, q, page, limit, company: isEmployerRole(role) ? company : '' })}`);
   const rolesApi = useApi('/admin/roles');
   const customRoles = rolesApi.data?.items || [];
+  // Organization filter: only for employers (built-in or an employer custom role).
+  function isEmployerRole(r) { return r === 'employer' || (r.startsWith('role:') && customRoles.some((x) => `role:${x._id}` === r && x.base === 'employer')); }
+  const orgOn = isEmployerRole(role);
+  const companiesApi = useApi('/admin/users/companies');
+  const companies = companiesApi.data?.items || [];
   const { user: me } = useAuth();
   const toast = useToast();
   const [form, setForm] = useState(null); // { user } — user is null when adding
 
   // Keeps role, search and page size in the URL; any change goes back to page 1 unless a page is given.
   const go = (patch) => {
-    const next = { role, q, limit: limit === 10 ? '' : String(limit), ...patch };
+    const next = { role, q, company, limit: limit === 10 ? '' : String(limit), ...patch };
+    if (!isEmployerRole(next.role || '')) next.company = '';
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   };
 
@@ -59,12 +66,17 @@ export default function AdminUsers() {
             <button className="pw-btn pw-btn--primary"><Icon name="search" size={18} />Search</button>
             <label className="sr-only" htmlFor="u-role">Role</label>
             <select id="u-role" className="select" style={{ width: 'auto' }} value={role} onChange={(e) => go({ role: e.target.value })}>{ROLES.map(([v, l]) => <option key={l} value={v}>{l}</option>)}{customRoles.length > 0 && <optgroup label="Custom roles">{customRoles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}</select>
+            <label className="sr-only" htmlFor="u-org">Organization</label>
+            <select id="u-org" className="select" style={{ width: 'auto', maxWidth: 240 }} disabled={!orgOn} title={orgOn ? undefined : 'Choose Employers in the role filter first'} value={orgOn ? company : ''} onChange={(e) => go({ company: e.target.value })}>
+              <option value="">{orgOn ? 'All organizations' : 'Organization (employers only)'}</option>
+              {companies.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+            </select>
           </form>
-          <button className="pw-btn pw-btn--secondary" onClick={() => download(`/admin/users/export.csv${qs({ role, q })}`, 'users.csv').catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Export all</button>
+          <button className="pw-btn pw-btn--secondary" onClick={() => download(`/admin/users/export.csv${qs({ role, q, company: orgOn ? company : '' })}`, 'users.csv').catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Export all</button>
         </div>
 
         {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
-        {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No users found" text={q || role ? 'Try a different search or role.' : undefined} /> : (
+        {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No users found" text={q || role || company ? 'Try a different search, role or organization.' : undefined} /> : (
           <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 980 }}>
             <thead><tr><th>User</th><th>Phone</th><th>Role</th><th>Organization</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{data.items.map((u) => {

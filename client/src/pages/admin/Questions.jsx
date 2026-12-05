@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, useToast } from '../../components/ui';
-import QuestionForm, { PlacementPicker, QUESTION_TYPES, TYPE_LABEL, questionToForm, usePlacementData } from './QuestionForm';
+import QuestionForm, { PlacementPicker, QUESTION_TYPES, QuestionMode, TYPE_LABEL, questionToForm, usePlacementData, useQuestionMode } from './QuestionForm';
+
+const baseOf = (mode) => (mode === 'admin' ? '/admin/questions' : '/bank/manage/questions');
 
 const TABS = [['single', 'Add question'], ['bulk', 'Bulk upload'], ['ai', 'AI generate']];
 const DISABLED_TABS = { ai: 'Coming soon' };
@@ -10,6 +12,7 @@ const DISABLED_TABS = { ai: 'Coming soon' };
 // Subject, topic and severity are chosen here and applied to every row of the CSV.
 function BulkUpload({ onSaved }) {
   const toast = useToast();
+  const base = baseOf(useQuestionMode());
   const { subjects, topics } = usePlacementData();
   const [place, setPlace] = useState({ subjectId: '', topicId: '', difficulty: '' });
   const [type, setType] = useState('');
@@ -26,7 +29,7 @@ function BulkUpload({ onSaved }) {
     form.append('file', file);
     Object.entries({ ...place, type }).forEach(([k, v]) => form.append(k, v));
     setBusy(true);
-    try { const r = await api('/admin/questions/bulk', { method: 'POST', form }); setResult(r); toast(`${r.inserted} questions added`); onSaved(); }
+    try { const r = await api(`${base}/bulk`, { method: 'POST', form }); setResult(r); toast(`${r.inserted} questions added`); onSaved(); }
     catch (e) { setResult({ error: e.message }); toast(e.message, 'error'); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
@@ -46,7 +49,7 @@ function BulkUpload({ onSaved }) {
         <li>Save as CSV and upload it here.</li>
       </ol>
       <div><button type="button" className="pw-btn pw-btn--secondary" disabled={!placed} title={placed ? undefined : 'Select subject, topic, severity and question type first'}
-        onClick={() => download(`/admin/questions/template.csv?type=${type}`, `question-template-${type}.csv`).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Download template</button></div>
+        onClick={() => download(`${base}/template.csv?type=${type}`, `question-template-${type}.csv`).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Download template</button></div>
       <label className={`dropzone ${over ? 'is-over' : ''} ${placed ? '' : 'is-disabled'}`} aria-disabled={!placed}
         onDragOver={(e) => { e.preventDefault(); if (placed) setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files[0]); }}>
@@ -67,12 +70,19 @@ function BulkUpload({ onSaved }) {
 
 const ModalTitle = ({ icon, children }) => <span className="qf-modal-title"><span className="qf-modal-title__icon"><Icon name={icon} size={18} /></span>{children}</span>;
 
-export default function QuestionBank() {
-  const [filters, setFilters] = useState({ skill: '', type: '', difficulty: '', status: '', page: 1, limit: 10 });
+// mode 'admin': all questions. mode 'employer': TekTitans questions (read-only) plus the company's own.
+export default function QuestionBank({ mode = 'admin' }) {
+  return <QuestionMode.Provider value={mode}><Bank mode={mode} /></QuestionMode.Provider>;
+}
+
+function Bank({ mode }) {
+  const isAdmin = mode === 'admin';
+  const base = baseOf(mode);
+  const [filters, setFilters] = useState({ skill: '', type: '', difficulty: '', status: '', owner: '', page: 1, limit: 10 });
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const query = useMemo(() => qs({ ...filters, q }), [filters, q]);
-  const { data, loading, error, reload } = useApi(`/admin/questions${query}`);
+  const { data, loading, error, reload } = useApi(`${base}${query}`);
   const toast = useToast();
   const [tab, setTab] = useState('single');
   const [adding, setAdding] = useState(false);
@@ -82,14 +92,14 @@ export default function QuestionBank() {
 
   async function remove(qn) {
     if (!window.confirm('Delete this question? Questions already used in tests are deactivated instead.')) return;
-    try { const r = await api(`/admin/questions/${qn._id}`, { method: 'DELETE' }); toast(r.deactivated ? 'Used in past tests, so it was deactivated' : 'Question deleted'); reload(); }
+    try { const r = await api(`${base}/${qn._id}`, { method: 'DELETE' }); toast(r.deactivated ? 'Used in past tests, so it was deactivated' : 'Question deleted'); reload(); }
     catch (e) { toast(e.message, 'error'); }
   }
 
   return (
     <>
       <div className="page-head">
-        <div><h1 className="pw-h2">Question bank</h1><p className="pw-support">Tests use 10 random active single-answer questions per subject (minimum 5 to publish a test).{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
+        <div><h1 className="pw-h2">Question bank</h1><p className="pw-support">{isAdmin ? 'Tests use 10 random active single-answer questions per subject (minimum 5 to publish a test).' : 'Questions for your job tests. Questions you add are private to your company and can be used in your job tests straight away. TekTitans questions are read-only.'}{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
       </div>
 
       {adding && (
@@ -102,7 +112,7 @@ export default function QuestionBank() {
           {/* Both panels stay mounted so switching tabs keeps half-filled forms. */}
           <div id="panel-single" role="tabpanel" aria-labelledby="tab-single" hidden={tab !== 'single'}>
             <QuestionForm idPrefix="add" onCancel={() => setAdding(false)}
-              onSubmit={async (body, reset) => { await api('/admin/questions', { method: 'POST', body }); toast('Question added'); reset(); reload(); }} />
+              onSubmit={async (body, reset) => { await api(base, { method: 'POST', body }); toast('Question added'); reset(); reload(); }} />
           </div>
           <div id="panel-bulk" role="tabpanel" aria-labelledby="tab-bulk" hidden={tab !== 'bulk'}><BulkUpload onSaved={reload} /></div>
         </Modal>
@@ -124,16 +134,21 @@ export default function QuestionBank() {
             <select id="qb-d" className="select" style={{ width: 'auto' }} value={filters.difficulty} onChange={(e) => setFilter('difficulty', e.target.value)}><option value="">All levels</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
             <label className="sr-only" htmlFor="qb-st">Status</label>
             <select id="qb-st" className="select" style={{ width: 'auto' }} value={filters.status} onChange={(e) => setFilter('status', e.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+            <label className="sr-only" htmlFor="qb-o">Added by</label>
+            <select id="qb-o" className="select" style={{ width: 'auto' }} value={filters.owner} onChange={(e) => setFilter('owner', e.target.value)}>
+              <option value="">Added by anyone</option>{isAdmin ? <><option value="tektitans">TekTitans</option><option value="company">Companies</option></> : <><option value="mine">Your company</option><option value="tektitans">TekTitans</option></>}
+            </select>
           </div>
           <button className="pw-btn pw-btn--primary" onClick={() => { setTab('single'); setAdding(true); }}><Icon name="plus" size={18} />Add new</button>
         </div>
         {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
         {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No questions found" text="Try a different search or filter." /> : (
-          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1040 }}>
-            <thead><tr><th>Question</th><th>Type</th><th>Topic</th><th>Level</th><th>Marks</th><th>Usage</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1160 }}>
+            <thead><tr><th>Question</th><th>Added by</th><th>Type</th><th>Topic</th><th>Level</th><th>Marks</th><th>Usage</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{data.items.map((qn) => (
               <tr key={qn._id}>
                 <td style={{ maxWidth: 420 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{qn.text}</strong><span>{qn.skill}</span></div></td>
+                <td className="muted">{isAdmin ? (qn.company?.name || 'TekTitans') : (qn.mine ? 'Your company' : 'TekTitans')}</td>
                 <td><span className="pill">{TYPE_LABEL[qn.type] || 'Single'}</span></td>
                 <td className="muted">{qn.topic || '—'}</td>
                 <td style={{ textTransform: 'capitalize' }}>{qn.difficulty}</td>
@@ -141,8 +156,10 @@ export default function QuestionBank() {
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{qn.usage}</td>
                 <td><Status value={qn.status} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
-                  <button className="icon-btn" title="Edit" aria-label="Edit question" onClick={() => setEdit(qn)}><Icon name="edit" size={18} /></button>
-                  <button className="icon-btn" title="Delete" aria-label="Delete question" style={{ color: 'var(--danger)' }} onClick={() => remove(qn)}><Icon name="trash" size={18} /></button>
+                  {isAdmin || qn.mine ? <>
+                    <button className="icon-btn" title="Edit" aria-label="Edit question" onClick={() => setEdit(qn)}><Icon name="edit" size={18} /></button>
+                    <button className="icon-btn" title="Delete" aria-label="Delete question" style={{ color: 'var(--danger)' }} onClick={() => remove(qn)}><Icon name="trash" size={18} /></button>
+                  </> : <span className="muted" title="TekTitans questions are read-only">—</span>}
                 </div></td>
               </tr>
             ))}</tbody>
@@ -154,7 +171,7 @@ export default function QuestionBank() {
       {edit && (
         <Modal title={<ModalTitle icon="edit">Edit Question</ModalTitle>} width={1040} onClose={() => setEdit(null)}>
           <QuestionForm idPrefix="edit" initial={questionToForm(edit)} submitLabel="Save changes" onCancel={() => setEdit(null)}
-            onSubmit={async (body) => { await api(`/admin/questions/${edit._id}`, { method: 'PUT', body }); toast('Question updated'); setEdit(null); reload(); }} />
+            onSubmit={async (body) => { await api(`${base}/${edit._id}`, { method: 'PUT', body }); toast('Question updated'); setEdit(null); reload(); }} />
         </Modal>
       )}
     </>

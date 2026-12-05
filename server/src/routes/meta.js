@@ -24,7 +24,7 @@ router.get('/home', optionalAuth, ah(async (req, res) => {
   const popularSkills = await Job.aggregate([
     { $match: live() }, { $unwind: '$skills' }, { $group: { _id: '$skills', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }
   ]);
-  const testSkills = await Question.aggregate([{ $match: { status: 'active', ...TESTABLE } }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
+  const testSkills = await Question.aggregate([{ $match: { status: 'active', ...TESTABLE, company: null } }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
   const u = req.user;
   res.json({
     latest: latest.map((j) => {
@@ -41,7 +41,7 @@ router.get('/skills', ah(async (_req, res) => {
   const [verifiedSkills, jobSkills, testSkills, locations, candidateSkills] = await Promise.all([
     verifiedSkillNames(), // the only skills offered in skill dropdowns
     Job.distinct('skills', { status: 'approved' }),
-    Question.distinct('skill', { status: 'active', ...TESTABLE }),
+    Question.distinct('skill', { status: 'active', ...TESTABLE, company: null }),
     Job.distinct('location', { status: 'approved' }),
     // Skills candidates added themselves (via "Others"), so everyone can pick them. Blocked accounts are left out.
     User.distinct('skills', { role: 'candidate', status: 'active' })

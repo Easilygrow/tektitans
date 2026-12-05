@@ -1,7 +1,9 @@
 const router = require('express').Router();
 const mongoose = require('mongoose');
-const { Job, Application, Company, User, APP_STATUSES } = require('../models');
-const { ah, HttpError, pick, escapeRegex } = require('../utils/http');
+const bcrypt = require('bcryptjs');
+const { Job, Application, Company, User, Role, APP_STATUSES } = require('../models');
+const { ah, HttpError, pick, escapeRegex, isEmail } = require('../utils/http');
+const { isLimited } = require('../utils/access');
 const { readJobBody, requireJobBasics, checkJobTest, setStage } = require('../utils/job');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { notifyStatus } = require('../utils/notify');
@@ -10,6 +12,7 @@ const { sendApplicantMessage } = require('../utils/message');
 const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
 const { subscriptionOf, unlocksJobTest } = require('../utils/plans');
+const { questionScope } = require('../utils/questions');
 
 const jobOpts = async (req) => ({ canTest: unlocksJobTest(await subscriptionOf(req.user)) });
 
@@ -89,7 +92,7 @@ router.post('/jobs', ah(async (req, res) => {
   if (!(await subscriptionOf(req.user))) throw new HttpError(403, 'Choose a plan for your company to post jobs', { needsPlan: true });
   const data = readJobBody(req.body, await jobOpts(req));
   requireJobBasics(data);
-  await checkJobTest(data);
+  await checkJobTest(data, questionScope(req.user));
   // Jobs go live immediately; only spam-flagged jobs wait for admin review.
   const spamFlag = spamCheck(data);
   const job = await Job.create({ ...data, company: req.user.company, postedBy: req.user._id, status: spamFlag ? 'pending' : 'approved', spamFlag });
@@ -102,7 +105,7 @@ router.put('/jobs/:id', ah(async (req, res) => {
   const job = await myJob(req, req.params.id);
   if (job.status === 'closed') throw new HttpError(400, 'Reopen is not supported: post a new job instead');
   const data = readJobBody(req.body, await jobOpts(req));
-  await checkJobTest(data);
+  await checkJobTest(data, questionScope(req.user));
   Object.assign(job, data);
   // Edits stay live unless the spam check flags them; rejected jobs go back to admin review.
   job.spamFlag = spamCheck(job);
@@ -250,6 +253,100 @@ router.get('/candidates', ah(async (req, res) => {
   }
   const items = await User.find(filter).select('name city degree college graduationYear skills skillScores projectLink').limit(100).sort({ updatedAt: -1 });
   res.json({ items });
+}));
+
+
+// ---------- company team (Manage users) ----------
+// A company adds its own team members (employer accounts in the same company). The list shows only
+// people the company added here, not the company's main account or accounts the super admin created.
+const teamFilter = (req) => ({ company: req.user.company, createdByCompany: req.user.company, role: 'employer' });
+const teamPage = (req) => ({ p: Math.max(1, parseInt(req.query.page, 10) || 1), l: Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)) });
+
+// The role choice: 'employer' (full company access) or 'role:<id>' (an employer custom role).
+// A member who has a custom role can only hand out custom roles, so nobody gives themselves more access.
+async function teamRole(req, value) {
+  const v = String(value || '');
+  if (v === 'employer') {
+    if (isLimited(req.user)) throw new HttpError(403, 'Only a full company admin can add users with full access');
+    return null;
+  }
+  if (v.startsWith('role:') && mongoose.isValidObjectId(v.slice(5))) {
+    const r = await Role.findOne({ _id: v.slice(5), base: 'employer' }).select('_id');
+    if (r) return r._id;
+  }
+  throw new HttpError(400, 'Choose a role');
+}
+
+function readTeamBody(b, creating) {
+  const out = {};
+  const str = (k, max = 120) => (b[k] === undefined || b[k] === null ? undefined : String(b[k]).trim().slice(0, max));
+  if (creating || b.name !== undefined) { out.name = str('name', 80); if (!out.name) throw new HttpError(400, 'Full name is required'); }
+  if (creating || b.email !== undefined) { out.email = (str('email', 120) || '').toLowerCase(); if (!isEmail(out.email)) throw new HttpError(400, 'Enter a valid email'); }
+  if (b.phone !== undefined) {
+    out.phone = str('phone', 20) || undefined;
+    if (out.phone && !/^(\+91)?[6-9]\d{9}$/.test(out.phone.replace(/[\s-]/g, ''))) throw new HttpError(400, 'Enter a valid Indian mobile number');
+  }
+  if (b.designation !== undefined) out.designation = str('designation', 80) || undefined;
+  if (b.status !== undefined) { if (!['active', 'blocked'].includes(b.status)) throw new HttpError(400, 'Choose a status'); out.status = b.status; }
+  return out;
+}
+
+router.get('/team/roles', ah(async (_req, res) => {
+  res.json({ items: await Role.find({ base: 'employer' }).sort({ name: 1 }).select('name description menus').lean() });
+}));
+
+router.get('/team', ah(async (req, res) => {
+  const { p, l } = teamPage(req);
+  const filter = teamFilter(req);
+  if (req.query.role === 'employer') filter.accessRole = null;
+  else if (String(req.query.role || '').startsWith('role:') && mongoose.isValidObjectId(String(req.query.role).slice(5))) filter.accessRole = String(req.query.role).slice(5);
+  if (['active', 'blocked'].includes(req.query.status)) filter.status = req.query.status;
+  if (req.query.q) { const rx = new RegExp(escapeRegex(String(req.query.q).trim()), 'i'); filter.$or = [{ name: rx }, { email: rx }, { phone: rx }, { designation: rx }]; }
+  const [items, total] = await Promise.all([
+    User.find(filter).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).select('name email phone designation status accessRole createdAt').populate('accessRole', 'name').lean(),
+    User.countDocuments(filter)
+  ]);
+  res.json({ items, total, page: p, pages: Math.max(1, Math.ceil(total / l)) });
+}));
+
+router.post('/team', ah(async (req, res) => {
+  const b = req.body || {};
+  const out = readTeamBody(b, true);
+  if (!b.password || String(b.password).length < 8) throw new HttpError(400, 'Password must be at least 8 characters');
+  if (await User.exists({ email: out.email })) throw new HttpError(409, 'Another account already uses this email');
+  const accessRole = await teamRole(req, b.role);
+  const u = await User.create({ ...out, role: 'employer', company: req.user.company, createdByCompany: req.user.company, addedBy: req.user._id, accessRole: accessRole || undefined, password: await bcrypt.hash(String(b.password), 10) });
+  res.status(201).json({ user: { _id: u._id, name: u.name, email: u.email } });
+}));
+
+async function teamMember(req) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  const u = await User.findOne({ _id: req.params.id, ...teamFilter(req) });
+  if (!u) throw new HttpError(404, 'User not found');
+  if (String(u._id) === String(req.user._id)) throw new HttpError(400, 'Ask your company admin to change your own account');
+  return u;
+}
+
+router.patch('/team/:id', ah(async (req, res) => {
+  const u = await teamMember(req);
+  const b = req.body || {};
+  // A limited member cannot change someone who has full company access.
+  if (isLimited(req.user) && !u.accessRole) throw new HttpError(403, 'Only a full company admin can change this user');
+  const out = readTeamBody(b, false);
+  if (out.email && out.email !== u.email && await User.exists({ email: out.email })) throw new HttpError(409, 'Another account already uses this email');
+  if (b.role !== undefined && b.role !== '') out.accessRole = await teamRole(req, b.role);
+  if (b.password) { if (String(b.password).length < 8) throw new HttpError(400, 'Password must be at least 8 characters'); out.password = await bcrypt.hash(String(b.password), 10); }
+  Object.assign(u, out);
+  await u.save();
+  res.json({ user: { _id: u._id } });
+}));
+
+router.delete('/team/:id', ah(async (req, res) => {
+  const u = await teamMember(req);
+  if (isLimited(req.user) && !u.accessRole) throw new HttpError(403, 'Only a full company admin can remove this user');
+  if (await Job.exists({ postedBy: u._id })) throw new HttpError(400, 'This user has posted jobs. Block the account instead of deleting it.');
+  await u.deleteOne();
+  res.json({ deleted: true });
 }));
 
 module.exports = router;

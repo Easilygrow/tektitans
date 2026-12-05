@@ -82,12 +82,13 @@ function readTestBlocks(raw) {
 }
 
 // Confirms every picked question is an active single-answer question in its block's subject and topic.
-async function checkJobTest(data) {
+// scope: which questions the poster may use (see questionScope).
+async function checkJobTest(data, scope = { company: null }) {
   if (!data.testBlocks || !data.testBlocks.length) return;
   const { Topic, Question } = require('../models');
   for (const [i, b] of data.testBlocks.entries()) {
     if (!await Topic.exists({ _id: b.topic, subject: b.subject })) throw new HttpError(400, `Test ${i + 1}: choose a topic under the selected subject`);
-    const found = await Question.countDocuments({ _id: { $in: b.questions }, subject: b.subject, topicRef: b.topic, status: 'active', ...TESTABLE });
+    const found = await Question.countDocuments({ _id: { $in: b.questions }, subject: b.subject, topicRef: b.topic, status: 'active', ...TESTABLE, ...scope });
     if (found !== b.questions.length) throw new HttpError(400, `Test ${i + 1}: some picked questions are no longer available. Open the question list and pick again.`);
   }
 }

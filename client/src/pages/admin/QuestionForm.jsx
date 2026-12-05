@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { useApi } from '../../api/hooks';
 import { Icon } from '../../components/ui';
 import { SEVERITIES } from './Topics';
+
+// Where the question bank talks to: the super admin's API, or a company's ('employer').
+export const QuestionMode = createContext('admin');
+export const useQuestionMode = () => useContext(QuestionMode);
 
 export const QUESTION_TYPES = [['single', 'Single Answer', 'Select one correct option'], ['multiple', 'Multiple Answer', 'Select one or more options']];
 export const TYPE_LABEL = { single: 'Single', mcq: 'Single', multiple: 'Multiple' };
@@ -39,10 +43,11 @@ export function PlacementPicker({ value, onChange, idPrefix, subjects, topics })
 
 // Loads subjects and topics for the pickers.
 export function usePlacementData() {
-  const subjects = useApi('/admin/subjects');
-  const topics = useApi('/admin/topics');
-  // Questions go under approved subjects and topics only; company requests appear here once approved.
-  const live = (x) => !x.status || x.status === 'approved';
+  const mode = useQuestionMode();
+  const subjects = useApi(mode === 'admin' ? '/admin/subjects' : '/bank/manage/subjects');
+  const topics = useApi(mode === 'admin' ? '/admin/topics' : '/bank/manage/topics');
+  // Questions go under approved subjects and topics; a company may also use its own pending requests.
+  const live = (x) => !x.status || x.status === 'approved' || (mode !== 'admin' && x.mine && x.status === 'pending');
   return { subjects: (subjects.data?.items || []).filter(live), topics: (topics.data?.items || []).filter((t) => live(t) && live(t.subject || {})), loading: subjects.loading || topics.loading };
 }
 

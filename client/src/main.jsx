@@ -41,6 +41,7 @@ import AdminSubjects from './pages/admin/Subjects';
 import AdminTopics from './pages/admin/Topics';
 import AdminRoles from './pages/admin/Roles';
 import AdminPlans from './pages/admin/Plans';
+import Team from './pages/employer/Team';
 import Plans from './pages/public/Plans';
 
 const employerNav = [
@@ -48,8 +49,10 @@ const employerNav = [
   { to: '/employer/jobs', label: 'Jobs', icon: 'briefcase', key: 'jobs' },
   { to: '/employer/jobs/new', label: 'Post a job', icon: 'plus', key: 'post' },
   { to: '/employer/candidates', label: 'Candidate search', icon: 'search', key: 'candidates' },
-  { to: '/employer/subjects', label: 'Subjects', icon: 'book', key: 'subjects' },
-  { to: '/employer/topics', label: 'Topics', icon: 'layers', key: 'topics' },
+  { to: '/employer/subjects', label: 'Subjects', icon: 'book', key: 'subjects', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/employer/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/employer/questions', label: 'Questions', icon: 'list', key: 'questions', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/employer/users', label: 'Manage Users', icon: 'users', key: 'users' },
   { to: '/employer/company', label: 'Company profile', icon: 'building', key: 'company' }
 ];
 const adminNav = [
@@ -104,8 +107,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/employer/jobs/:id/applicants" element={<Applicants />} />
                 <Route path="/employer/candidates" element={<CandidateSearch />} />
                 <Route path="/employer/company" element={<CompanyProfile />} />
+                <Route path="/employer/users" element={<Team />} />
                 <Route path="/employer/subjects" element={<AdminSubjects mode="employer" />} />
                 <Route path="/employer/topics" element={<AdminTopics mode="employer" />} />
+                <Route path="/employer/questions" element={<QuestionBank mode="employer" />} />
               </Route>
             </Route>
             <Route element={<RequireRole roles={['superadmin']} />}>

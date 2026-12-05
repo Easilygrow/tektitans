@@ -17,7 +17,7 @@ router.use(requireAuth, requireRole('candidate'));
 // GET /api/tests — skills that have enough active questions, with the candidate's score.
 router.get('/', ah(async (req, res) => {
   const groups = await Question.aggregate([
-    { $match: { status: 'active', ...TESTABLE } },
+    { $match: { status: 'active', ...TESTABLE, company: null } },
     { $group: { _id: '$skill', count: { $sum: 1 }, topics: { $addToSet: '$topic' } } },
     { $sort: { _id: 1 } }
   ]);
@@ -120,7 +120,7 @@ router.post('/start', ah(async (req, res) => {
   }
 
   const pool = await Question.aggregate([
-    { $match: { status: 'active', ...TESTABLE, skill: { $regex: `^${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } } },
+    { $match: { status: 'active', ...TESTABLE, company: null, skill: { $regex: `^${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } } },
     { $sample: { size: QUESTIONS_PER_TEST } }
   ]);
   if (pool.length < MIN_QUESTIONS) throw new HttpError(400, 'This test is not available yet');
