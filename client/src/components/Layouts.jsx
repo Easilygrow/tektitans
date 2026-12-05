@@ -417,7 +417,7 @@ export function PanelLayout({ items: allItems, dark = false, title }) {
             {open && <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close menu"><Icon name="close" /></button>}
           </div>
           <nav className="side-nav">
-            {navEntries(items).map((e) => (e.children
+            {navEntries(items.filter((it) => !it.hidden)).map((e) => (e.children
               ? <SideGroup key={e.label} label={e.label} icon={e.icon} items={e.children} pathname={loc.pathname} />
               : <SideLink key={e.to} it={e} />))}
           </nav>

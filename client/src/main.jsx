@@ -53,7 +53,7 @@ const employerNav = [
   { to: '/employer/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },
   { to: '/employer/questions', label: 'Questions', icon: 'list', key: 'questions', group: 'Question Bank', groupIcon: 'list' },
   { to: '/employer/users', label: 'Manage Users', icon: 'users', key: 'users' },
-  { to: '/employer/company', label: 'Company profile', icon: 'building', key: 'company' }
+  { to: '/employer/company', label: 'Company profile', icon: 'building', key: 'company', hidden: true } // opened from the top-right menu
 ];
 const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: 'chart', end: true, key: 'dashboard' },
