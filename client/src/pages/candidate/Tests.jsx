@@ -23,7 +23,7 @@ export default function Tests() {
           <div><h1 className="pw-h2">Practice hub</h1><p className="pw-support">Each test: up to 10 questions, 1 minute per question. Your best score becomes your verified score.</p></div>
         </div>
         {data?.inProgress && (
-          <div className="callout"><Icon name="clock" /><span>You have a <strong>{data.inProgress.skill}</strong> test in progress. <Link to={`/candidate/tests/run?skill=${encodeURIComponent(data.inProgress.skill)}`}>Resume it</Link></span></div>
+          <div className="callout"><Icon name="clock" /><span>You have a <strong>{data.inProgress.skill}</strong> test in progress. <Link to={data.inProgress.job ? `/candidate/tests/run?job=${data.inProgress.job}&applyJob=${data.inProgress.job}` : `/candidate/tests/run?skill=${encodeURIComponent(data.inProgress.skill)}`}>Resume it</Link></span></div>
         )}
         {missing && <div className="callout callout--muted">A {params.get('skill')} test is not available yet. Try a related skill below.</div>}
         <div className="tabs" role="tablist">

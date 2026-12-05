@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
+import { useApi } from '../../api/hooks';
 import { BrandLogo } from '../../components/Layouts';
 import { ErrorBox, Icon, Modal, Spinner } from '../../components/ui';
 
+// Full screen is optional where the browser has no support for it (for example Safari on iPhone).
+const canFullscreen = () => !!(document.documentElement.requestFullscreen && document.fullscreenEnabled !== false);
+const AUTO_REASON = { 'tab-switch': 'you switched tabs or apps', 'fullscreen-exit': 'you left full screen' };
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 export default function TestRunner() {
   const [params] = useSearchParams();
   const skill = params.get('skill') || '';
+  const jobTest = params.get('job') || ''; // the job's own test, picked by the employer
   const applyJob = params.get('applyJob') || ''; // set when the test was opened from a job's Apply button
   const nav = useNavigate();
+  // A job test opens on a rules screen: full screen can only be entered from a click.
+  const [phase, setPhase] = useState(jobTest ? 'intro' : 'run');
+  const jobInfo = useApi(jobTest ? `/jobs/${jobTest}` : null);
+  const fsActive = useRef(false); // true while the test runs in full screen
   const [attempt, setAttempt] = useState(null);
   const [answers, setAnswers] = useState([]);
   const [current, setCurrent] = useState(0);
@@ -26,9 +35,9 @@ export default function TestRunner() {
   const storeKey = attempt ? `test_${attempt._id}` : null;
 
   useEffect(() => {
-    if (started.current) return; // StrictMode runs effects twice in development
+    if (phase !== 'run' || started.current) return; // StrictMode runs effects twice in development
     started.current = true;
-    api('/tests/start', { method: 'POST', body: { skill } })
+    api('/tests/start', { method: 'POST', body: jobTest ? { jobId: jobTest } : { skill } })
       .then(({ attempt: a }) => {
         setAttempt(a);
         let saved = null;
@@ -39,15 +48,24 @@ export default function TestRunner() {
         setLeft(a.remainingSec);
       })
       .catch(setError);
-  }, [skill]);
+  }, [skill, jobTest, phase]);
+
+  async function startJobTest() {
+    if (canFullscreen()) {
+      try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); fsActive.current = true; } catch { /* the browser refused: carry on without it */ }
+    }
+    setPhase('run');
+  }
 
   useEffect(() => { if (storeKey) try { sessionStorage.setItem(storeKey, JSON.stringify(answers)); } catch { /* ignore */ } }, [answers, storeKey]);
 
-  const submit = useCallback(async () => {
+  const submit = useCallback(async (reason = 'manual') => {
     if (!attempt || submitted.current) return;
-    submitted.current = true; setSubmitting(true);
+    submitted.current = true; setSubmitting(true); setConfirm(false);
     try {
-      const r = await api(`/tests/${attempt._id}/submit`, { method: 'POST', body: { answers: answers.map((a) => (a === null ? -1 : a)) } });
+      const r = await api(`/tests/${attempt._id}/submit`, { method: 'POST', body: { answers: answers.map((a) => (a === null ? -1 : a)), reason } });
+      fsActive.current = false;
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       try { sessionStorage.removeItem(`test_${attempt._id}`); } catch { /* ignore */ }
       // Started from a job's Apply button: send the application now (the score is already on the profile).
       let apply = null;
@@ -59,9 +77,12 @@ export default function TestRunner() {
               : { status: 'error', jobId: applyJob, message: e.message };
         }
       }
-      nav(`/candidate/tests/result/${r.resultId}`, { replace: true, state: { badgeEarned: r.badgeEarned, apply } });
+      nav(`/candidate/tests/result/${r.resultId}`, { replace: true, state: { badgeEarned: r.badgeEarned, apply, autoReason: AUTO_REASON[reason] } });
     } catch (e) { submitted.current = false; setSubmitting(false); setError(e); }
   }, [attempt, answers, nav, applyJob]);
+
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
 
   // Timer
   useEffect(() => {
@@ -69,7 +90,7 @@ export default function TestRunner() {
     const t = setInterval(() => {
       const s = Math.max(0, Math.round((deadline.current - Date.now()) / 1000));
       setLeft(s);
-      if (s === 0) { clearInterval(t); submit(); }
+      if (s === 0) { clearInterval(t); submit('time'); }
     }, 500);
     return () => clearInterval(t);
   }, [attempt, submit]);
@@ -79,22 +100,59 @@ export default function TestRunner() {
     if (!attempt) return undefined;
     const onVis = () => {
       if (document.visibilityState === 'hidden' && !submitted.current) {
+        // A job test ends as soon as the candidate looks away; practice tests only record it.
+        if (jobTest) { submitRef.current('tab-switch'); return; }
         api(`/tests/${attempt._id}/tab-switch`, { method: 'POST' }).then((r) => setTabSwitches(r.tabSwitches)).catch(() => {});
       }
     };
     const block = (e) => e.preventDefault();
     const beforeUnload = (e) => { if (!submitted.current) { e.preventDefault(); e.returnValue = ''; } };
+    const onFs = () => { if (jobTest && fsActive.current && !document.fullscreenElement && !submitted.current) submitRef.current('fullscreen-exit'); };
     document.addEventListener('visibilitychange', onVis);
+    document.addEventListener('fullscreenchange', onFs);
     ['copy', 'cut', 'paste', 'contextmenu'].forEach((ev) => document.addEventListener(ev, block));
     window.addEventListener('beforeunload', beforeUnload);
     return () => {
       document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('fullscreenchange', onFs);
       ['copy', 'cut', 'paste', 'contextmenu'].forEach((ev) => document.removeEventListener(ev, block));
       window.removeEventListener('beforeunload', beforeUnload);
     };
-  }, [attempt]);
+  }, [attempt, jobTest]);
 
   if (error) return <div className="pw-root"><div className="pw-container" style={{ padding: 'var(--space-16) var(--gutter-mobile)', maxWidth: 640 }}><div className="stack-4"><ErrorBox error={error} /><Link className="pw-btn pw-btn--secondary" to="/candidate/tests">Back to practice hub</Link></div></div></div>;
+  if (phase === 'intro') {
+    const j = jobInfo.data?.job;
+    return (
+      <div className="pw-root" style={{ background: 'var(--surface-subtle)', minHeight: '100vh' }}>
+        <header className="pw-header"><div className="pw-container pw-header__inner"><span className="pw-logo"><BrandLogo /></span></div></header>
+        <main className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-16)', maxWidth: 680 }}>
+          {jobInfo.loading ? <Spinner /> : (
+            <section className="pw-card stack-6 jt-intro">
+              <div className="stack-2">
+                <p className="pw-label">{j?.company?.name ? `${j.company.name} · ` : ''}Job test</p>
+                <h1 className="pw-h3">{j?.title || 'Job test'}</h1>
+              </div>
+              <div className="jt-preview__meta">
+                {j?.testQuestions ? <span><Icon name="layers" size={16} />{j.testQuestions} questions</span> : null}
+                <span><Icon name="clock" size={16} />{j?.testMinutes || j?.testQuestions || '—'} minutes</span>
+                {j?.testCutoff != null && <span><Icon name="badge" size={16} />Pass mark {j.testCutoff}%</span>}
+              </div>
+              <ul className="apply-steps">
+                <li><Icon name="clock" size={18} />The countdown starts when you click Start. When it reaches zero the test is submitted.</li>
+                <li><Icon name="shield" size={18} />The test runs in full screen. <strong>Leaving full screen (for example pressing Esc) or switching to another tab or app submits your test straight away</strong> with the answers you have given.</li>
+                <li><Icon name="check" size={18} />Your application is sent with your score when the test is submitted. You can take this test only once.</li>
+              </ul>
+              <div className="pw-actions">
+                <button type="button" className="pw-btn pw-btn--primary pw-btn--lg" onClick={startJobTest}><Icon name="expand" size={18} />{canFullscreen() ? 'Start in full screen' : 'Start test'}</button>
+                <Link className="pw-btn pw-btn--ghost pw-btn--lg" to={`/jobs/${jobTest}`}>Not now</Link>
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+    );
+  }
   if (!attempt) return <div className="pw-root"><Spinner /></div>;
 
   const q = attempt.questions[current];
@@ -105,8 +163,9 @@ export default function TestRunner() {
     <div className="pw-root no-select" style={{ background: 'var(--surface-subtle)' }}>
       <header className="pw-header"><div className="pw-container pw-header__inner">
         <span className="pw-logo"><BrandLogo /></span>
-        <div className="row"><span className="pw-support">{attempt.skill} test</span><span className={`timer ${left <= 60 ? 'is-low' : ''}`} aria-live={left <= 60 ? 'polite' : 'off'} aria-label={`Time left ${fmt(left)}`}>{fmt(left)}</span></div>
+        <div className="row"><span className="pw-support">{jobTest ? `${attempt.skill}: job test` : `${attempt.skill} test`}</span><span className={`timer ${left <= 60 ? 'is-low' : ''}`} aria-live={left <= 60 ? 'polite' : 'off'} aria-label={`Time left ${fmt(left)}`}>{fmt(left)}</span></div>
       </div></header>
+      {jobTest && <div className="jt-warning" role="note"><Icon name="alert" size={16} />Stay in full screen on this tab. Leaving it submits your test.</div>}
       <main className="pw-container" style={{ paddingBlock: 'var(--space-8) var(--space-16)' }}>
         <div className="test-layout">
           <section className="pw-card stack-6" aria-labelledby="q-text">
@@ -139,14 +198,14 @@ export default function TestRunner() {
             </div>
             <div className="callout callout--muted" style={{ fontSize: 14 }}>
               <Icon name="shield" size={18} />
-              <span>Proctored: tab switches are recorded ({tabSwitches} so far) and copy-paste is blocked. The test submits automatically when time runs out.</span>
+              <span>{jobTest ? 'Proctored: leaving full screen or switching tabs submits the test. Copy-paste is blocked. The test submits automatically when time runs out.' : `Proctored: tab switches are recorded (${tabSwitches} so far) and copy-paste is blocked. The test submits automatically when time runs out.`}</span>
             </div>
           </aside>
         </div>
       </main>
       {confirm && (
         <Modal title="Submit your test?" onClose={() => setConfirm(false)}
-          footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setConfirm(false)}>Keep going</button><button className="pw-btn pw-btn--primary" disabled={submitting} onClick={submit}>{submitting ? 'Submitting…' : 'Submit'}</button></>}>
+          footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setConfirm(false)}>Keep going</button><button className="pw-btn pw-btn--primary" disabled={submitting} onClick={() => submit('manual')}>{submitting ? 'Submitting…' : 'Submit'}</button></>}>
           <p className="pw-body">You have answered {answered} of {attempt.questions.length} questions{answered < attempt.questions.length ? '. Unanswered questions count as wrong.' : '.'}</p>
         </Modal>
       )}

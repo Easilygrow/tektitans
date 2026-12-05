@@ -148,7 +148,7 @@ export default function CandidateDashboard() {
                         <td className="muted">{a.job?.location}</td>
                         <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(a.createdAt)}</td>
                         <td><Steps app={a} /></td>
-                        <td><Status value={a.status} /></td>
+                        <td><Status value={a.status}>{a.status !== 'rejected' && a.stage ? a.stage : a.status}</Status></td>
                       </tr>
                     ))}</tbody>
                   </table>

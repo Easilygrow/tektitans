@@ -23,14 +23,14 @@ function getTransport() {
   return transport;
 }
 
-async function sendMail({ to, subject, text, html }) {
+async function sendMail({ to, cc, bcc, replyTo, subject, text, html }) {
   const t = getTransport();
   if (!t) {
     if (process.env.NODE_ENV === 'production') throw new Error('Email is not configured (set SMTP_HOST)');
-    if (process.env.NODE_ENV !== 'test') console.log(`\n[mail:dev] To: ${to}\n[mail:dev] Subject: ${subject}\n${text}\n`);
+    if (process.env.NODE_ENV !== 'test') console.log(`\n[mail:dev] To: ${to}${cc ? ` Cc: ${cc}` : ''}${bcc ? ` Bcc: ${bcc}` : ''}\n[mail:dev] Subject: ${subject}\n${text}\n`);
     return { dev: true };
   }
-  return t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html });
+  return t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to, cc, bcc, replyTo, subject, text, html });
 }
 
 module.exports = { sendMail, isMailConfigured };

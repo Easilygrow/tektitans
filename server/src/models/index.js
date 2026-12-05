@@ -78,6 +78,10 @@ const userSchema = new Schema(
     savedJobs: [{ type: Schema.Types.ObjectId, ref: 'Job' }],
     // employer
     company: { type: Schema.Types.ObjectId, ref: 'Company' },
+    // A custom role made by the super admin limits which menus an employer or admin sees. Empty = full access.
+    accessRole: { type: Schema.Types.ObjectId, ref: 'Role' },
+    // The main super admin (the first one). Only this account manages roles & access.
+    isOwner: { type: Boolean, default: false },
     // shown in admin user management
     designation: { type: String, trim: true },
     organization: { type: String, trim: true }, // admins only; employers use company, candidates use college
@@ -102,6 +106,10 @@ userSchema.methods.toSafeJSON = function () {
   delete o.resetOtp;
   delete o.passwordChangedAt;
   o.profileCompleteness = this.profileCompleteness();
+  // What the panel menus show. accessRole must be populated for a custom role to count.
+  const r = this.accessRole && this.accessRole.menus ? this.accessRole : null;
+  o.access = r ? { full: false, owner: false, roleId: r._id, role: r.name, menus: r.menus } : { full: true, owner: this.role === 'superadmin' && !!this.isOwner, role: null, menus: null };
+  if (r) o.accessRole = r._id;
   return o;
 };
 
@@ -117,6 +125,7 @@ const companySchema = new Schema(
     city: String,
     about: String,
     type: { type: String, enum: ['startup', 'product', 'service', 'mnc', 'other'], default: 'other' },
+    logo: { type: String, select: false }, // data:image/...;base64 — served by GET /api/meta/jobs/:id/logo
     verification: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
     verificationNote: String,
     owner: { type: Schema.Types.ObjectId, ref: 'User' }
@@ -159,6 +168,17 @@ const jobSchema = new Schema(
     applyUrl: { type: String, trim: true },
     screening: { type: String, enum: ['none', 'minScore', 'test'], default: 'none' },
     minScores: [minScoreSchema],
+    // 'Skill test first' jobs: questions picked from the bank, grouped by subject/topic/severity. One combined test per job.
+    testBlocks: [{
+      _id: false,
+      subject: { type: Schema.Types.ObjectId, ref: 'Subject' },
+      topic: { type: Schema.Types.ObjectId, ref: 'Topic' },
+      difficulty: { type: String, enum: ['easy', 'medium', 'hard'] },
+      questions: [{ type: Schema.Types.ObjectId, ref: 'Question' }]
+    }],
+    testCutoff: { type: Number, min: 0, max: 100 }, // pass mark (%) for the job test; below it is highlighted
+    testMinutes: { type: Number, min: 1, max: 180 }, // countdown for the job test, set by the poster
+    testAutoReject: { type: Boolean, default: false }, // applicants scoring below testCutoff are rejected on apply
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'closed'], default: 'pending' },
     reviewNote: String,
@@ -176,12 +196,14 @@ const applicationSchema = new Schema(
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     company: { type: Schema.Types.ObjectId, ref: 'Company', required: true },
     status: { type: String, enum: APP_STATUSES, default: 'applied' },
+    stage: String, // the job's selection step the candidate is at (from job.selectionSteps)
     match: Number,
     scoresAtApply: [{ _id: false, skill: String, score: Number }],
+    jobTest: { _id: false, attempt: { type: Schema.Types.ObjectId, ref: 'TestAttempt' }, score: Number, passed: Boolean, endReason: String },
     coverNote: String,
     interviewAt: Date,
     interviewNote: String,
-    history: [{ _id: false, status: String, at: { type: Date, default: Date.now }, by: { type: Schema.Types.ObjectId, ref: 'User' } }]
+    history: [{ _id: false, status: String, stage: String, at: { type: Date, default: Date.now }, by: { type: Schema.Types.ObjectId, ref: 'User' } }]
   },
   { timestamps: true }
 );
@@ -190,16 +212,22 @@ applicationSchema.index({ job: 1, candidate: 1 }, { unique: true });
 // ---------- Question bank ----------
 const questionSchema = new Schema(
   {
-    skill: { type: String, required: true, trim: true },
-    topic: { type: String, trim: true },
-    type: { type: String, enum: ['mcq'], default: 'mcq' },
+    skill: { type: String, required: true, trim: true }, // the subject's name; tests are grouped by it
+    topic: { type: String, trim: true }, // the topic's name
+    subject: { type: Schema.Types.ObjectId, ref: 'Subject' },
+    topicRef: { type: Schema.Types.ObjectId, ref: 'Topic' },
+    // 'mcq' is the older name for 'single'. Candidate tests use single-answer questions only for now.
+    type: { type: String, enum: ['mcq', 'single', 'multiple'], default: 'single' },
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'easy' },
     text: { type: String, required: true },
+    marks: { type: Number, default: 1, min: 1, max: 100 },
     options: {
       type: [String],
-      validate: { validator: (v) => Array.isArray(v) && v.length >= 2 && v.length <= 6, message: 'A question needs 2 to 6 options' }
+      validate: { validator: (v) => !v || v.length === 0 || (v.length >= 2 && v.length <= 6), message: 'A question needs 2 to 6 options' }
     },
-    correctIndex: { type: Number, required: true, min: 0 },
+    correctIndex: { type: Number, min: 0 }, // single answer
+    correctIndexes: [Number], // multiple answer
+    shuffle: { type: Boolean, default: true },
     explanation: String,
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     usage: { type: Number, default: 0 },
@@ -212,7 +240,8 @@ const questionSchema = new Schema(
 const testAttemptSchema = new Schema(
   {
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    skill: { type: String, required: true },
+    skill: { type: String, required: true }, // for a job test: the job title
+    job: { type: Schema.Types.ObjectId, ref: 'Job' }, // set for a job's own test; it does not change verified skill scores
     questions: [{ type: Schema.Types.ObjectId, ref: 'Question' }],
     answers: [Number],
     correct: Number,
@@ -222,14 +251,91 @@ const testAttemptSchema = new Schema(
     startedAt: { type: Date, default: Date.now },
     submittedAt: Date,
     tabSwitches: { type: Number, default: 0 },
+    // How the test ended. Job tests submit themselves when the candidate leaves full screen or switches tab.
+    endReason: { type: String, enum: ['manual', 'time', 'tab-switch', 'fullscreen-exit'] },
     status: { type: String, enum: ['in_progress', 'submitted', 'expired'], default: 'in_progress' },
     topicBreakdown: [{ _id: false, topic: String, correct: Number, total: Number }]
   },
   { timestamps: true }
 );
 
+// ---------- Subject & Topic (question bank) ----------
+const subjectSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 60 },
+    key: { type: String, required: true, unique: true }, // lower-case name
+    description: { type: String, trim: true, maxlength: 500 },
+    // Added by a company: waits for super admin approval before other job posters can use it.
+    status: { type: String, enum: ['approved', 'pending', 'rejected'], default: 'approved' },
+    company: { type: Schema.Types.ObjectId, ref: 'Company' }, // the requesting company; empty when added by the super admin
+    reviewNote: { type: String, trim: true, maxlength: 300 },
+    addedBy: { type: Schema.Types.ObjectId, ref: 'User' }
+  },
+  { timestamps: true }
+);
+const topicSchema = new Schema(
+  {
+    subject: { type: Schema.Types.ObjectId, ref: 'Subject', required: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    key: { type: String, required: true }, // lower-case name, unique within a subject
+    severity: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
+    description: { type: String, trim: true, maxlength: 500 },
+    // Added by a company: waits for super admin approval before other job posters can use it.
+    status: { type: String, enum: ['approved', 'pending', 'rejected'], default: 'approved' },
+    company: { type: Schema.Types.ObjectId, ref: 'Company' }, // the requesting company; empty when added by the super admin
+    reviewNote: { type: String, trim: true, maxlength: 300 },
+    addedBy: { type: Schema.Types.ObjectId, ref: 'User' }
+  },
+  { timestamps: true }
+);
+topicSchema.index({ subject: 1, key: 1 }, { unique: true });
+
+// ---------- Notification ----------
+// Shown under the bell icon; application status changes also go out by email.
+const notificationSchema = new Schema(
+  {
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    title: { type: String, required: true },
+    text: String,
+    link: String, // in-app path, e.g. /candidate/applications
+    read: { type: Boolean, default: false }
+  },
+  { timestamps: true }
+);
+notificationSchema.index({ user: 1, createdAt: -1 });
+
+// ---------- Role ----------
+// Custom roles for employer team members or limited admins: a name plus the menus they may open.
+const roleSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 60 },
+    key: { type: String, required: true, unique: true },
+    base: { type: String, enum: ['employer', 'admin'], required: true },
+    description: { type: String, trim: true, maxlength: 300 },
+    menus: [{ type: String }],
+    addedBy: { type: Schema.Types.ObjectId, ref: 'User' }
+  },
+  { timestamps: true }
+);
+
+// ---------- Skill ----------
+// Skills the super admin has verified; only these are offered in skill dropdowns.
+const skillSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 40 },
+    key: { type: String, required: true, unique: true }, // lower-case name, so "sql" and "SQL" are one skill
+    addedBy: { type: Schema.Types.ObjectId, ref: 'User' }
+  },
+  { timestamps: true }
+);
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
+  Skill: mongoose.model('Skill', skillSchema),
+  Role: mongoose.model('Role', roleSchema),
+  Notification: mongoose.model('Notification', notificationSchema),
+  Subject: mongoose.model('Subject', subjectSchema),
+  Topic: mongoose.model('Topic', topicSchema),
   User: mongoose.model('User', userSchema),
   Company: mongoose.model('Company', companySchema),
   Job: mongoose.model('Job', jobSchema),

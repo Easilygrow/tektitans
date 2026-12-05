@@ -7,6 +7,7 @@ const P = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
   filter: <><path d="M4 6h16" /><path d="M7 12h10" /><path d="M10 18h4" /></>,
   bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
+  key: <><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.7 12.3 9.8-9.8M17 6l3 3M15 8l2 2" /></>,
   bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
@@ -48,6 +49,7 @@ const P = {
   book: <><path d="M2 5c3-1.5 6.5-1.5 10 1 3.5-2.5 7-2.5 10-1v14c-3-1.5-6.5-1.5-10 1-3.5-2.5-7-2.5-10-1z" /><path d="M12 6v14" /></>,
   rocket: <><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2c.8-.8.8-2.2 0-3s-2.2-.8-3 0z" /><path d="M9 13l2 2c4-1.5 8-5.5 9-11-5.5 1-9.5 5-11 9z" /><path d="M14 10h.01M9 13l-3.5-.5L8 9h4M11 15l.5 3.5L15 16v-4" /></>,
   layers: <><path d="M12 3 2 8l10 5 10-5z" /><path d="m2 13 10 5 10-5M2 18l10 5 10-5" /></>,
+  expand: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
@@ -137,7 +139,7 @@ export function Steps({ app }) {
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }) {
+export function Modal({ title, onClose, children, footer, wide, width }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -147,11 +149,22 @@ export function Modal({ title, onClose, children, footer, wide }) {
     ref.current?.querySelector('input, select, textarea, button')?.focus();
     const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
+    // Keep the page behind from scrolling. Pad by the scrollbar width so the page does not shift sideways.
+    const body = document.body;
+    const prevOverflow = body.style.overflow;
+    const prevPad = body.style.paddingRight;
+    const bar = window.innerWidth - document.documentElement.clientWidth;
+    body.style.overflow = 'hidden';
+    if (bar > 0) body.style.paddingRight = `${bar}px`;
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      body.style.overflow = prevOverflow; body.style.paddingRight = prevPad;
+      prev?.focus?.();
+    };
   }, []);
   return (
     <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={ref} style={wide ? { maxWidth: 760 } : undefined}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={ref} style={width ? { maxWidth: width } : wide ? { maxWidth: 760 } : undefined}>
         <div className="row-between"><h2 id="modal-title" className="pw-h4">{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         {children}
         {footer && <div className="pw-actions" style={{ justifyContent: 'flex-end' }}>{footer}</div>}
@@ -231,5 +244,18 @@ export function Empty({ title, text, action }) {
   );
 }
 
-export const LogoTile = ({ name }) => <span className="logo-tile" aria-hidden="true">{(name || '?').trim()[0]?.toUpperCase()}</span>;
+export const LogoTile = ({ name, jobId }) => <CompanyLogo className="logo-tile" name={name} jobId={jobId} />;
+
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+// The company's first letter, with its logo laid over it once the image loads (no logo: the letter stays).
+export function CompanyLogo({ className, name, jobId }) {
+  const [state, setState] = useState('loading'); // loading | ok | none
+  const src = jobId && jobId !== 'preview' ? `${API_BASE}/api/meta/jobs/${jobId}/logo` : null;
+  return (
+    <span className={`${className} co-mark ${state === 'ok' ? 'has-logo' : ''}`} aria-hidden="true">
+      {(name || '?').trim()[0]?.toUpperCase()}
+      {src && state !== 'none' && <img src={src} alt="" loading="lazy" onLoad={() => setState('ok')} onError={() => setState('none')} />}
+    </span>
+  );
+}
 export const TextLink = ({ to, children }) => <Link to={to} style={{ fontWeight: 600, textDecoration: 'none', fontSize: 15 }}>{children}</Link>;

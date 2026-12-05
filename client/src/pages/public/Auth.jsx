@@ -2,7 +2,7 @@ import Seo from '../../components/Seo';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { homeFor, useAuth } from '../../api/auth';
-import { ErrorBox } from '../../components/ui';
+import { ErrorBox, Icon } from '../../components/ui';
 
 export default function Auth({ mode }) {
   const isLogin = mode === 'login';
@@ -11,6 +11,7 @@ export default function Auth({ mode }) {
   const [f, setF] = useState({ name: '', email: '', password: '', phone: '', companyName: '', companyWebsite: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const { user, login, register } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
@@ -68,7 +69,10 @@ export default function Auth({ mode }) {
             {isLogin
               ? <div className="row-between"><label htmlFor="a-pass">Password</label><Link className="fp-forgot" to="/forgot-password" state={{ email: f.email }}>Forgot password?</Link></div>
               : <label htmlFor="a-pass">Password</label>}
-            <input id="a-pass" className="input" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} required minLength={8} value={f.password} onChange={set('password')} />
+            <div className="input-wrap">
+              <input id="a-pass" className="input" type={showPw ? 'text' : 'password'} autoComplete={isLogin ? 'current-password' : 'new-password'} required minLength={8} value={f.password} onChange={set('password')} />
+              <button type="button" className="icon-btn" aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} onClick={() => setShowPw(!showPw)}><Icon name={showPw ? 'eyeOff' : 'eye'} size={18} /></button>
+            </div>
             {!isLogin && <span className="hint">At least 8 characters.</span>}
           </div>
           <button className="pw-btn pw-btn--primary pw-btn--lg pw-btn--block" disabled={busy}>{busy ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'}</button>

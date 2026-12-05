@@ -12,6 +12,8 @@ export function openExternal(url) {
 }
 
 export const testRunUrl = (skill, jobId) => `/candidate/tests/run?skill=${encodeURIComponent(skill)}&applyJob=${encodeURIComponent(jobId)}`;
+// The job's own test (questions picked by the employer).
+export const jobTestRunUrl = (jobId) => `/candidate/tests/run?job=${encodeURIComponent(jobId)}&applyJob=${encodeURIComponent(jobId)}`;
 
 // One Apply action for every place a job is shown, following the job's apply method:
 //   direct   -> apply now
@@ -37,19 +39,24 @@ export function useApply(job, { onApplied } = {}) {
       toast(`Applied to ${job.title}`);
       onApplied?.();
     } catch (e) {
-      if (e.details?.needsTest) setNeedsTest(e.details.needsTest);
+      if (e.details?.needsJobTest) setNeedsTest({ job: true, questions: e.details.questions });
+      else if (e.details?.needsTest) setNeedsTest(e.details.needsTest);
       else if (e.status === 409) { onApplied?.(); toast(e.message); }
       else toast(e.message, 'error');
     } finally { setBusy(false); }
   }
 
+  const isJobTest = typeof needsTest === 'object' && needsTest !== null;
+  const asker = job.company?.name ? `${job.company.name} asks` : 'This employer asks';
   const dialog = needsTest && (
-    <Modal title={`${needsTest} test required`} onClose={() => setNeedsTest(null)}
-      footer={<><button type="button" className="pw-btn pw-btn--secondary" onClick={() => setNeedsTest(null)}>Not now</button><button type="button" className="pw-btn pw-btn--primary" onClick={() => nav(testRunUrl(needsTest, job._id))}>Start test</button></>}>
-      <p className="pw-support">{job.company?.name ? `${job.company.name} asks` : 'This employer asks'} candidates to take a short <strong>{needsTest}</strong> test before applying to <strong>{job.title}</strong>.</p>
+    <Modal title={isJobTest ? 'Job test required' : `${needsTest} test required`} onClose={() => setNeedsTest(null)}
+      footer={<><button type="button" className="pw-btn pw-btn--secondary" onClick={() => setNeedsTest(null)}>Not now</button><button type="button" className="pw-btn pw-btn--primary" onClick={() => nav(isJobTest ? jobTestRunUrl(job._id) : testRunUrl(needsTest, job._id))}>Start test</button></>}>
+      {isJobTest
+        ? <p className="pw-support">{asker} candidates to take a <strong>{needsTest.questions}-question test</strong>{job.testMinutes ? ` (${job.testMinutes} min)` : ''} before applying to <strong>{job.title}</strong>. It runs in full screen, and leaving full screen or switching tabs submits it. You can take it only once.</p>
+        : <p className="pw-support">{asker} candidates to take a short <strong>{needsTest}</strong> test before applying to <strong>{job.title}</strong>.</p>}
       <ul className="apply-steps">
         <li><Icon name="clock" size={18} />The test is timed and starts as soon as you click Start test.</li>
-        <li><Icon name="shield" size={18} />Stay on the test tab: tab switches are recorded.</li>
+        <li><Icon name="shield" size={18} />{isJobTest ? 'Stay in full screen on the test tab: leaving it submits your test.' : 'Stay on the test tab: tab switches are recorded.'}</li>
         <li><Icon name="check" size={18} />When you submit, your application is sent automatically with your score.</li>
       </ul>
     </Modal>

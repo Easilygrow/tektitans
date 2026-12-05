@@ -1,8 +1,11 @@
 const router = require('express').Router();
+const mongoose = require('mongoose');
 const { Job, Question, Company, User } = require('../models');
 const { ah } = require('../utils/http');
 const { optionalAuth } = require('../middleware/auth');
 const { computeMatch } = require('../utils/match');
+const { verifiedSkillNames } = require('../utils/skills');
+const { TESTABLE } = require('../utils/questions');
 
 const live = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: new Date() } }] });
 
@@ -21,7 +24,7 @@ router.get('/home', optionalAuth, ah(async (req, res) => {
   const popularSkills = await Job.aggregate([
     { $match: live() }, { $unwind: '$skills' }, { $group: { _id: '$skills', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }
   ]);
-  const testSkills = await Question.aggregate([{ $match: { status: 'active' } }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
+  const testSkills = await Question.aggregate([{ $match: { status: 'active', ...TESTABLE } }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
   const u = req.user;
   res.json({
     latest: latest.map((j) => {
@@ -35,17 +38,36 @@ router.get('/home', optionalAuth, ah(async (req, res) => {
 }));
 
 router.get('/skills', ah(async (_req, res) => {
-  const [jobSkills, testSkills, locations, candidateSkills] = await Promise.all([
+  const [verifiedSkills, jobSkills, testSkills, locations, candidateSkills] = await Promise.all([
+    verifiedSkillNames(), // the only skills offered in skill dropdowns
     Job.distinct('skills', { status: 'approved' }),
-    Question.distinct('skill', { status: 'active' }),
+    Question.distinct('skill', { status: 'active', ...TESTABLE }),
     Job.distinct('location', { status: 'approved' }),
     // Skills candidates added themselves (via "Others"), so everyone can pick them. Blocked accounts are left out.
     User.distinct('skills', { role: 'candidate', status: 'active' })
   ]);
   res.json({
+    verifiedSkills,
     jobSkills: jobSkills.sort(), testSkills: testSkills.sort(), locations: locations.sort(),
     candidateSkills: candidateSkills.filter((s) => s && s.length <= 40).sort()
   });
+}));
+
+// GET /api/meta/jobs/:id/logo — the company's logo, or for jobs a super admin posted, their profile photo.
+// 404 when there is none; the job card then shows the company's first letter.
+router.get('/jobs/:id/logo', ah(async (req, res) => {
+  const none = () => res.status(404).set('Cache-Control', 'public, max-age=300').end();
+  if (!mongoose.isValidObjectId(req.params.id)) return none();
+  const job = await Job.findById(req.params.id).select('company postedBy').lean();
+  if (!job) return none();
+  let src = (await Company.findById(job.company).select('+logo').lean())?.logo;
+  if (!src) {
+    const poster = await User.findById(job.postedBy).select('role avatar').lean();
+    if (poster && poster.role === 'superadmin') src = poster.avatar;
+  }
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(src || '');
+  if (!m) return none();
+  res.set({ 'Content-Type': m[1], 'Cache-Control': 'public, max-age=300' }).send(Buffer.from(m[2], 'base64'));
 }));
 
 router.get('/companies/:id', ah(async (req, res) => {

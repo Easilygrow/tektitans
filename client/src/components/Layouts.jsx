@@ -9,6 +9,8 @@ import { useApi } from '../api/hooks';
 import { useTheme } from '../api/theme';
 import logoDark from '../images/Logo.png';
 import logoLight from '../images/tektitans-logo-horizontal-light.png';
+import UserForm from '../pages/admin/UserForm';
+import NotificationBell from './NotificationBell';
 
 export const BRAND = 'TekTitans';
 
@@ -176,12 +178,13 @@ export function PublicLayout() {
             </nav>
           )}
           <div className="pw-header__actions">
+            {user?.role === 'candidate' && <NotificationBell />}
             <ThemeToggle />
             {!user && <><Link className="pw-btn pw-btn--secondary pw-btn--sm hdr-login" to="/login">Login</Link><Link className="pw-btn pw-btn--primary pw-btn--sm hdr-signup" to="/register">Sign Up</Link></>}
             {user && !isCandidate && <Link className="pw-btn pw-btn--primary pw-btn--sm" to={homeFor(user)}>Open dashboard</Link>}
             {isCandidate && <UserMenu user={user} onLogout={doLogout} />}
           </div>
-          <div className="pw-header__mobile-end"><ThemeToggle /></div>
+          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle /></div>
         </div>
       </header>
       <MobileDrawer open={open} onClose={closeMenu} home={user ? homeFor(user) : '/'}
@@ -307,13 +310,92 @@ function PasswordModal({ onClose }) {
   );
 }
 
-export function PanelLayout({ items, dark = false, title }) {
-  const { user, logout } = useAuth();
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+
+// Top-right of the admin/employer panel: avatar, greeting and name. Opens on hover (or click/tap, or keyboard).
+function PanelUser({ user, onProfile, profileLabel, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const timer = useRef(null);
+  const loc = useLocation();
+  useEffect(() => { setOpen(false); }, [loc.pathname]);
+  useDismiss(ref, open, setOpen);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const show = () => { clearTimeout(timer.current); setOpen(true); };
+  const hide = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 180); };
+  const pick = (fn) => () => { setOpen(false); fn(); };
+  return (
+    <div className="panel-user" ref={ref} onMouseEnter={show} onMouseLeave={hide}>
+      <button type="button" className="panel-user__btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="panel-user__text"><span className="panel-user__hello">{greeting()},</span><strong className="panel-user__name">{user.name}</strong></span>
+        <span className="user-menu__avatar panel-user__avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}</span>
+        <Icon name="chevronDown" size={16} style={{ transition: 'transform .15s', transform: open ? 'rotate(180deg)' : 'none' }} />
+      </button>
+      {open && (
+        <div className="user-menu__list" role="menu">
+          <div className="user-menu__who"><strong>{user.name}</strong><span>{user.email}</span></div>
+          <button role="menuitem" type="button" className="user-menu__item" onClick={pick(onProfile)}><Icon name={user.role === 'employer' ? 'building' : 'user'} size={18} />{profileLabel}</button>
+          <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={pick(onLogout)}><Icon name="logout" size={18} />Log out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A custom role limits the panel to the menus it grants; "Roles & access" is for full super admins only.
+export const canOpen = (user, item) => (item.ownerOnly ? !!user?.access?.owner : item.fullOnly ? !!user?.access?.full : !user?.access || user.access.full || (user.access.menus || []).includes(item.key));
+
+const SideLink = ({ it, sub = false }) => (
+  <NavLink to={it.to} end={it.end} className={({ isActive }) => `side-link ${sub ? 'side-link--sub' : ''} ${isActive ? 'active' : ''}`}>
+    {!sub && <Icon name={it.icon} />}{it.label}{it.badge ? <span className="status status--rejected" style={{ marginLeft: 'auto' }}>{it.badge}</span> : null}
+  </NavLink>
+);
+
+// Items sharing a `group` become one collapsible menu (e.g. Users > Manage Users, Roles).
+// A group with a single visible item shows as a plain link named after the group.
+function navEntries(items) {
+  const out = [];
+  items.forEach((it) => {
+    if (!it.group) return out.push(it);
+    let g = out.find((e) => e.label === it.group && e.children);
+    if (!g) { g = { label: it.group, icon: it.groupIcon || it.icon, children: [] }; out.push(g); }
+    g.children.push(it);
+  });
+  return out.map((e) => (e.children && e.children.length === 1 ? { ...e.children[0], label: e.label, icon: e.icon } : e));
+}
+
+function SideGroup({ label, icon, items, pathname }) {
+  const here = items.some((it) => pathname === it.to || pathname.startsWith(`${it.to}/`));
+  const [open, setOpen] = useState(here);
+  useEffect(() => { if (here) setOpen(true); }, [here]);
+  const id = `side-group-${label.toLowerCase().replace(/W+/g, '-')}`;
+  return (
+    <div className={`side-group ${here ? 'is-here' : ''}`}>
+      <button type="button" className="side-link side-group__btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Icon name={icon} />{label}
+        <span className="side-group__chev" style={{ transform: open ? 'rotate(180deg)' : 'none' }}><Icon name="chevronDown" size={16} /></span>
+      </button>
+      {open && <div id={id} className="side-group__list">{items.map((it) => <SideLink key={it.to} it={it} sub />)}</div>}
+    </div>
+  );
+}
+
+export function PanelLayout({ items: allItems, dark = false, title }) {
+  const { user, logout, refresh } = useAuth();
   const nav = useNavigate();
+  const loc = useLocation();
+  const items = allItems.filter((it) => canOpen(user, it));
+  // The section the current page belongs to: the longest menu path that starts the URL.
+  const section = [...allItems].sort((a, b) => b.to.length - a.to.length).find((it) => (it.end ? loc.pathname === it.to : loc.pathname === it.to || loc.pathname.startsWith(`${it.to}/`)));
+  const blocked = section && !canOpen(user, section) && !(section.key === 'dashboard' && !items.length);
   const [open, setOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const { theme, toggle } = useTheme();
   useCloseOnRoute(setOpen);
+  const isEmployer = user?.role === 'employer';
+  const openProfile = () => (isEmployer ? (canOpen(user, { key: 'company' }) ? nav('/employer/company') : setProfileOpen(true)) : setProfileOpen(true));
+  if (blocked) return <Navigate to={items[0]?.to || '/'} replace />;
   return (
     <div className="pw-root" data-theme={theme}>
       <div className="shell">
@@ -324,30 +406,29 @@ export function PanelLayout({ items, dark = false, title }) {
             {open && <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close menu"><Icon name="close" /></button>}
           </div>
           <nav className="side-nav">
-            {items.map((it) => (
-              <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
-                <Icon name={it.icon} />{it.label}{it.badge ? <span className="status status--rejected" style={{ marginLeft: 'auto' }}>{it.badge}</span> : null}
-              </NavLink>
-            ))}
+            {navEntries(items).map((e) => (e.children
+              ? <SideGroup key={e.label} label={e.label} icon={e.icon} items={e.children} pathname={loc.pathname} />
+              : <SideLink key={e.to} it={e} />))}
           </nav>
           <div className="side-meta">
             <strong style={{ color: dark ? '#f3f4f6' : 'var(--ink)' }}>{user?.name}</strong>
             <span>{user?.email}</span>
+            {user?.access?.role && <span className="side-role"><Icon name="key" size={14} />{user.access.role}</span>}
             <button className="side-link" style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }} onClick={() => setPwOpen(true)}><Icon name="shield" />Change password</button>
-            <button className="side-link" style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }} onClick={toggle}><Icon name={theme === 'dark' ? 'sun' : 'moon'} />{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
-            <button className="side-link" style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }} onClick={() => { logout(); nav('/'); }}><Icon name="logout" />Log out</button>
-          </div>
+            <button className="side-link" style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }} onClick={toggle}><Icon name={theme === 'dark' ? 'sun' : 'moon'} />{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>          </div>
         </aside>
         <div className="shell-main">
-          <div className="shell-top">
+          <header className="shell-top">
             <button className="pw-menu-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
-            <span className="pw-logo">{title}</span>
-            <span style={{ width: 48 }} />
-          </div>
+            <span className="pw-logo shell-top__title">{title}</span>
+            {user?.role === 'candidate' && <NotificationBell />}
+            {user && <PanelUser user={user} profileLabel={isEmployer && canOpen(user, { key: 'company' }) ? 'Company profile' : 'My profile'} onProfile={openProfile} onLogout={() => { logout(); nav('/'); }} />}
+          </header>
           <div className="shell-content"><Outlet /></div>
         </div>
       </div>
       {pwOpen && <PasswordModal onClose={() => setPwOpen(false)} />}
+      {profileOpen && user && <UserForm title="My profile" user={user} me={user} onClose={() => setProfileOpen(false)} onSaved={() => { setProfileOpen(false); refresh(); }} />}
     </div>
   );
 }

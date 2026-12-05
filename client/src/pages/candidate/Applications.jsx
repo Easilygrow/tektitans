@@ -34,7 +34,7 @@ export default function Applications() {
               <article key={a._id} className="pw-card" style={{ gap: 'var(--space-4)' }}>
                 <div className="row-between" style={{ alignItems: 'flex-start' }}>
                   <div className="cell-title"><Link to={`/jobs/${a.job?._id}`} style={{ color: 'var(--ink)', fontWeight: 600, fontSize: 18, textDecoration: 'none' }}>{a.job?.title || 'Job removed'}</Link><span>{a.job?.company?.name} · {a.job?.location} · applied {date(a.createdAt)}</span></div>
-                  <Status value={a.status} />
+                  <Status value={a.status}>{a.status !== 'rejected' && a.stage ? a.stage : a.status}</Status>
                 </div>
                 <Steps app={a} />
                 {a.status === 'interview' && a.interviewAt && <div className="callout"><Icon name="calendar" />Interview on {new Date(a.interviewAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{a.interviewNote ? ` · ${a.interviewNote}` : ''}</div>}

@@ -1,8 +1,9 @@
 const router = require('express').Router();
-const { Job, Application, Company, User } = require('../models');
+const { Job, Application, Company, User, TestAttempt } = require('../models');
 const { ah, HttpError, escapeRegex, toList } = require('../utils/http');
 const { optionalAuth, requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch, applyModeOf } = require('../utils/match');
+const { notifyStatus } = require('../utils/notify');
 
 const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -17,6 +18,9 @@ function shapeJob(job, user, extra = {}) {
     matchBreakdown: m ? m.breakdown : null,
     saved: user && user.role === 'candidate' ? (user.savedJobs || []).some((id) => String(id) === String(o._id)) : false,
     applyMode: applyModeOf(o),
+    // The job test's picked questions stay private; candidates only see how many there are.
+    testBlocks: undefined,
+    testQuestions: new Set((o.testBlocks || []).flatMap((b) => (b.questions || []).map(String))).size,
     ...extra
   };
 }
@@ -141,15 +145,24 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
   const m = computeMatch(job, req.user);
   const mode = applyModeOf(job);
   if (mode === 'external') throw new HttpError(400, 'This job takes applications on the company website', { applyUrl: job.applyUrl });
-  if (mode === 'test') {
-    // The employer asked for a test before applying: every test skill needs a submitted attempt (any score).
-    // Scores below the cutoff still apply; employers see them highlighted.
+  let jobTest;
+  if (mode === 'test' && (job.testBlocks || []).length) {
+    // The job's own test: one taken attempt is needed (any score). Scores below the cutoff still apply; they are highlighted.
+    const attempt = await TestAttempt.findOne({ candidate: req.user._id, job: job._id, status: { $in: ['submitted', 'expired'] } }).sort({ submittedAt: -1 });
+    if (!attempt) {
+      const questions = new Set(job.testBlocks.flatMap((b) => b.questions.map(String))).size;
+      throw new HttpError(403, 'Take this job’s test to apply', { needsJobTest: true, questions });
+    }
+    jobTest = { attempt: attempt._id, score: attempt.score, passed: attempt.score >= (job.testCutoff ?? 60), endReason: attempt.endReason };
+  } else if (mode === 'test') {
+    // Older jobs: every test skill needs a submitted attempt (any score).
     const has = new Set(req.user.skillScores.map((s) => s.skill.toLowerCase()));
     const missing = job.minScores.map((x) => x.skill).filter((s) => !has.has(s.toLowerCase()));
     if (missing.length) throw new HttpError(403, `Take the ${missing[0]} test to apply for this job`, { needsTest: missing[0], remaining: missing });
   }
   if (await Application.exists({ job: job._id, candidate: req.user._id })) throw new HttpError(409, 'You have already applied to this job');
   const app = await Application.create({
+    jobTest,
     job: job._id,
     candidate: req.user._id,
     company: job.company,
@@ -158,6 +171,13 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
     scoresAtApply: req.user.skillScores.map((s) => ({ skill: s.skill, score: s.score })),
     history: [{ status: 'applied', by: req.user._id }]
   });
+  // The poster chose to reject applicants below the pass mark automatically.
+  if (jobTest && !jobTest.passed && job.testAutoReject) {
+    app.status = 'rejected';
+    app.history.push({ status: 'rejected' });
+    await app.save();
+    notifyStatus(app._id);
+  }
   res.status(201).json({ application: app });
 }));
 

@@ -2,156 +2,58 @@ import { useMemo, useRef, useState } from 'react';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, useToast } from '../../components/ui';
+import QuestionForm, { PlacementPicker, QUESTION_TYPES, TYPE_LABEL, questionToForm, usePlacementData } from './QuestionForm';
 
-const BLANK = { skill: '', topic: '', difficulty: 'easy', text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', status: 'active' };
-const blank = () => ({ ...BLANK, options: [...BLANK.options] });
-const TABS = [['upload', 'Self Upload'], ['bulk', 'Bulk Upload'], ['ai', 'AI']];
-const LETTER = (i) => String.fromCharCode(65 + i);
+const TABS = [['single', 'Add question'], ['bulk', 'Bulk upload'], ['ai', 'AI generate']];
+const DISABLED_TABS = { ai: 'Coming soon' };
 
-// Turns form state into the API body: drops empty options and remaps the correct index.
-function toBody(q) {
-  if (!q.options[q.correctIndex]?.trim()) throw new Error('The option marked correct is empty');
-  const correctIndex = q.options.slice(0, q.correctIndex).filter((o) => o.trim()).length;
-  const body = { ...q, correctIndex, options: q.options.map((o) => o.trim()).filter(Boolean) };
-  ['_id', 'usage', 'createdAt', 'updatedAt', '__v', 'createdBy', 'type'].forEach((k) => delete body[k]);
-  return body;
-}
-
-function QuestionFields({ q, setQ, skills, topics, idPrefix }) {
-  const id = (s) => `${idPrefix}-${s}`;
-  return (
-    <>
-      <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-        <div className="field"><label htmlFor={id('s')}>Skill</label><input id={id('s')} className="input" list={id('skills')} value={q.skill} onChange={(e) => setQ({ ...q, skill: e.target.value })} /><datalist id={id('skills')}>{skills.map((s) => <option key={s} value={s} />)}</datalist></div>
-        <div className="field"><label htmlFor={id('t')}>Topic</label><input id={id('t')} className="input" list={id('topics')} value={q.topic || ''} onChange={(e) => setQ({ ...q, topic: e.target.value })} /><datalist id={id('topics')}>{topics.map((s) => <option key={s} value={s} />)}</datalist></div>
-        <div className="field"><label htmlFor={id('d')}>Difficulty</label><select id={id('d')} className="select" value={q.difficulty} onChange={(e) => setQ({ ...q, difficulty: e.target.value })}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
-        <div className="field"><label htmlFor={id('st')}>Status</label><select id={id('st')} className="select" value={q.status} onChange={(e) => setQ({ ...q, status: e.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
-      </div>
-      <div className="field"><label htmlFor={id('q')}>Question</label><textarea id={id('q')} className="textarea" style={{ minHeight: 88 }} value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} /></div>
-      <fieldset className="stack-2" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="field-label" style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Options (select the correct one)</legend>
-        {q.options.map((o, i) => (
-          <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
-            <input type="radio" name={id('correct')} aria-label={`Option ${LETTER(i)} is correct`} checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-            <input className="input" aria-label={`Option ${LETTER(i)}`} placeholder={`Option ${LETTER(i)}`} value={o} onChange={(e) => setQ({ ...q, options: q.options.map((x, k) => (k === i ? e.target.value : x)) })} />
-          </div>
-        ))}
-        {q.options.length < 6 && <div><button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => setQ({ ...q, options: [...q.options, ''] })}><Icon name="plus" size={16} />Add option</button></div>}
-      </fieldset>
-      <div className="field"><label htmlFor={id('x')}>Explanation (shown after the test)</label><textarea id={id('x')} className="textarea" style={{ minHeight: 72 }} value={q.explanation || ''} onChange={(e) => setQ({ ...q, explanation: e.target.value })} /></div>
-    </>
-  );
-}
-
-function AiGenerate({ skills, topics, onSaved }) {
-  const toast = useToast();
-  const [form, setForm] = useState({ skill: '', topic: '', difficulty: 'mixed', count: 5 });
-  const [drafts, setDrafts] = useState(null);
-  const [picked, setPicked] = useState([]);
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState(null);
-
-  async function generate(e) {
-    e.preventDefault(); setError(null); setBusy('generate');
-    try {
-      const r = await api('/admin/questions/generate', { method: 'POST', body: form });
-      setDrafts(r.questions); setPicked(r.questions.map(() => true));
-    } catch (err) { setError(err); } finally { setBusy(''); }
-  }
-  async function save() {
-    const questions = drafts.filter((_, i) => picked[i]).map((q) => ({ ...q, status: 'active' }));
-    setBusy('save');
-    try {
-      const r = await api('/admin/questions/batch', { method: 'POST', body: { questions } });
-      toast(`${r.inserted} questions added${r.failed ? `, ${r.failed} skipped` : ''}`);
-      setDrafts(null); setPicked([]); onSaved();
-    } catch (err) { toast(err.message, 'error'); } finally { setBusy(''); }
-  }
-  const count = picked.filter(Boolean).length;
-
-  return (
-    <div className="stack-4">
-      <form className="stack-4" onSubmit={generate}>
-        <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          <div className="field"><label htmlFor="ai-s">Skill</label><input id="ai-s" className="input" list="ai-skills" required placeholder="e.g. Java" value={form.skill} onChange={(e) => setForm({ ...form, skill: e.target.value })} /><datalist id="ai-skills">{skills.map((s) => <option key={s} value={s} />)}</datalist></div>
-          <div className="field"><label htmlFor="ai-t">Topic (optional)</label><input id="ai-t" className="input" list="ai-topics" placeholder="e.g. Collections" value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} /><datalist id="ai-topics">{topics.map((s) => <option key={s} value={s} />)}</datalist></div>
-          <div className="field"><label htmlFor="ai-d">Difficulty</label><select id="ai-d" className="select" value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })}><option value="mixed">Mixed</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
-          <div className="field"><label htmlFor="ai-n">How many</label><input id="ai-n" className="input" type="number" min={1} max={20} value={form.count} onChange={(e) => setForm({ ...form, count: e.target.value })} /></div>
-        </div>
-        <div className="row"><button className="pw-btn pw-btn--primary" disabled={!!busy}>{busy === 'generate' ? 'Generating… this can take a minute' : drafts ? 'Generate again' : 'Generate questions'}</button><span className="pw-support">You review the questions before anything is saved.</span></div>
-      </form>
-      <ErrorBox error={error} />
-      {drafts && (
-        <div className="stack-4">
-          <div className="row-between"><strong>{drafts.length} drafts · {count} selected</strong><button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => setPicked(drafts.map(() => count < drafts.length))}>{count < drafts.length ? 'Select all' : 'Select none'}</button></div>
-          <ol className="stack-4" style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
-            {drafts.map((q, i) => (
-              <li key={i} className="pw-card stack-2" style={{ opacity: picked[i] ? 1 : 0.55 }}>
-                <label className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!!picked[i]} onChange={(e) => setPicked(picked.map((p, k) => (k === i ? e.target.checked : p)))} style={{ width: 18, height: 18, marginTop: 3, accentColor: 'var(--accent)' }} />
-                  <span className="stack-2" style={{ flex: 1 }}>
-                    <strong style={{ fontWeight: 600 }}>{q.text}</strong>
-                    <span className="pw-support" style={{ fontSize: 14, textTransform: 'capitalize' }}>{[q.topic, q.difficulty].filter(Boolean).join(' · ')}</span>
-                  </span>
-                </label>
-                <ul style={{ margin: 0, paddingLeft: 30, listStyle: 'none' }} className="stack-2">
-                  {q.options.map((o, k) => <li key={k} style={k === q.correctIndex ? { fontWeight: 600, color: 'var(--accent)' } : undefined}>{LETTER(k)}. {o}{k === q.correctIndex ? ' ✓' : ''}</li>)}
-                </ul>
-                {q.explanation && <p className="pw-support" style={{ margin: 0, paddingLeft: 30, fontSize: 14 }}>{q.explanation}</p>}
-              </li>
-            ))}
-          </ol>
-          <div className="row"><button type="button" className="pw-btn pw-btn--primary" disabled={!count || !!busy} onClick={save}>{busy === 'save' ? 'Saving…' : `Save ${count} to question bank`}</button><button type="button" className="pw-btn pw-btn--ghost" onClick={() => setDrafts(null)}>Discard</button></div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SingleUpload({ skills, topics, onSaved }) {
-  const toast = useToast();
-  const [q, setQ] = useState(blank);
-  const [busy, setBusy] = useState(false);
-  async function save(e) {
-    e.preventDefault(); setBusy(true);
-    try { await api('/admin/questions', { method: 'POST', body: toBody(q) }); toast('Question added'); setQ({ ...blank(), skill: q.skill, topic: q.topic, difficulty: q.difficulty }); onSaved(); }
-    catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
-  }
-  return (
-    <form className="stack-4" onSubmit={save}>
-      <QuestionFields q={q} setQ={setQ} skills={skills} topics={topics} idPrefix="up" />
-      <div className="row"><button className="pw-btn pw-btn--primary" disabled={busy}>{busy ? 'Saving…' : 'Save question'}</button><button type="button" className="pw-btn pw-btn--ghost" onClick={() => setQ(blank())}>Clear</button></div>
-    </form>
-  );
-}
-
+// Subject, topic and severity are chosen here and applied to every row of the CSV.
 function BulkUpload({ onSaved }) {
   const toast = useToast();
+  const { subjects, topics } = usePlacementData();
+  const [place, setPlace] = useState({ subjectId: '', topicId: '', difficulty: '' });
+  const [type, setType] = useState('');
   const [result, setResult] = useState(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
+  const placedOnly = place.subjectId && place.topicId && place.difficulty;
+  const placed = placedOnly && type;
+
   async function upload(file) {
-    if (!file) return;
-    const form = new FormData(); form.append('file', file);
+    if (!file || !placed) return;
+    const form = new FormData();
+    form.append('file', file);
+    Object.entries({ ...place, type }).forEach(([k, v]) => form.append(k, v));
     setBusy(true);
     try { const r = await api('/admin/questions/bulk', { method: 'POST', form }); setResult(r); toast(`${r.inserted} questions added`); onSaved(); }
     catch (e) { setResult({ error: e.message }); toast(e.message, 'error'); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
   return (
-    <div className="stack-4" style={{ maxWidth: 560 }}>
+    <div className="stack-4">
+      <PlacementPicker idPrefix="bu" subjects={subjects} topics={topics} value={place} onChange={(v) => { setPlace(v); setResult(null); }} />
+      <div className="field qf-type">
+        <label htmlFor="bu-type">Question type<span className="req" aria-hidden="true">*</span></label>
+        <select id="bu-type" className="select" disabled={!placedOnly} value={type} onChange={(e) => { setType(e.target.value); setResult(null); }}>
+          <option value="">{placedOnly ? 'Select question type' : 'Select subject, topic and severity first'}</option>
+          {QUESTION_TYPES.map(([v, l, d]) => <option key={v} value={v}>{l} — {d}</option>)}
+        </select>
+      </div>
       <ol className="pw-support" style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <li>Download the CSV template.</li>
-        <li>Fill one question per row in Excel or Google Sheets. <em>correct</em> is A, B, C or D.</li>
+        <li>Select the subject, topic, severity and question type above. They apply to every question in the file.</li>
+        <li>Download the template for that type and fill one question per row. <em>correct</em> is {type === 'multiple' ? <>every correct letter, such as <code>A,C</code></> : <>one letter, such as <code>B</code></>}.</li>
         <li>Save as CSV and upload it here.</li>
       </ol>
-      <div><button className="pw-btn pw-btn--secondary" onClick={() => download('/admin/questions/template.csv', 'question-template.csv').catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Download template</button></div>
-      <label className={`dropzone ${over ? 'is-over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files[0]); }}>
+      <div><button type="button" className="pw-btn pw-btn--secondary" disabled={!placed} title={placed ? undefined : 'Select subject, topic, severity and question type first'}
+        onClick={() => download(`/admin/questions/template.csv?type=${type}`, `question-template-${type}.csv`).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Download template</button></div>
+      <label className={`dropzone ${over ? 'is-over' : ''} ${placed ? '' : 'is-disabled'}`} aria-disabled={!placed}
+        onDragOver={(e) => { e.preventDefault(); if (placed) setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files[0]); }}>
         <Icon name="upload" size={28} />
-        <strong>{busy ? 'Uploading…' : 'Drop a CSV file here'}</strong>
+        <strong>{busy ? 'Uploading…' : placed ? 'Drop a CSV file here' : 'Select subject, topic, severity and question type first'}</strong>
         <span className="pw-support">or click to choose · max 1000 rows, 2 MB</span>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => upload(e.target.files[0])} />
+        <input ref={fileRef} type="file" accept=".csv,text/csv" className="sr-only" disabled={!placed || busy} onChange={(e) => upload(e.target.files[0])} />
       </label>
       {result && (result.error ? <div className="callout callout--danger">{result.error}</div> : (
         <div className="stack-2">
@@ -163,26 +65,21 @@ function BulkUpload({ onSaved }) {
   );
 }
 
+const ModalTitle = ({ icon, children }) => <span className="qf-modal-title"><span className="qf-modal-title__icon"><Icon name={icon} size={18} /></span>{children}</span>;
+
 export default function QuestionBank() {
-  const [filters, setFilters] = useState({ skill: '', difficulty: '', status: '', page: 1, limit: 10 });
+  const [filters, setFilters] = useState({ skill: '', type: '', difficulty: '', status: '', page: 1, limit: 10 });
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const query = useMemo(() => qs({ ...filters, q }), [filters, q]);
   const { data, loading, error, reload } = useApi(`/admin/questions${query}`);
   const toast = useToast();
-  const [tab, setTab] = useState('upload');
+  const [tab, setTab] = useState('single');
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState(null);
-  const [busy, setBusy] = useState(false);
   const setFilter = (k, v) => setFilters({ ...filters, [k]: v, page: 1 });
   const skills = data?.skills || [];
-  const topics = data?.topics || [];
 
-  async function saveEdit() {
-    setBusy(true);
-    try { await api(`/admin/questions/${edit._id}`, { method: 'PUT', body: toBody(edit) }); toast('Question updated'); setEdit(null); reload(); }
-    catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
-  }
   async function remove(qn) {
     if (!window.confirm('Delete this question? Questions already used in tests are deactivated instead.')) return;
     try { const r = await api(`/admin/questions/${qn._id}`, { method: 'DELETE' }); toast(r.deactivated ? 'Used in past tests, so it was deactivated' : 'Question deleted'); reload(); }
@@ -191,46 +88,61 @@ export default function QuestionBank() {
 
   return (
     <>
-      <div className="page-head"><div><h1 className="pw-h2">Question bank</h1><p className="pw-support">{data ? `${data.total} questions` : ''} · Tests use 10 random active questions per skill (minimum 5 to publish a test).</p></div><button className="pw-btn pw-btn--primary" onClick={() => setAdding(true)}><Icon name="plus" size={18} />Add question</button></div>
+      <div className="page-head">
+        <div><h1 className="pw-h2">Question bank</h1><p className="pw-support">Tests use 10 random active single-answer questions per subject (minimum 5 to publish a test).{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
+      </div>
 
       {adding && (
-        <Modal title="Add questions" wide onClose={() => setAdding(false)}>
+        <Modal title={<ModalTitle icon="plus">Add Question</ModalTitle>} width={1040} onClose={() => setAdding(false)}>
           <div className="tabs" role="tablist" aria-label="Ways to add questions">
-            {TABS.map(([k, l]) => <button key={k} id={`tab-${k}`} role="tab" className="tab" aria-selected={tab === k} aria-controls={`panel-${k}`} onClick={() => setTab(k)}>{l}</button>)}
+            {TABS.map(([k, l]) => (DISABLED_TABS[k]
+              ? <span key={k} className="tip" data-tip={DISABLED_TABS[k]} tabIndex={0} aria-label={`${l}: ${DISABLED_TABS[k]}`}><button id={`tab-${k}`} role="tab" className="tab" aria-selected="false" aria-disabled="true" disabled tabIndex={-1}>{l}</button></span>
+              : <button key={k} id={`tab-${k}`} role="tab" className="tab" aria-selected={tab === k} aria-controls={`panel-${k}`} onClick={() => setTab(k)}>{l}</button>))}
           </div>
-          {/* All panels stay mounted so switching tabs keeps AI drafts and half-filled forms. */}
-          <div id="panel-upload" role="tabpanel" aria-labelledby="tab-upload" hidden={tab !== 'upload'}><SingleUpload skills={skills} topics={topics} onSaved={reload} /></div>
+          {/* Both panels stay mounted so switching tabs keeps half-filled forms. */}
+          <div id="panel-single" role="tabpanel" aria-labelledby="tab-single" hidden={tab !== 'single'}>
+            <QuestionForm idPrefix="add" onCancel={() => setAdding(false)}
+              onSubmit={async (body, reset) => { await api('/admin/questions', { method: 'POST', body }); toast('Question added'); reset(); reload(); }} />
+          </div>
           <div id="panel-bulk" role="tabpanel" aria-labelledby="tab-bulk" hidden={tab !== 'bulk'}><BulkUpload onSaved={reload} /></div>
-          <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden={tab !== 'ai'}><AiGenerate skills={skills} topics={topics} onSaved={reload} /></div>
         </Modal>
       )}
 
-      <section className="pw-card stack-4">
-        <div className="row">
-          <label className="sr-only" htmlFor="qb-q">Search questions</label>
-          <input id="qb-q" className="input" style={{ flex: '1 1 220px', height: 40 }} placeholder="Search question text" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <label className="sr-only" htmlFor="qb-s">Skill</label>
-          <select id="qb-s" className="select" style={{ width: 'auto', height: 40 }} value={filters.skill} onChange={(e) => setFilter('skill', e.target.value)}><option value="">All skills</option>{skills.map((s) => <option key={s} value={s}>{s}</option>)}</select>
-          <label className="sr-only" htmlFor="qb-d">Difficulty</label>
-          <select id="qb-d" className="select" style={{ width: 'auto', height: 40 }} value={filters.difficulty} onChange={(e) => setFilter('difficulty', e.target.value)}><option value="">All levels</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
-          <label className="sr-only" htmlFor="qb-st">Status</label>
-          <select id="qb-st" className="select" style={{ width: 'auto', height: 40 }} value={filters.status} onChange={(e) => setFilter('status', e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      <section className="pw-card dt">
+        <div className="dt__toolbar">
+          <div className="dt__search" role="search">
+            <div className="dt__input">
+              <Icon name="search" size={18} />
+              <label className="sr-only" htmlFor="qb-q">Search questions</label>
+              <input id="qb-q" className="input" placeholder="Search question text" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <label className="sr-only" htmlFor="qb-s">Subject</label>
+            <select id="qb-s" className="select" style={{ width: 'auto' }} value={filters.skill} onChange={(e) => setFilter('skill', e.target.value)}><option value="">All subjects</option>{skills.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+            <label className="sr-only" htmlFor="qb-t">Type</label>
+            <select id="qb-t" className="select" style={{ width: 'auto' }} value={filters.type} onChange={(e) => setFilter('type', e.target.value)}><option value="">All types</option>{QUESTION_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <label className="sr-only" htmlFor="qb-d">Severity</label>
+            <select id="qb-d" className="select" style={{ width: 'auto' }} value={filters.difficulty} onChange={(e) => setFilter('difficulty', e.target.value)}><option value="">All levels</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+            <label className="sr-only" htmlFor="qb-st">Status</label>
+            <select id="qb-st" className="select" style={{ width: 'auto' }} value={filters.status} onChange={(e) => setFilter('status', e.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+          </div>
+          <button className="pw-btn pw-btn--primary" onClick={() => { setTab('single'); setAdding(true); }}><Icon name="plus" size={18} />Add new</button>
         </div>
-        <ErrorBox error={error} onRetry={reload} />
-        {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No questions match" /> : (
-          <div className="table-wrap"><table className="table" style={{ minWidth: 760 }}>
-            <thead><tr><th>Question</th><th>Type</th><th>Topic</th><th>Level</th><th>Usage</th><th>Status</th><th /></tr></thead>
+        {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
+        {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No questions found" text="Try a different search or filter." /> : (
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1040 }}>
+            <thead><tr><th>Question</th><th>Type</th><th>Topic</th><th>Level</th><th>Marks</th><th>Usage</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{data.items.map((qn) => (
               <tr key={qn._id}>
-                <td style={{ maxWidth: 360 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{qn.text}</strong><span>{qn.skill}</span></div></td>
-                <td className="muted">MCQ</td>
+                <td style={{ maxWidth: 420 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{qn.text}</strong><span>{qn.skill}</span></div></td>
+                <td><span className="pill">{TYPE_LABEL[qn.type] || 'Single'}</span></td>
                 <td className="muted">{qn.topic || '—'}</td>
                 <td style={{ textTransform: 'capitalize' }}>{qn.difficulty}</td>
+                <td style={{ fontVariantNumeric: 'tabular-nums' }}>{qn.marks || 1}</td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{qn.usage}</td>
                 <td><Status value={qn.status} /></td>
-                <td><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-1)' }}>
-                  <button className="icon-btn" aria-label="Edit question" onClick={() => setEdit({ ...qn, options: [...qn.options, '', '', '', ''].slice(0, Math.max(4, qn.options.length)) })}><Icon name="edit" size={18} /></button>
-                  <button className="icon-btn" aria-label="Delete question" onClick={() => remove(qn)}><Icon name="trash" size={18} /></button>
+                <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+                  <button className="icon-btn" title="Edit" aria-label="Edit question" onClick={() => setEdit(qn)}><Icon name="edit" size={18} /></button>
+                  <button className="icon-btn" title="Delete" aria-label="Delete question" style={{ color: 'var(--danger)' }} onClick={() => remove(qn)}><Icon name="trash" size={18} /></button>
                 </div></td>
               </tr>
             ))}</tbody>
@@ -240,8 +152,9 @@ export default function QuestionBank() {
       </section>
 
       {edit && (
-        <Modal title="Edit question" onClose={() => setEdit(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setEdit(null)}>Cancel</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={saveEdit}>{busy ? 'Saving…' : 'Save question'}</button></>}>
-          <QuestionFields q={edit} setQ={setEdit} skills={skills} topics={topics} idPrefix="qe" />
+        <Modal title={<ModalTitle icon="edit">Edit Question</ModalTitle>} width={1040} onClose={() => setEdit(null)}>
+          <QuestionForm idPrefix="edit" initial={questionToForm(edit)} submitLabel="Save changes" onCancel={() => setEdit(null)}
+            onSubmit={async (body) => { await api(`/admin/questions/${edit._id}`, { method: 'PUT', body }); toast('Question updated'); setEdit(null); reload(); }} />
         </Modal>
       )}
     </>

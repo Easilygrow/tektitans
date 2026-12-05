@@ -18,7 +18,7 @@ async function optionalAuth(req, _res, next) {
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
     if (token) {
       const payload = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(payload.id);
+      const user = await User.findById(payload.id).populate('accessRole', 'name menus base');
       if (user && user.status === 'active' && !staleToken(payload, user)) req.user = user;
     }
   } catch (_e) { /* invalid token: treat as anonymous */ }
@@ -32,7 +32,7 @@ async function requireAuth(req, _res, next) {
     if (!token) throw new HttpError(401, 'Please log in to continue');
     let payload;
     try { payload = jwt.verify(token, process.env.JWT_SECRET); } catch (_e) { throw new HttpError(401, 'Session expired. Please log in again'); }
-    const user = await User.findById(payload.id);
+    const user = await User.findById(payload.id).populate('accessRole', 'name menus base');
     if (!user) throw new HttpError(401, 'Account not found');
     if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
     if (staleToken(payload, user)) throw new HttpError(401, 'Your password was reset. Please log in again');

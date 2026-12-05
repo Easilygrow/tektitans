@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { api } from '../../api/client';
+import { useApi } from '../../api/hooks';
 import { Icon, Modal, useToast } from '../../components/ui';
 import { resizeImage } from '../../utils';
 
@@ -42,12 +43,12 @@ function Field({ id, label, required, error, hint, children }) {
   );
 }
 
-export default function UserForm({ user, me, onClose, onSaved }) {
+export default function UserForm({ user, me, onClose, onSaved, title }) {
   const creating = !user;
   const toast = useToast();
   const [f, setF] = useState(() => ({
     name: user?.name || '', email: user?.email || '', password: '', status: user?.status || 'active',
-    role: user?.role || '', phone: tenDigits(user?.phone), designation: user?.designation || '', organization: orgOf(user), avatar: user?.avatar || ''
+    role: user?.role || '', choice: user?.accessRole ? `role:${user.accessRole._id || user.accessRole}` : user?.role || '', phone: tenDigits(user?.phone), designation: user?.designation || '', organization: orgOf(user), avatar: user?.avatar || ''
   }));
   const [fileName, setFileName] = useState(user?.avatar ? 'Current photo' : '');
   const [showPw, setShowPw] = useState(false);
@@ -58,6 +59,17 @@ export default function UserForm({ user, me, onClose, onSaved }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
   const errors = tried ? validate(f, creating) : {};
   const isSelf = user && me && user._id === me._id;
+  // Custom roles from Roles & access. A limited admin (or anyone editing their own account) can't hand out admin access.
+  const rolesApi = useApi(isSelf ? null : '/admin/roles');
+  const customRoles = rolesApi.data?.items || [];
+  const fullAdmin = !me || me.access?.full !== false;
+  const baseOf = (choice) => (choice.startsWith('role:') ? ((customRoles.find((r) => `role:${r._id}` === choice) || {}).base === 'admin' ? 'superadmin' : 'employer') : choice);
+  const sameType = (b) => creating || b === user.role;
+  const builtIns = ROLE_OPTIONS.filter(([v]) => sameType(v) && (fullAdmin || v !== 'superadmin'));
+  const empRoles = customRoles.filter((r) => r.base === 'employer' && sameType('employer'));
+  const admRoles = customRoles.filter((r) => r.base === 'admin' && sameType('superadmin') && fullAdmin);
+  const currentRoleName = user?.accessRole?.name || user?.access?.role;
+  const pickRole = (e) => { const choice = e.target.value; setF({ ...f, choice, role: choice ? baseOf(choice) : '' }); };
   const statusLocked = f.role === 'superadmin' || isSelf;
   const org = ORG[f.role] || ORG[''];
   const inv = (k) => (errors[k] ? { 'aria-invalid': true, 'aria-describedby': `uf-${k}-err` } : {});
@@ -80,7 +92,8 @@ export default function UserForm({ user, me, onClose, onSaved }) {
       const body = { name: f.name, email: f.email, phone: f.phone, designation: f.designation, organization: f.organization, avatar: f.avatar };
       if (f.password) body.password = f.password;
       if (!statusLocked) body.status = f.status;
-      if (creating) await api('/admin/users', { method: 'POST', body: { ...body, role: f.role } });
+      if (!creating && !isSelf && f.choice !== (user.accessRole ? `role:${user.accessRole._id || user.accessRole}` : user.role)) body.role = f.choice;
+      if (creating) await api('/admin/users', { method: 'POST', body: { ...body, role: f.choice } });
       else await api(`/admin/users/${user._id}`, { method: 'PATCH', body });
       toast(creating ? `${f.name} added` : 'Changes saved');
       onSaved();
@@ -88,7 +101,7 @@ export default function UserForm({ user, me, onClose, onSaved }) {
   }
 
   return (
-    <Modal wide title={creating ? 'Add user' : 'Edit user'} onClose={onClose}
+    <Modal wide title={title || (creating ? 'Add user' : 'Edit user')} onClose={onClose}
       footer={<><button className="pw-btn pw-btn--secondary" onClick={onClose}>Cancel</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : creating ? 'Save user' : 'Save changes'}</button></>}>
       <p className="pw-support" style={{ marginTop: 'calc(var(--space-4) * -1)' }}>{creating ? 'Create a portal user and choose what they can access.' : "Update this user's account, access and profile."} Fields marked <span className="req">*</span> are required.</p>
 
@@ -117,11 +130,19 @@ export default function UserForm({ user, me, onClose, onSaved }) {
         <h3 id="uf-s2" className="fsec__head"><span className="fsec__num">2</span>Role &amp; access</h3>
         <p className="pw-support" style={{ margin: 0, fontSize: 14 }}>What this user can do comes from their role.</p>
         <div className="fsec__grid">
-          <Field id="uf-role" label="Role" required error={errors.role} hint={creating ? undefined : "The role can't be changed after the account is created"}>
-            <select id="uf-role" className="select" value={f.role} disabled={!creating} onChange={set('role')} {...inv('role')}>
-              <option value="">Select role</option>{ROLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+          <Field id="uf-role" label="Role" required error={errors.role} hint={isSelf ? "You can't change your own role" : creating ? 'Custom roles only open the menus chosen in Roles & access.' : 'Can be changed to another role of the same type (employer or admin).'}>
+            {isSelf ? <input id="uf-role" className="input" disabled value={currentRoleName || (ROLE_OPTIONS.find(([v]) => v === f.role) || [, f.role])[1]} /> : (
+              <select id="uf-role" className="select" value={f.choice} onChange={pickRole} {...inv('role')}>
+                <option value="">Select role</option>
+                <optgroup label="Built-in roles (full access)">{builtIns.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
+                {empRoles.length > 0 && <optgroup label="Employer roles">{empRoles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}
+                {admRoles.length > 0 && <optgroup label="Admin roles">{admRoles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}
+              </select>
+            )}
           </Field>
+          {f.choice.startsWith('role:') && (() => { const r = customRoles.find((x) => `role:${x._id}` === f.choice); const labels = Object.fromEntries((rolesApi.data?.menus?.[r?.base] || [])); return r ? (
+            <div className="field"><span className="field-label">Menus this role opens</span><div className="chips rl-chips">{r.menus.map((k) => <span key={k} className="tag">{labels[k] || k}</span>)}</div></div>
+          ) : null; })()}
         </div>
       </section>
 

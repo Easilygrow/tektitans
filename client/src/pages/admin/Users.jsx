@@ -23,6 +23,8 @@ export default function AdminUsers() {
   const limit = Number(params.get('limit')) || 10;
   const [search, setSearch] = useState(q);
   const { data, loading, error, reload } = useApi(`/admin/users${qs({ role, q, page, limit })}`);
+  const rolesApi = useApi('/admin/roles');
+  const customRoles = rolesApi.data?.items || [];
   const { user: me } = useAuth();
   const toast = useToast();
   const [form, setForm] = useState(null); // { user } — user is null when adding
@@ -56,7 +58,7 @@ export default function AdminUsers() {
             </div>
             <button className="pw-btn pw-btn--primary"><Icon name="search" size={18} />Search</button>
             <label className="sr-only" htmlFor="u-role">Role</label>
-            <select id="u-role" className="select" style={{ width: 'auto' }} value={role} onChange={(e) => go({ role: e.target.value })}>{ROLES.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>
+            <select id="u-role" className="select" style={{ width: 'auto' }} value={role} onChange={(e) => go({ role: e.target.value })}>{ROLES.map(([v, l]) => <option key={l} value={v}>{l}</option>)}{customRoles.length > 0 && <optgroup label="Custom roles">{customRoles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}</select>
           </form>
           <button className="pw-btn pw-btn--secondary" onClick={() => download(`/admin/users/export.csv${qs({ role, q })}`, 'users.csv').catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Export all</button>
         </div>
@@ -71,12 +73,12 @@ export default function AdminUsers() {
                 <tr key={u._id}>
                   <td><div className="user-cell"><span className="avatar" aria-hidden="true">{u.avatar ? <img src={u.avatar} alt="" /> : (u.name || '?').trim()[0]?.toUpperCase()}</span><div className="cell-title"><strong style={{ fontWeight: 500 }}>{u.name}{u._id === me?._id ? ' (you)' : ''}</strong><span>{u.email}</span></div></div></td>
                   <td style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{u.phone || <span className="muted">—</span>}</td>
-                  <td><span className="pill">{ROLE_LABEL[u.role] || u.role}</span></td>
+                  <td><span className="pill">{u.accessRole?.name || ROLE_LABEL[u.role] || u.role}</span>{u.accessRole?.name && <span className="muted" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{ROLE_LABEL[u.role] || u.role}</span>}</td>
                   <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{orgName}</strong>{orgSub && <span>{orgSub}</span>}</div></td>
                   <td><span className={`status status--dot status--${u.status === 'active' ? 'active' : 'blocked'}`}>{u.status === 'active' ? 'Active' : 'Blocked'}</span></td>
                   <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
-                    <button className="pw-btn pw-btn--primary pw-btn--sm" aria-label={`Edit ${u.name}`} onClick={() => setForm({ user: u })}><Icon name="edit" size={16} />Edit</button>
-                    <button className="pw-btn pw-btn--secondary pw-btn--sm" aria-label={`Delete ${u.name}`} disabled={u._id === me?._id} onClick={() => remove(u)}><Icon name="trash" size={16} />Delete</button>
+                    <button className="icon-btn" title="Edit" aria-label={`Edit ${u.name}`} onClick={() => setForm({ user: u })}><Icon name="edit" size={18} /></button>
+                    <button className="icon-btn" title="Delete" aria-label={`Delete ${u.name}`} style={{ color: u._id === me?._id ? undefined : 'var(--danger)' }} disabled={u._id === me?._id} onClick={() => remove(u)}><Icon name="trash" size={18} /></button>
                   </div></td>
                 </tr>
               );

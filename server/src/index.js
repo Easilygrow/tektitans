@@ -1,6 +1,14 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const { createApp } = require('./app');
+const { User } = require('./models');
+
+// The first super admin account is the main one (manages roles). Set once if no account has it yet.
+async function ensureOwner() {
+  if (await User.exists({ isOwner: true, role: 'superadmin' })) return;
+  const first = await User.findOne({ role: 'superadmin' }).sort({ createdAt: 1, _id: 1 });
+  if (first) await User.updateOne({ _id: first._id }, { isOwner: true });
+}
 
 if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET is not set. Copy .env.example to .env and fill it in.');
@@ -10,7 +18,8 @@ if (!process.env.JWT_SECRET) {
 const port = Number(process.env.PORT) || 5000;
 mongoose
   .connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/portal')
-  .then(() => {
+  .then(async () => {
+    await ensureOwner().catch((e) => console.error('Could not set the main super admin:', e.message));
     createApp().listen(port, () => console.log(`API running on http://localhost:${port}`));
   })
   .catch((err) => { console.error('MongoDB connection failed:', err.message); process.exit(1); });

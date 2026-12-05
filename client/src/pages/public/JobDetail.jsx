@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
-import { ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
+import { CompanyLogo, ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
 import { STAGES, ago, ctcRange, date, expRange, modeLabel, stageReached } from '../../utils';
 
 export const EMPLOYMENT = { 'full-time': 'Full-time', internship: 'Internship', contract: 'Contract', 'part-time': 'Part-time' };
@@ -56,6 +56,7 @@ function Bullets({ items }) {
 const testSkillsOf = (job) => (job.minScores || []).map((m) => m.skill);
 export function applyMethodText(job) {
   if (job.applyMode === 'external') return 'On the company website';
+  if (job.applyMode === 'test' && job.testQuestions) return `Job test first (${job.testQuestions} questions${job.testCutoff != null ? `, pass mark ${job.testCutoff}%` : ''})`;
   if (job.applyMode === 'test') return `Skill test first (${(job.minScores || []).map((m) => `${m.skill} ${m.score}+`).join(', ')})`;
   return 'Direct apply';
 }
@@ -130,7 +131,10 @@ function ScoreCard({ job, user, onApplied, id }) {
         </ul>
       )}
       {mode === 'external' ? externalBtn : <>
-        {mode === 'test' && untested.length > 0 && (
+        {mode === 'test' && job.testQuestions > 0 && (
+          <div className="callout jd-test-note"><Icon name="badge" size={18} /><span>This employer asks you to take a <strong>{job.testQuestions}-question test</strong> ({job.testMinutes || job.testQuestions} min, in full screen) before applying. Apply opens the test, and your application is sent when you submit it.</span></div>
+        )}
+        {mode === 'test' && !job.testQuestions && untested.length > 0 && (
           <div className="callout jd-test-note"><Icon name="badge" size={18} /><span>This employer asks for a <strong>{untested.join(' and ')}</strong> {untested.length === 1 ? 'test' : 'tests'} before applying. Apply opens the test, and your application is sent when you submit it.</span></div>
         )}
         <button type="button" className="pw-btn pw-btn--primary pw-btn--block" onClick={apply} disabled={busy}>{busy ? 'Applying…' : 'Apply now'}</button>
@@ -139,7 +143,7 @@ function ScoreCard({ job, user, onApplied, id }) {
             <Icon name="badge" size={18} />Take {gap.skill} test <span className="jd-optional">Optional</span>
           </Link>
         )}
-        <span className="jd-score__hint">{mode === 'test' && untested.length ? 'Tests are timed. Find a quiet moment before you start.' : mode === 'direct' && gap ? 'Apply now, or take the test first: a verified score helps employers shortlist you.' : 'One tap. Your profile and verified scores are shared.'}</span>
+        <span className="jd-score__hint">{mode === 'test' && (job.testQuestions || untested.length) ? 'Tests are timed. Find a quiet moment before you start.' : mode === 'direct' && gap ? 'Apply now, or take the test first: a verified score helps employers shortlist you.' : 'One tap. Your profile and verified scores are shared.'}</span>
       </>}
       {dialog}
     </section>
@@ -210,7 +214,7 @@ export default function JobDetail() {
 
         {/* ---------- header ---------- */}
         <section className="db-card jd-hero" aria-labelledby="jd-title">
-          <span className="jc__logo jd-hero__logo" aria-hidden="true">{companyName.trim()[0]?.toUpperCase()}</span>
+          <CompanyLogo className="jc__logo jd-hero__logo" name={companyName} jobId={job._id} />
           <div className="jd-hero__body">
             <span className="jd-hero__co">{companyName}{job.company?.verification === 'verified' && <span className="jd-verified"><Icon name="badge" size={15} label="Verified employer" /></span>}</span>
             <h1 id="jd-title">{job.title}</h1>

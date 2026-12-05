@@ -36,20 +36,30 @@ import AdminJobs from './pages/admin/Jobs';
 import AdminCompanies from './pages/admin/Companies';
 import AdminUsers from './pages/admin/Users';
 import QuestionBank from './pages/admin/Questions';
+import AdminSkills from './pages/admin/Skills';
+import AdminSubjects from './pages/admin/Subjects';
+import AdminTopics from './pages/admin/Topics';
+import AdminRoles from './pages/admin/Roles';
 
 const employerNav = [
-  { to: '/employer', label: 'Dashboard', icon: 'home', end: true },
-  { to: '/employer/jobs', label: 'Jobs', icon: 'briefcase' },
-  { to: '/employer/jobs/new', label: 'Post a job', icon: 'plus' },
-  { to: '/employer/candidates', label: 'Candidate search', icon: 'search' },
-  { to: '/employer/company', label: 'Company profile', icon: 'building' }
+  { to: '/employer', label: 'Dashboard', icon: 'home', end: true, key: 'dashboard' },
+  { to: '/employer/jobs', label: 'Jobs', icon: 'briefcase', key: 'jobs' },
+  { to: '/employer/jobs/new', label: 'Post a job', icon: 'plus', key: 'post' },
+  { to: '/employer/candidates', label: 'Candidate search', icon: 'search', key: 'candidates' },
+  { to: '/employer/subjects', label: 'Subjects', icon: 'book', key: 'subjects' },
+  { to: '/employer/topics', label: 'Topics', icon: 'layers', key: 'topics' },
+  { to: '/employer/company', label: 'Company profile', icon: 'building', key: 'company' }
 ];
 const adminNav = [
-  { to: '/admin', label: 'Dashboard', icon: 'chart', end: true },
-  { to: '/admin/jobs', label: 'Job approvals', icon: 'briefcase' },
-  { to: '/admin/companies', label: 'Employer verification', icon: 'shield' },
-  { to: '/admin/users', label: 'Users', icon: 'users' },
-  { to: '/admin/questions', label: 'Question bank', icon: 'list' }
+  { to: '/admin', label: 'Dashboard', icon: 'chart', end: true, key: 'dashboard' },
+  { to: '/admin/jobs', label: 'Job approvals', icon: 'briefcase', key: 'jobs' },
+  { to: '/admin/companies', label: 'Employer verification', icon: 'shield', key: 'companies' },
+  { to: '/admin/subjects', label: 'Subjects', icon: 'book', key: 'subjects', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/admin/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/admin/questions', label: 'Questions', icon: 'list', key: 'questions', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/admin/skills', label: 'Verified skills', icon: 'badge', key: 'skills', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/admin/users', label: 'Manage Users', icon: 'users', key: 'users', group: 'Users' },
+  { to: '/admin/roles', label: 'Roles', icon: 'key', key: 'roles', ownerOnly: true, group: 'Users' }
 ];
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -88,15 +98,23 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/employer/jobs/:id/applicants" element={<Applicants />} />
                 <Route path="/employer/candidates" element={<CandidateSearch />} />
                 <Route path="/employer/company" element={<CompanyProfile />} />
+                <Route path="/employer/subjects" element={<AdminSubjects mode="employer" />} />
+                <Route path="/employer/topics" element={<AdminTopics mode="employer" />} />
               </Route>
             </Route>
             <Route element={<RequireRole roles={['superadmin']} />}>
               <Route element={<PanelLayout items={adminNav} dark title="Super admin" />}>
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/jobs" element={<AdminJobs />} />
+                <Route path="/admin/jobs/new" element={<JobForm admin />} />
+                <Route path="/admin/jobs/:id/applicants" element={<Applicants admin />} />
                 <Route path="/admin/companies" element={<AdminCompanies />} />
                 <Route path="/admin/users" element={<AdminUsers />} />
                 <Route path="/admin/questions" element={<QuestionBank />} />
+                <Route path="/admin/skills" element={<AdminSkills />} />
+                <Route path="/admin/roles" element={<AdminRoles />} />
+                <Route path="/admin/subjects" element={<AdminSubjects />} />
+                <Route path="/admin/topics" element={<AdminTopics />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

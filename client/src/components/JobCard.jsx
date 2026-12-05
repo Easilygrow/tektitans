@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { Icon, LogoTile, MatchMeter, useToast } from './ui';
+import { CompanyLogo, Icon, LogoTile, MatchMeter, useToast } from './ui';
 import { ago, ctcRange, expRange, modeLabel } from '../utils';
 import { api } from '../api/client';
 import { useAuth } from '../api/auth';
@@ -51,7 +51,7 @@ export default function JobCard({ job, onChange, variant }) {
     return (
       <article className="jm">
         <div className="jm__top">
-          <span className="jc__logo jm__logo" aria-hidden="true">{(job.company?.name || '?').trim()[0]?.toUpperCase()}</span>
+          <CompanyLogo className="jc__logo jm__logo" name={job.company?.name} jobId={job._id} />
           <div className="jm__head">
             <h3><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
             <span>{job.company?.name}</span>
@@ -69,7 +69,7 @@ export default function JobCard({ job, onChange, variant }) {
     return (
       <article className="jc">
         <div className="jc__top">
-          <span className="jc__logo" aria-hidden="true">{(job.company?.name || '?').trim()[0]?.toUpperCase()}</span>
+          <CompanyLogo className="jc__logo" name={job.company?.name} jobId={job._id} />
           <div className="jc__co"><strong>{job.company?.name}</strong><span>{ago(job.createdAt)}</span></div>
           {saveBtn}
         </div>
@@ -90,7 +90,7 @@ export default function JobCard({ job, onChange, variant }) {
     <article className="pw-card job-card">
       <div className="job-card__top">
         <div className="row" style={{ flexWrap: 'nowrap', minWidth: 0 }}>
-          <LogoTile name={job.company?.name} />
+          <LogoTile name={job.company?.name} jobId={job._id} />
           <div className="stack-2" style={{ gap: 2, minWidth: 0 }}>
             <span style={{ fontWeight: 600, fontSize: 15 }}>{job.company?.name}</span>
             <span className="pw-label" style={{ fontWeight: 500 }}>{ago(job.createdAt)}</span>

@@ -18,7 +18,7 @@ async function seed({ reset = false, adminOnly = false, log = console.log } = {}
   const adminPass = process.env.SUPERADMIN_PASSWORD || 'Admin@12345';
   let admin = await User.findOne({ email: adminEmail });
   if (!admin) {
-    admin = await User.create({ name: 'Super Admin', email: adminEmail, role: 'superadmin', password: await bcrypt.hash(adminPass, 10) });
+    admin = await User.create({ name: 'Super Admin', email: adminEmail, role: 'superadmin', isOwner: true, password: await bcrypt.hash(adminPass, 10) });
     log(`Super admin created: ${adminEmail}`);
   } else log(`Super admin exists: ${adminEmail}`);
 
