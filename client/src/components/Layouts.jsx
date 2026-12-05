@@ -413,7 +413,7 @@ export function PanelLayout({ items: allItems, dark = false, title }) {
               : <SideLink key={e.to} it={e} />))}
           </nav>
           <div className="side-meta">
-            <strong style={{ color: dark ? '#f3f4f6' : 'var(--ink)' }}>{user?.name}</strong>
+            <strong style={{ color: dark ? '#f3f4f6' : 'var(--ink)' }}>{(user?.role === 'employer' && user.company?.name) || user?.name}</strong>
             <span>{user?.email}</span>
             {user?.access?.role && <span className="side-role"><Icon name="key" size={14} />{user.access.role}</span>}
             <button className="side-link" style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, font: 'inherit' }} onClick={() => setPwOpen(true)}><Icon name="shield" />Change password</button>
