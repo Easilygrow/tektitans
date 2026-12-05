@@ -40,6 +40,8 @@ import AdminSkills from './pages/admin/Skills';
 import AdminSubjects from './pages/admin/Subjects';
 import AdminTopics from './pages/admin/Topics';
 import AdminRoles from './pages/admin/Roles';
+import AdminPlans from './pages/admin/Plans';
+import Plans from './pages/public/Plans';
 
 const employerNav = [
   { to: '/employer', label: 'Dashboard', icon: 'home', end: true, key: 'dashboard' },
@@ -58,6 +60,7 @@ const adminNav = [
   { to: '/admin/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },
   { to: '/admin/questions', label: 'Questions', icon: 'list', key: 'questions', group: 'Question Bank', groupIcon: 'list' },
   { to: '/admin/skills', label: 'Verified skills', icon: 'badge', key: 'skills', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/admin/plans', label: 'Plans & pricing', icon: 'rupee', key: 'plans' },
   { to: '/admin/users', label: 'Manage Users', icon: 'users', key: 'users', group: 'Users' },
   { to: '/admin/roles', label: 'Roles', icon: 'key', key: 'roles', ownerOnly: true, group: 'Users' }
 ];
@@ -78,6 +81,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/jobs/:id" element={<JobDetail />} />
               <Route path="/practice" element={<Practice />} />
               <Route path="/employers" element={<Employers />} />
+              <Route element={<RequireRole roles={['candidate', 'employer']} planFree />}>
+                <Route path="/plans" element={<Plans />} />
+              </Route>
               <Route element={<RequireRole roles={['candidate']} />}>
                 <Route path="/candidate" element={<CandidateDashboard />} />
                 <Route path="/candidate/profile" element={<CandidateProfile />} />
@@ -113,6 +119,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/admin/questions" element={<QuestionBank />} />
                 <Route path="/admin/skills" element={<AdminSkills />} />
                 <Route path="/admin/roles" element={<AdminRoles />} />
+                <Route path="/admin/plans" element={<AdminPlans />} />
                 <Route path="/admin/subjects" element={<AdminSubjects />} />
                 <Route path="/admin/topics" element={<AdminTopics />} />
               </Route>

@@ -34,6 +34,7 @@ export function useApply(job, { onApplied } = {}) {
       return;
     }
     if (!user) return nav('/login', { state: { from: `/jobs/${job._id}` } });
+    if (user.role === 'candidate' && !user.subscription?.plan) return nav('/plans', { state: { from: `/jobs/${job._id}` } });
     if (user.role === 'candidate' && !user.resume?.name) return setNeedsResume(true);
     setBusy(true);
     try {
@@ -41,7 +42,8 @@ export function useApply(job, { onApplied } = {}) {
       toast(`Applied to ${job.title}`);
       onApplied?.();
     } catch (e) {
-      if (e.details?.needsResume) setNeedsResume(true);
+      if (e.details?.needsPlan) nav('/plans', { state: { from: `/jobs/${job._id}` } });
+      else if (e.details?.needsResume) setNeedsResume(true);
       else if (e.details?.needsJobTest) setNeedsTest({ job: true, questions: e.details.questions });
       else if (e.details?.needsTest) setNeedsTest(e.details.needsTest);
       else if (e.status === 409) { onApplied?.(); toast(e.message); }

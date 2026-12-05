@@ -46,7 +46,7 @@ router.post('/login', ah(async (req, res) => {
   if (role && user.role !== 'superadmin' && role !== user.role) {
     throw new HttpError(400, `This email is registered as ${user.role === 'employer' ? 'an employer' : 'a candidate'}. Switch the toggle and try again.`);
   }
-  await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification' }]);
+  await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification subscription' }]);
   res.json({ token: signToken(user), user: user.toSafeJSON() });
 }));
 

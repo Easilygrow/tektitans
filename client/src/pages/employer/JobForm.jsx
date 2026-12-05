@@ -6,10 +6,12 @@ import JobCard from '../../components/JobCard';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
 import JobTestBuilder, { blockReady, blocksToBody, blocksToForm, emptyBlock } from '../../components/JobTestBuilder';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
+import { useAuth } from '../../api/auth';
+import { subscriptionOf } from '../../components/Layouts';
 
 const EMPTY = {
   title: '', description: '', skills: [], location: '', workMode: 'onsite', ctcMin: '', ctcMax: '', experienceMin: 0, experienceMax: 1,
-  openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], plan: 'basic', applyMode: 'direct', applyUrl: '', testBlocks: [], testCutoff: 60, testMinutes: 30, testAutoReject: false,
+  openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', testBlocks: [], testCutoff: 60, testMinutes: 30, testAutoReject: false,
   employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: ''
 };
 // The four lists are edited as one-item-per-line text; the server splits them.
@@ -25,20 +27,17 @@ const APPLY_METHODS = [
   ['test', 'badge', 'Skill test first', 'Apply opens a timed test. The application is sent when they submit.'],
   ['external', 'external', 'Company website', 'Apply opens your own careers page in a new tab.']
 ];
-// [value, icon, name, price, period, what it adds]. The job test needs a paid plan.
-const PLANS = [
-  ['basic', 'briefcase', 'Basic', 'Free', '', 'Listed in search. Direct apply or your own website.'],
-  ['standard', 'star', 'Standard', '₹499', '/month', 'Higher in search, plus a job test before applying.'],
-  ['featured', 'badge', 'Featured', '₹999', '/year', 'Featured placement, plus a job test before applying.']
-];
-const planAllowsTest = (plan) => plan === 'standard' || plan === 'featured';
-const TEST_PLAN_TIP = 'Available on Standard and Featured plans only';
+// The job test is part of every company plan (free trial included).
+const TEST_PLAN_TIP = 'Choose a plan to use the job test';
 const JOINING = ['Immediate', 'Within 15 days', 'Within 30 days', 'Within 60 days'];
 const lines = (a) => (Array.isArray(a) ? a.join('\n') : a || '');
 const toLakh = (v) => (v === '' || v === null || v === undefined ? '' : String(v / 100000));
 const fromLakh = (v) => (v === '' ? '' : Math.round(Number(v) * 100000));
 
 export default function JobForm({ admin = false }) {
+  const { user } = useAuth();
+  // Any company plan (free trial included) unlocks the job test; the super admin can always use it.
+  const testAllowed = admin || !!subscriptionOf(user)?.plan;
   const { id } = useParams();
   const nav = useNavigate();
   const toast = useToast();
@@ -98,7 +97,7 @@ export default function JobForm({ admin = false }) {
 
   async function submit(e) {
     e.preventDefault(); setError(null);
-    if (f.applyMode === 'test' && !planAllowsTest(f.plan)) { setError(new Error('The job test is available on Standard and Featured plans only. Choose one of them, or another way to apply.')); window.scrollTo(0, 0); return; }
+    if (f.applyMode === 'test' && !testAllowed) { setError(new Error('Choose a plan to use the job test, or pick another way to apply.')); window.scrollTo(0, 0); return; }
     if (f.applyMode === 'test') {
       const mins = Number(f.testMinutes);
       if (!Number.isInteger(mins) || mins < 1 || mins > 180) { setError(new Error('Set the test time in whole minutes, from 1 to 180')); window.scrollTo(0, 0); return; }
@@ -136,12 +135,6 @@ export default function JobForm({ admin = false }) {
     applyMode: f.applyMode, applyUrl: f.applyUrl
   };
   const isTest = f.applyMode === 'test';
-  const testAllowed = planAllowsTest(f.plan);
-  // Moving to Basic turns off the job test; the picked questions are kept in case the plan changes back.
-  function choosePlan(plan) {
-    if (!planAllowsTest(plan) && f.applyMode === 'test') { setF({ ...f, plan, applyMode: 'direct' }); toast('Basic does not include the job test, so Direct apply is selected'); }
-    else setF({ ...f, plan });
-  }
 
   return (
     <>
@@ -203,22 +196,6 @@ export default function JobForm({ admin = false }) {
           </section>
 
           <section className="pw-card stack-6">
-            <div className="stack-2"><h2 className="pw-h4">Visibility plan</h2><p className="pw-support">The job test before applying is available on Standard and Featured.</p></div>
-            <div className="apply-methods plan-tabs" role="radiogroup" aria-label="Visibility plan">
-              {PLANS.map(([v, icon, l, price, period, d]) => (
-                <label key={v} className={`apply-method ${f.plan === v ? 'is-active' : ''}`}>
-                  <input type="radio" name="plan" value={v} checked={f.plan === v} onChange={() => choosePlan(v)} />
-                  <span className="apply-method__icon"><Icon name={icon} size={20} /></span>
-                  <strong>{l}</strong>
-                  <span className="plan-price">{price}{period && <small>{period}</small>}</span>
-                  <span>{d}</span>
-                </label>
-              ))}
-            </div>
-            <p className="pw-label" style={{ fontWeight: 500 }}>Paid plans are recorded with the job; online payment is planned for the next phase.</p>
-          </section>
-
-          <section className="pw-card stack-6">
             <div className="stack-2"><h2 className="pw-h4">How candidates apply</h2><p className="pw-support">Choose what happens when a candidate clicks Apply.</p></div>
             <div className="apply-methods" role="radiogroup" aria-label="How candidates apply">
               {APPLY_METHODS.map(([v, icon, l, d]) => {
@@ -228,7 +205,7 @@ export default function JobForm({ admin = false }) {
                   <input type="radio" name="applyMode" value={v} checked={f.applyMode === v} disabled={locked} aria-describedby={locked ? 'test-plan-note' : undefined}
                     onChange={() => setF({ ...f, applyMode: v, testBlocks: v === 'test' && !f.testBlocks.length ? [emptyBlock()] : f.testBlocks })} />
                   <span className="apply-method__icon"><Icon name={icon} size={20} /></span>
-                  <strong>{l}{locked && <span className="plan-lock"><Icon name="star" size={13} />Standard & Featured</span>}</strong><span id={locked ? 'test-plan-note' : undefined}>{locked ? TEST_PLAN_TIP + '.' : d}</span>
+                  <strong>{l}{locked && <span className="plan-lock"><Icon name="star" size={13} />Plan needed</span>}</strong><span id={locked ? 'test-plan-note' : undefined}>{locked ? TEST_PLAN_TIP + '.' : d}</span>
                 </label>
                 );
               })}

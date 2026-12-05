@@ -36,6 +36,22 @@ const educationSchema = new Schema(
   { _id: false }
 );
 
+// The plan a candidate (on the user) or a company (on the company) chose. Copied at the time of choosing,
+// so later price changes by the super admin do not change it.
+const subscriptionSchema = new Schema(
+  {
+    plan: { type: String, required: true }, // trial | half | year
+    name: String,
+    price: Number, // ₹ at the time of choosing
+    days: Number,
+    startedAt: Date,
+    endsAt: Date,
+    payment: { type: String, enum: ['free', 'skipped', 'paid'], default: 'skipped' }, // 'skipped' until Razorpay is added
+    paymentRef: String
+  },
+  { _id: false }
+);
+
 const userSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -70,6 +86,7 @@ const userSchema = new Schema(
     resumeUrl: String, // older profiles: a link to the resume (replaced by the uploaded file below)
     // The uploaded resume's details; the file itself is in the ResumeFile collection. Needed to apply for jobs.
     resume: { name: String, mime: String, size: Number, uploadedAt: Date },
+    subscription: subscriptionSchema, // candidates only; employers use their company's
     about: String,
     skillScores: [skillScoreSchema],
     alerts: {
@@ -130,7 +147,8 @@ const companySchema = new Schema(
     logo: { type: String, select: false }, // data:image/...;base64 — served by GET /api/meta/jobs/:id/logo
     verification: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
     verificationNote: String,
-    owner: { type: Schema.Types.ObjectId, ref: 'User' }
+    owner: { type: Schema.Types.ObjectId, ref: 'User' },
+    subscription: subscriptionSchema
   },
   { timestamps: true }
 );
@@ -320,6 +338,36 @@ const roleSchema = new Schema(
   { timestamps: true }
 );
 
+// ---------- Plan ----------
+// Subscription plans shown after sign-up. The super admin sets the prices (separately for candidates and companies).
+const planSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true }, // trial | half | year
+    name: { type: String, required: true, trim: true, maxlength: 40 },
+    description: { type: String, trim: true, maxlength: 200 },
+    days: { type: Number, required: true, min: 1, max: 3650 },
+    candidatePrice: { type: Number, required: true, min: 0 },
+    employerPrice: { type: Number, required: true, min: 0 },
+    active: { type: Boolean, default: true },
+    order: { type: Number, default: 0 }
+  },
+  { timestamps: true }
+);
+
+// Every plan chosen, for the super admin's list and revenue.
+const subscriptionLogSchema = new Schema(
+  {
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    company: { type: Schema.Types.ObjectId, ref: 'Company' },
+    audience: { type: String, enum: ['candidate', 'employer'], required: true },
+    plan: String, name: String, price: Number, days: Number,
+    startedAt: Date, endsAt: Date,
+    payment: { type: String, enum: ['free', 'skipped', 'paid'], default: 'skipped' }
+  },
+  { timestamps: true }
+);
+subscriptionLogSchema.index({ createdAt: -1 });
+
 // ---------- Resume file ----------
 // One uploaded resume per candidate (PDF or Word, up to 2 MB), kept in the database so it survives redeploys.
 const resumeFileSchema = new Schema(
@@ -349,6 +397,8 @@ module.exports = {
   Skill: mongoose.model('Skill', skillSchema),
   Role: mongoose.model('Role', roleSchema),
   ResumeFile: mongoose.model('ResumeFile', resumeFileSchema),
+  Plan: mongoose.model('Plan', planSchema),
+  SubscriptionLog: mongoose.model('SubscriptionLog', subscriptionLogSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   Subject: mongoose.model('Subject', subjectSchema),
   Topic: mongoose.model('Topic', topicSchema),

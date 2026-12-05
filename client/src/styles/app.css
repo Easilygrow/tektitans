@@ -1103,3 +1103,30 @@ td .status { text-transform: capitalize; }
 .ru-file__info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
 .ru-file__info span { font-size: 13px; color: var(--ink-subtle); }
 .ru-file__actions { display: flex; gap: var(--space-1); flex-shrink: 0; }
+
+/* Plans (admin pricing cards + current plan on /plans) */
+.sp-admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6); }
+.sp-admin-card { display: flex; flex-direction: column; gap: var(--space-4); }
+.sp-admin-card.is-off { opacity: .65; }
+.sp-prices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.sp-prices > div { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-subtle); }
+.sp-prices strong { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sp-meta { display: flex; flex-wrap: wrap; gap: var(--space-3); color: var(--ink-muted); font-size: 14px; }
+.sp-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.sp-current { border-color: var(--accent); }
+
+/* Plan countdown on /plans */
+.sp-countdown { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; max-width: 520px; margin: 0 auto; padding: var(--space-5) var(--space-6); border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--accent-soft); text-align: center; }
+.sp-countdown__num { display: flex; align-items: baseline; justify-content: center; gap: var(--space-2); }
+.sp-countdown__num strong { font-size: 48px; line-height: 1; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.sp-countdown__num strong small { font-size: 22px; font-weight: 600; margin-left: 1px; }
+.sp-countdown__num span { font-size: 18px; font-weight: 600; color: var(--ink); }
+.sp-countdown__bar { height: 8px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }
+.sp-countdown__bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .3s; }
+.sp-countdown__meta { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; font-size: 14px; color: var(--ink-muted); }
+.sp-countdown.is-soon { border-color: var(--warning, #f59e0b); }
+.sp-countdown.is-soon .sp-countdown__num strong, .sp-countdown.is-expired .sp-countdown__num strong { color: var(--warning, #f59e0b); }
+.sp-countdown.is-soon .sp-countdown__bar span { background: var(--warning, #f59e0b); }
+.sp-countdown.is-expired { border-color: var(--danger); }
+.sp-countdown.is-expired .sp-countdown__num strong { color: var(--danger); }
+@media (max-width: 767px) { .sp-countdown { padding: var(--space-4); } .sp-countdown__num strong { font-size: 40px; } }

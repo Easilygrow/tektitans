@@ -146,6 +146,7 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
   const m = computeMatch(job, req.user);
   const mode = applyModeOf(job);
   if (mode === 'external') throw new HttpError(400, 'This job takes applications on the company website', { applyUrl: job.applyUrl });
+  if (!(req.user.subscription && req.user.subscription.plan)) throw new HttpError(403, 'Choose a plan to apply for jobs', { needsPlan: true });
   if (!hasResume(req.user)) throw new HttpError(403, 'Upload your resume to apply for jobs', { needsResume: true });
   let jobTest;
   if (mode === 'test' && (job.testBlocks || []).length) {

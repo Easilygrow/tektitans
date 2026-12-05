@@ -3,14 +3,15 @@ const { HttpError, pick, toList } = require('./http');
 const { LEVELS, TESTABLE } = require('./questions');
 
 // Shared by the employer and super admin job forms.
-const JOB_FIELDS = ['title', 'description', 'location', 'workMode', 'ctcMin', 'ctcMax', 'experienceMin', 'experienceMax', 'openings', 'deadline', 'eligibility', 'hiringProcess', 'screening', 'plan', 'employmentType', 'joining', 'applyMode', 'applyUrl'];
+const JOB_FIELDS = ['title', 'description', 'location', 'workMode', 'ctcMin', 'ctcMax', 'experienceMin', 'experienceMax', 'openings', 'deadline', 'eligibility', 'hiringProcess', 'screening', 'employmentType', 'joining', 'applyMode', 'applyUrl'];
 const JOB_LISTS = ['responsibilities', 'requirements', 'perks', 'selectionSteps'];
 const EMPLOYMENT_TYPES = ['full-time', 'internship', 'contract', 'part-time'];
 // Accepts an array or one-item-per-line text; trims, drops blanks, caps count and length.
 const cleanList = (v, max = 12) => (Array.isArray(v) ? v : String(v || '').split('\n'))
   .map((s) => String(s).replace(/^[\s•*-]+/, '').trim().slice(0, 200)).filter(Boolean).slice(0, max);
 
-function readJobBody(body) {
+// opts.canTest: the poster may use the job test (a company with any plan, or the super admin).
+function readJobBody(body, { canTest = true } = {}) {
   const data = pick(body || {}, JOB_FIELDS);
   if (body.skills !== undefined) data.skills = [...new Set(toList(body.skills))].slice(0, 15);
   if (body.minScores !== undefined) {
@@ -37,7 +38,7 @@ function readJobBody(body) {
       data.screening = data.applyMode === 'test' ? 'test' : (data.minScores || []).length ? 'minScore' : 'none';
     }
     if (data.applyMode === 'test') {
-      if (!['standard', 'featured'].includes(data.plan)) throw new HttpError(400, 'The job test is available on Standard and Featured plans only');
+      if (!canTest) throw new HttpError(403, 'Choose a plan to use the job test', { needsPlan: true });
       // The job's own test replaces the old "tested skill + cutoff" rows.
       data.minScores = [];
       data.testBlocks = readTestBlocks(body.testBlocks);

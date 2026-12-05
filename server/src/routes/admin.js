@@ -3,7 +3,8 @@ const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const { readJobBody, requireJobBasics, checkJobTest, setStage } = require('../utils/job');
 const mongoose = require('mongoose');
-const { User, Company, Job, Application, Question, TestAttempt, Skill, Subject, Topic, Notification, Role, APP_STATUSES } = require('../models');
+const { User, Company, Job, Application, Question, TestAttempt, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, APP_STATUSES } = require('../models');
+const { listPlans, shape: planShape } = require('../utils/plans');
 const { LEVELS, keyOf: qKey, clean: qClean, ensureSubjectsSeeded, resolvePlacement, buildQuestion } = require('../utils/questions');
 const { addSkills, cleanSkill, skillKey, ensureSkillsSeeded } = require('../utils/skills');
 const { ah, HttpError, pick, escapeRegex, isEmail } = require('../utils/http');
@@ -31,7 +32,7 @@ router.get('/stats', ah(async (_req, res) => {
     Application.countDocuments(),
     TestAttempt.countDocuments({ status: { $ne: 'in_progress' } }),
     Company.countDocuments({ verification: 'pending' }),
-    Job.aggregate([{ $match: { status: { $in: ['approved', 'closed'] } } }, { $group: { _id: '$plan', n: { $sum: 1 } } }])
+    SubscriptionLog.aggregate([{ $group: { _id: '$plan', n: { $sum: 1 }, amount: { $sum: '$price' } } }])
   ]);
   const series = async (Model, match = {}) => {
     const rows = await Model.aggregate([
@@ -47,7 +48,10 @@ router.get('/stats', ah(async (_req, res) => {
   };
   res.json({
     kpis: { candidates, employers, activeJobs, pendingJobs, applications, tests, pendingCompanies },
+    // Subscriptions chosen per plan, and the amount they add up to (not collected until online payment is added).
     plans: Object.fromEntries(plans.map((p) => [p._id, p.n])),
+    revenue: plans.reduce((s, p) => s + (p.amount || 0), 0),
+    paidSubscriptions: plans.filter((p) => p._id !== 'trial').reduce((s, p) => s + p.n, 0),
     trend: { applications: await series(Application), signups: await series(User, { role: { $ne: 'superadmin' } }) }
   });
 }));
@@ -782,6 +786,56 @@ router.post('/questions/batch', ah(async (req, res) => {
   });
   if (good.length) await Question.insertMany(good);
   res.status(201).json({ inserted: good.length, failed: errors.length, errors });
+}));
+
+
+// ---------- plans & pricing ----------
+// GET /api/admin/plans — the three plans, with how many chose each
+router.get('/plans', ah(async (_req, res) => {
+  const plans = await listPlans({ all: true });
+  const counts = await SubscriptionLog.aggregate([{ $group: { _id: { plan: '$plan', audience: '$audience' }, n: { $sum: 1 }, amount: { $sum: '$price' } } }]);
+  const stat = (k, a) => counts.find((c) => c._id.plan === k && c._id.audience === a) || { n: 0, amount: 0 };
+  res.json({ items: plans.map((p) => ({ ...planShape(p), candidates: stat(p.key, 'candidate').n, companies: stat(p.key, 'employer').n, amount: stat(p.key, 'candidate').amount + stat(p.key, 'employer').amount, updatedAt: p.updatedAt })) });
+}));
+
+// PATCH /api/admin/plans/:key { name, description, days, candidatePrice, employerPrice, active }
+// New prices apply to plans chosen from now on; existing subscriptions keep the price they were taken at.
+router.patch('/plans/:key', ah(async (req, res) => {
+  await listPlans();
+  const p = await Plan.findOne({ key: req.params.key });
+  if (!p) throw new HttpError(404, 'Plan not found');
+  const b = req.body || {};
+  const money = (v, label) => { const n = Number(v); if (v === '' || !Number.isInteger(n) || n < 0 || n > 1000000) throw new HttpError(400, `${label} must be a whole number of rupees, 0 or more`); return n; };
+  if (b.name !== undefined) { p.name = String(b.name).trim().slice(0, 40); if (!p.name) throw new HttpError(400, 'Plan name is required'); }
+  if (b.description !== undefined) p.description = String(b.description).trim().slice(0, 200);
+  if (b.days !== undefined) { const d = Number(b.days); if (!Number.isInteger(d) || d < 1 || d > 3650) throw new HttpError(400, 'Duration must be 1 to 3650 days'); p.days = d; }
+  if (b.candidatePrice !== undefined) p.candidatePrice = money(b.candidatePrice, 'Candidate price');
+  if (b.employerPrice !== undefined) p.employerPrice = money(b.employerPrice, 'Company price');
+  if (b.active !== undefined) {
+    p.active = !!b.active;
+    if (!p.active && !(await Plan.exists({ _id: { $ne: p._id }, active: true }))) throw new HttpError(400, 'Keep at least one plan available');
+  }
+  await p.save();
+  res.json({ plan: planShape(p) });
+}));
+
+// GET /api/admin/subscriptions?audience=&plan=&q= — who chose which plan, newest first
+router.get('/subscriptions', ah(async (req, res) => {
+  const { p, l } = page(req);
+  const filter = {};
+  if (['candidate', 'employer'].includes(req.query.audience)) filter.audience = req.query.audience;
+  if (req.query.plan) filter.plan = String(req.query.plan);
+  const q = String(req.query.q || '').trim();
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    const [users, companies] = await Promise.all([User.find({ $or: [{ name: rx }, { email: rx }] }).select('_id').limit(500), Company.find({ name: rx }).select('_id').limit(500)]);
+    filter.$or = [{ user: { $in: users.map((u) => u._id) } }, { company: { $in: companies.map((c) => c._id) } }];
+  }
+  const [items, total] = await Promise.all([
+    SubscriptionLog.find(filter).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).populate('user', 'name email').populate('company', 'name'),
+    SubscriptionLog.countDocuments(filter)
+  ]);
+  res.json({ items, total, page: p, pages: Math.max(1, Math.ceil(total / l)) });
 }));
 
 module.exports = router;

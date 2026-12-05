@@ -27,7 +27,9 @@ export default function Auth({ mode }) {
         ? await login(f.email, f.password, role)
         : await register({ ...f, phone: f.phone ? `+91${f.phone.replace(/\D/g, '').slice(-10)}` : undefined, role });
       const from = loc.state?.from;
-      nav(from && u.role === 'candidate' ? from : homeFor(u), { replace: true });
+      // New accounts pick a plan first; the page then continues to where they were going.
+      if (!isLogin) nav('/plans', { replace: true, state: from && u.role === 'candidate' ? { from } : undefined });
+      else nav(from && u.role === 'candidate' ? from : homeFor(u), { replace: true });
     } catch (err) { setError(err); } finally { setBusy(false); }
   }
 

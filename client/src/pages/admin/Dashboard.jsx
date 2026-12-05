@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { ErrorBox, Spinner } from '../../components/ui';
+import { rupees } from '../../utils';
 
 function Trend({ title, series }) {
   const max = Math.max(1, ...series.map((d) => d.n));
@@ -37,7 +38,7 @@ export default function AdminDashboard() {
         {tiles.map(([l, v, to]) => to
           ? <Link key={l} className="tile" to={to}><span className="pw-label">{l}</span><span className="tile__value">{v}</span></Link>
           : <div key={l} className="tile"><span className="pw-label">{l}</span><span className="tile__value">{v}</span></div>)}
-        <div className="tile"><span className="pw-label">Revenue</span><span className="tile__value" style={{ fontSize: 22 }}>[Revenue]</span><span className="pw-label" style={{ fontWeight: 500 }}>Paid listings: {(data.plans.standard || 0) + (data.plans.featured || 0)}</span></div>
+        <Link className="tile" to="/admin/plans"><span className="pw-label">Plan value</span><span className="tile__value">{data.revenue ? rupees(data.revenue) : '₹0'}</span><span className="pw-label" style={{ fontWeight: 500 }}>Paid plans: {data.paidSubscriptions || 0} · not collected yet</span></Link>
       </div>
       <div className="two-col">
         <div className="main-col">
@@ -51,8 +52,8 @@ export default function AdminDashboard() {
             <Link className="row-between" to="/admin/companies?verification=pending" style={{ textDecoration: 'none', color: 'var(--ink)', padding: 'var(--space-3) 0' }}><span>Employers to verify</span><strong>{k.pendingCompanies}</strong></Link>
           </section>
           <section className="pw-card stack-4">
-            <h2 className="pw-h4">Listings by plan</h2>
-            {['basic', 'standard', 'featured'].map((p) => <div key={p} className="row-between"><span style={{ textTransform: 'capitalize' }}>{p}</span><strong>{data.plans[p] || 0}</strong></div>)}
+            <h2 className="pw-h4">Subscriptions by plan</h2>
+            {[['trial', '30 days free trial'], ['half', '6 months'], ['year', '1 year']].map(([k, l]) => <div key={k} className="row-between"><span>{l}</span><strong>{data.plans[k] || 0}</strong></div>)}
           </section>
         </aside>
       </div>

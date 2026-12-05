@@ -27,6 +27,7 @@ function createApp() {
   app.use('/api/bank', require('./routes/bank'));
   app.use('/api/notifications', require('./routes/notifications'));
   app.use('/api/resumes', require('./routes/resumes'));
+  app.use('/api/subscription', require('./routes/subscription'));
   app.use(require('./routes/seo')); // /sitemap.xml
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));

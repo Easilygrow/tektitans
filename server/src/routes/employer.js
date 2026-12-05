@@ -9,6 +9,9 @@ const { guard, employerRules } = require('../utils/access');
 const { sendApplicantMessage } = require('../utils/message');
 const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
+const { subscriptionOf, unlocksJobTest } = require('../utils/plans');
+
+const jobOpts = async (req) => ({ canTest: unlocksJobTest(await subscriptionOf(req.user)) });
 
 router.use(requireAuth, requireRole('employer'), guard(employerRules));
 
@@ -83,7 +86,8 @@ router.get('/jobs', ah(async (req, res) => {
 
 router.post('/jobs', ah(async (req, res) => {
   await myCompany(req);
-  const data = readJobBody(req.body);
+  if (!(await subscriptionOf(req.user))) throw new HttpError(403, 'Choose a plan for your company to post jobs', { needsPlan: true });
+  const data = readJobBody(req.body, await jobOpts(req));
   requireJobBasics(data);
   await checkJobTest(data);
   // Jobs go live immediately; only spam-flagged jobs wait for admin review.
@@ -97,7 +101,7 @@ router.get('/jobs/:id', ah(async (req, res) => res.json({ job: await myJob(req, 
 router.put('/jobs/:id', ah(async (req, res) => {
   const job = await myJob(req, req.params.id);
   if (job.status === 'closed') throw new HttpError(400, 'Reopen is not supported: post a new job instead');
-  const data = readJobBody(req.body);
+  const data = readJobBody(req.body, await jobOpts(req));
   await checkJobTest(data);
   Object.assign(job, data);
   // Edits stay live unless the spam check flags them; rejected jobs go back to admin review.

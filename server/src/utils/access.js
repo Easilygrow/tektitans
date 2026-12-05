@@ -3,7 +3,7 @@ const { HttpError } = require('./http');
 
 const ADMIN_MENUS = [
   ['dashboard', 'Dashboard'], ['jobs', 'Job approvals'], ['companies', 'Employer verification'], ['users', 'Users'],
-  ['subjects', 'Subjects'], ['topics', 'Topics'], ['questions', 'Question bank'], ['skills', 'Verified skills']
+  ['subjects', 'Subjects'], ['topics', 'Topics'], ['questions', 'Question bank'], ['skills', 'Verified skills'], ['plans', 'Plans & pricing']
 ];
 const EMPLOYER_MENUS = [
   ['dashboard', 'Dashboard'], ['jobs', 'Jobs & applicants'], ['post', 'Post a job'], ['candidates', 'Candidate search'],
@@ -40,6 +40,7 @@ const adminRules = (req) => {
   if (s === 'subjects') return read ? ['subjects', 'topics', 'questions'] : ['subjects'];
   if (s === 'topics') return read ? ['topics', 'questions'] : ['topics'];
   if (s === 'questions') return ['questions'];
+  if (s === 'plans' || s === 'subscriptions') return ['plans'];
   return 'full';
 };
 

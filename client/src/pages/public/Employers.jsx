@@ -1,6 +1,8 @@
 import Seo from '../../components/Seo';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
+import { useApi } from '../../api/hooks';
+import { planLength, rupees } from '../../utils';
 
 const POINTS = [
   ['badge', 'Verified skill scores', 'Every candidate score comes from a timed, proctored test on the platform, not self-reported skills.'],
@@ -10,6 +12,7 @@ const POINTS = [
 ];
 
 export default function Employers() {
+  const plans = useApi('/subscription/plans');
   return (
     <>
       <Seo title="Hire pre-assessed tech freshers" desc="Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Faster, fairer hiring for startups and IT companies." />
@@ -28,18 +31,21 @@ export default function Employers() {
       </section>
       <section className="pw-section pw-section--subtle">
         <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group pw-heading-group--center"><p className="pw-eyebrow">Plans</p><h2 className="pw-h2">Start free, upgrade for reach</h2></div>
+          <div className="pw-heading-group pw-heading-group--center"><p className="pw-eyebrow">Plans</p><h2 className="pw-h2">Start free, then pick a plan</h2></div>
           <div className="pw-grid pw-grid--3 pw-pricing-grid" id="pricing" style={{ scrollMarginTop: 96 }}>
-            {[['Basic', 'Free', 'Standard listing for 30 days', false], ['Standard', '[Price]', 'Higher placement in search', false], ['Featured', '[Price]', 'Top of search and home page', true]].map(([n, price, d, feat]) => (
-              <article key={n} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
-                <div className="pw-plan__head"><div className="pw-plan__title-row"><h3 className="pw-h4">{n}</h3>{feat && <span className="pw-badge">Most visible</span>}</div><p className="pw-support">{d}</p></div>
-                <div className="pw-plan__price"><span className="pw-price">{price}</span>{price !== 'Free' && <span className="pw-support">per job</span>}</div>
-                <ul className="pw-plan__features">{['Minimum skill score screening', 'Applicant tracking & CSV export', feat ? 'Featured badge on job card' : 'Email support'].map((f) => <li key={f}><Icon name="check" />{f}</li>)}</ul>
-                <div className="pw-plan__cta"><Link className={`pw-btn ${feat ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} to="/register?role=employer">Choose {n}</Link></div>
-              </article>
-            ))}
+            {(plans.data?.items || []).map((p) => {
+              const feat = p.key === 'year';
+              return (
+                <article key={p.key} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
+                  <div className="pw-plan__head"><div className="pw-plan__title-row"><h3 className="pw-h4">{p.name}</h3>{feat && <span className="pw-badge">Best value</span>}</div>{p.description && <p className="pw-support">{p.description}</p>}</div>
+                  <div className="pw-plan__price"><span className="pw-price">{rupees(p.employerPrice)}</span><span className="pw-support">for {planLength(p.days)}</span></div>
+                  <ul className="pw-plan__features">{['Post jobs that go live straight away', 'Job tests before applying', 'Applicant tracking & CSV export'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
+                  <div className="pw-plan__cta"><Link className={`pw-btn ${feat ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} to="/register?role=employer">{p.employerPrice ? `Choose ${planLength(p.days)}` : 'Start free trial'}</Link></div>
+                </article>
+              );
+            })}
           </div>
-          <p className="pw-support" style={{ textAlign: 'center' }}>Online payment for paid plans is planned for the next phase; plans are recorded on each job today.</p>
+          <p className="pw-support" style={{ textAlign: 'center' }}>Pick your plan right after you sign up. Online payment is coming soon.</p>
         </div>
       </section>
     </>

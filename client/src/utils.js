@@ -39,3 +39,13 @@ export function resizeImage(file) {
     img.src = url;
   });
 }
+
+// Plans: ₹ price and a readable duration ("30 days", "6 months", "1 year").
+export const rupees = (n) => (n ? `₹${Number(n).toLocaleString('en-IN')}` : 'Free');
+export function planLength(days) {
+  if (!days) return '';
+  if (days % 365 === 0) return days === 365 ? '1 year' : `${days / 365} years`;
+  if (days >= 175 && days <= 186) return '6 months';
+  if (days > 31 && days < 365) { const m = Math.round(days / 30.4); return m === 1 ? '1 month' : `${m} months`; }
+  return `${days} days`;
+}

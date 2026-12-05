@@ -1,0 +1,38 @@
+const { Plan, Company } = require('../models');
+
+// The three plans, created on first use; the super admin edits them afterwards.
+const DEFAULT_PLANS = [
+  { key: 'trial', name: '30 days free trial', description: 'Try everything free for 30 days.', days: 30, candidatePrice: 0, employerPrice: 0, order: 1 },
+  { key: 'half', name: '6 months', description: 'Full access for 6 months.', days: 182, candidatePrice: 499, employerPrice: 499, order: 2 },
+  { key: 'year', name: '1 year', description: 'Full access for a year. Best value.', days: 365, candidatePrice: 999, employerPrice: 999, order: 3 }
+];
+
+let ensured = false;
+async function ensurePlans() {
+  if (ensured) return;
+  for (const p of DEFAULT_PLANS) await Plan.updateOne({ key: p.key }, { $setOnInsert: p }, { upsert: true });
+  ensured = true;
+}
+
+async function listPlans({ all = false } = {}) {
+  await ensurePlans();
+  return Plan.find(all ? {} : { active: true }).sort({ order: 1 }).lean();
+}
+
+const shape = (p) => ({ key: p.key, name: p.name, description: p.description, days: p.days, candidatePrice: p.candidatePrice, employerPrice: p.employerPrice, active: p.active });
+
+// The subscription that applies to this user: their own (candidate) or their company's (employer).
+async function subscriptionOf(user) {
+  if (!user) return null;
+  if (user.role === 'candidate') return user.subscription && user.subscription.plan ? user.subscription : null;
+  if (user.role === 'employer' && user.company) {
+    const c = user.company.subscription !== undefined ? user.company : await Company.findById(user.company).select('subscription').lean();
+    return c && c.subscription && c.subscription.plan ? c.subscription : null;
+  }
+  return null;
+}
+
+// Any plan (trial or paid) unlocks job tests. Expiry is not enforced until online payment is added.
+const unlocksJobTest = (sub) => !!(sub && sub.plan);
+
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, unlocksJobTest };

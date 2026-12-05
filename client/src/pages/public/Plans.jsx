@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useApi } from '../../api/hooks';
+import { api } from '../../api/client';
+import { homeFor, useAuth } from '../../api/auth';
+import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
+import Seo from '../../components/Seo';
+import { date, planLength, rupees } from '../../utils';
+
+const DAY = 24 * 60 * 60 * 1000;
+// Time left on a plan, updated every minute: days (and hours/minutes in the last day).
+function useTimeLeft(endsAt) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60 * 1000); return () => clearInterval(t); }, []);
+  if (!endsAt) return null;
+  const ms = new Date(endsAt).getTime() - now;
+  return { ms, days: Math.ceil(ms / DAY), hours: Math.floor(ms / 3600000), minutes: Math.max(0, Math.floor((ms % 3600000) / 60000)) };
+}
+const leftText = (t) => (!t ? '' : t.ms <= 0 ? 'Expired' : t.ms < DAY ? `${t.hours}h ${t.minutes}m left` : `${t.days} ${t.days === 1 ? 'day' : 'days'} left`);
+
+function CurrentBadge({ endsAt }) { const t = useTimeLeft(endsAt); return <span className="pw-badge">Current plan{t ? ` · ${leftText(t)}` : ''}</span>; }
+
+// Countdown card for the current plan: big number of days left and a bar of time used.
+function PlanCountdown({ sub }) {
+  const t = useTimeLeft(sub.endsAt);
+  if (!t) return null;
+  const total = (sub.days || 1) * DAY;
+  const pct = Math.min(100, Math.max(0, (t.ms / total) * 100));
+  const expired = t.ms <= 0;
+  const soon = !expired && t.days <= 7;
+  return (
+    <div className={`sp-countdown ${expired ? 'is-expired' : soon ? 'is-soon' : ''}`} role="status">
+      <div className="sp-countdown__num">
+        {expired ? <strong>Expired</strong> : t.ms < DAY ? <><strong>{t.hours}<small>h</small> {t.minutes}<small>m</small></strong><span>left</span></> : <><strong>{t.days}</strong><span>{t.days === 1 ? 'day left' : 'days left'}</span></>}
+      </div>
+      <div className="sp-countdown__bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+      <div className="sp-countdown__meta"><span>{sub.name}{sub.price ? '' : ' (free)'}</span><span>{expired ? 'Ended' : 'Ends'} {date(sub.endsAt)}</span></div>
+    </div>
+  );
+}
+
+const FEATURES = {
+  candidate: ['Apply to jobs from verified companies', 'Unlimited skill tests and verified scores', 'Application tracking and status alerts'],
+  employer: ['Post jobs that go live straight away', 'Job tests before applying (subject, topic, timer)', 'Applicant tracking, messages and CSV export']
+};
+
+// Shown right after sign-up (and to any candidate or company without a plan). Also "My plan".
+// Online payment is added later: until then a plan starts as soon as it is chosen.
+export default function Plans() {
+  const { user, refresh } = useAuth();
+  const { data, loading, error, reload } = useApi('/subscription');
+  const toast = useToast();
+  const nav = useNavigate();
+  const loc = useLocation();
+  const [busy, setBusy] = useState('');
+  const isEmployer = user?.role === 'employer';
+  const current = data?.subscription;
+  const priceOf = (p) => (isEmployer ? p.employerPrice : p.candidatePrice);
+  // A paid plan that is still running locks the other plans until it ends; a free trial can be upgraded.
+  const paidLock = !!(current && current.price > 0 && current.endsAt && new Date(current.endsAt) > new Date());
+
+  async function choose(p) {
+    setBusy(p.key);
+    try {
+      await api('/subscription', { method: 'POST', body: { plan: p.key } });
+      const u = await refresh();
+      toast(`${p.name} is active${priceOf(p) ? '. Payment will be collected once online payment is live.' : ''}`);
+      const from = loc.state?.from;
+      nav(from && from !== '/plans' ? from : homeFor(u || user), { replace: true });
+    } catch (e) { toast(e.message, 'error'); reload(); } finally { setBusy(''); }
+  }
+
+  if (loading && !data) return <Spinner />;
+  if (error && !data) return <div className="pw-container" style={{ padding: 'var(--space-12) var(--gutter-mobile)' }}><ErrorBox error={error} onRetry={reload} /></div>;
+  const items = data?.items || [];
+
+  return (
+    <section className="pw-section">
+      <Seo title="Choose your plan" noindex />
+      <div className="pw-container pw-section-inner">
+        <div className="pw-heading-group pw-heading-group--center">
+          <h1 className="pw-h2">{current ? 'Your plan' : 'Choose a plan to get started'}</h1>
+          <p className="pw-lead">{current
+            ? <>You are on <strong>{current.name}</strong>{current.endsAt ? <>, valid until <strong>{date(current.endsAt)}</strong></> : ''}. {paidLock ? 'You can choose another plan after it ends.' : current.price ? 'You can choose another plan now.' : 'You can upgrade to a paid plan at any time.'}</>
+            : isEmployer ? 'Pick a plan for your company. Every plan includes job tests.' : 'Start with a free trial or pick a longer plan.'}</p>
+        </div>
+        {current && <PlanCountdown sub={current} />}
+
+        <div className="pw-grid pw-grid--3 pw-pricing-grid">
+          {items.map((p) => {
+            const price = priceOf(p);
+            const featured = p.key === 'year';
+            const isCurrent = current?.plan === p.key;
+            const trialGone = p.key === 'trial' && data.trialUsed && !isCurrent;
+            const locked = paidLock && !isCurrent;
+            return (
+              <article key={p.key} className={`pw-card pw-plan ${featured ? 'pw-plan--featured' : ''} ${isCurrent ? 'sp-current' : ''}`}>
+                <div className="pw-plan__head">
+                  <div className="pw-plan__title-row"><h2 className="pw-h4">{p.name}</h2>{isCurrent ? <CurrentBadge endsAt={current.endsAt} /> : featured && <span className="pw-badge">Best value</span>}</div>
+                  {p.description && <p className="pw-support">{p.description}</p>}
+                </div>
+                <div className="pw-plan__price"><span className="pw-price">{rupees(price)}</span><span className="pw-support">for {planLength(p.days)}</span></div>
+                <ul className="pw-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
+                <div className="pw-plan__cta">
+                  <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
+                    {busy === p.key ? 'Activating…' : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : price ? `Choose ${planLength(p.days)}` : 'Start free trial'}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        <p className="pw-support" style={{ textAlign: 'center' }}><Icon name="info" size={16} /> Online payment is coming soon. Until then, any plan you choose starts right away at no charge.</p>
+      </div>
+    </section>
+  );
+}

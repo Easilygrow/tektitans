@@ -24,12 +24,18 @@ export function BrandLogo() {
   );
 }
 
-export function RequireRole({ roles }) {
+// The plan that applies: a candidate's own, or an employer's company plan.
+export const subscriptionOf = (u) => (u?.role === 'candidate' ? u.subscription : u?.role === 'employer' && u.company && typeof u.company === 'object' ? u.company.subscription : null) || null;
+// Candidates and companies pick a plan after sign-up before using their area.
+export const needsPlan = (u) => (u?.role === 'candidate' || u?.role === 'employer') && !subscriptionOf(u)?.plan;
+
+export function RequireRole({ roles, planFree = false }) {
   const { user, ready } = useAuth();
   const loc = useLocation();
   if (!ready) return <Spinner />;
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
   if (!roles.includes(user.role)) return <Navigate to={homeFor(user)} replace />;
+  if (!planFree && needsPlan(user)) return <Navigate to="/plans" replace state={{ from: loc.pathname + loc.search }} />;
   // Signed-in areas never belong in search results.
   return <><Seo title="My account" noindex /><Outlet /></>;
 }
@@ -64,6 +70,7 @@ function UserMenu({ user, onLogout }) {
         <div className="user-menu__list" role="menu">
           <div className="user-menu__who"><strong>{user.name}</strong><span>{user.email}</span></div>
           <Link role="menuitem" className="user-menu__item" to="/candidate/profile"><Icon name="user" size={18} />My profile</Link>
+          <Link role="menuitem" className="user-menu__item" to="/plans"><Icon name="star" size={18} />My plan</Link>
           <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
         </div>
       )}
@@ -195,6 +202,7 @@ export function PublicLayout() {
           : <>
             <div className="drawer__user"><span className="drawer__avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}</span><div><strong>{user.name}</strong><span>{user.email}</span></div></div>
             <Link className="drawer__link" to={isCandidate ? '/candidate/profile' : homeFor(user)}><Icon name={isCandidate ? 'user' : 'home'} size={20} />{isCandidate ? 'My profile' : 'Dashboard'}</Link>
+            {(user.role === 'candidate' || user.role === 'employer') && <Link className="drawer__link" to="/plans"><Icon name="star" size={20} />My plan</Link>}
             <button type="button" className="drawer__link" onClick={doLogout}><Icon name="logout" size={20} />Log out</button>
           </>} />
       <main id="main"><Outlet /></main>
@@ -337,6 +345,7 @@ function PanelUser({ user, onProfile, profileLabel, onLogout }) {
         <div className="user-menu__list" role="menu">
           <div className="user-menu__who"><strong>{user.name}</strong><span>{user.email}</span></div>
           <button role="menuitem" type="button" className="user-menu__item" onClick={pick(onProfile)}><Icon name={user.role === 'employer' ? 'building' : 'user'} size={18} />{profileLabel}</button>
+          {user.role === 'employer' && <Link role="menuitem" className="user-menu__item" to="/plans"><Icon name="star" size={18} />Company plan</Link>}
           <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={pick(onLogout)}><Icon name="logout" size={18} />Log out</button>
         </div>
       )}
