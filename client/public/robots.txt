@@ -7,5 +7,4 @@ Disallow: /admin
 Disallow: /login
 Disallow: /forgot-password
 
-# Replace with the live domain when you deploy.
-Sitemap: https://YOUR-DOMAIN/sitemap.xml
+Sitemap: https://tektitans.in/sitemap.xml
