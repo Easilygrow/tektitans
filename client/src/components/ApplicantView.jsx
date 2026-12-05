@@ -89,10 +89,12 @@ export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
               <span className="av-step__num">{reachedIndex >= 0 && i < reachedIndex && current !== 'rejected' ? <Icon name="check" size={14} /> : i + 1}</span><span>{s}</span>
             </label>
           ))}
+          {(job.rejectStep !== false || current === 'rejected') && (
           <label className={`av-step av-step--reject ${stage === 'rejected' ? 'is-active' : ''}`}>
             <input type="radio" name="av-stage" checked={stage === 'rejected'} onChange={() => setStage('rejected')} />
             <span className="av-step__num"><Icon name="close" size={14} /></span><span>Rejected</span>
           </label>
+          )}
         </div>
         {isInterview && (
           <div className="form-grid">

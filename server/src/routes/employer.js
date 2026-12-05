@@ -195,6 +195,7 @@ async function setStatus(req, ids, status, interviewAt, interviewNote) {
   if (status === 'interview' && interviewAt && Number.isNaN(new Date(interviewAt).getTime())) throw new HttpError(400, 'Invalid interview date');
   const valid = ids.filter((id) => mongoose.isValidObjectId(id));
   const apps = await Application.find({ _id: { $in: valid }, company: req.user.company });
+  if (status === 'rejected' && await Job.exists({ _id: { $in: apps.map((x) => x.job) }, rejectStep: false })) throw new HttpError(400, 'Reject is not part of this job’s selection process. Edit the job and tick Reject to use it.');
   for (const a of apps) {
     const changed = a.status !== status || !!a.stage || (status === 'interview' && !!interviewAt);
     if (a.status !== status) a.history.push({ status, by: req.user._id });

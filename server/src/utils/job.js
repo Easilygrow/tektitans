@@ -23,8 +23,9 @@ function readJobBody(body, { canTest = true } = {}) {
   if (data.deadline === '') data.deadline = null;
   if (data.ctcMin !== undefined && data.ctcMax !== undefined && data.ctcMin > data.ctcMax) throw new HttpError(400, 'Minimum CTC cannot be more than maximum CTC');
   if (data.experienceMin !== undefined && data.experienceMax !== undefined && data.experienceMin > data.experienceMax) throw new HttpError(400, 'Minimum experience cannot be more than maximum');
-  for (const k of JOB_LISTS) if (body[k] !== undefined) data[k] = cleanList(body[k], k === 'selectionSteps' ? 8 : 12);
+  for (const k of JOB_LISTS) if (body[k] !== undefined) data[k] = cleanList(body[k], k === 'selectionSteps' ? 16 : 12);
   if (data.employmentType !== undefined && !EMPLOYMENT_TYPES.includes(data.employmentType)) throw new HttpError(400, 'Choose a valid employment type');
+  if (body.rejectStep !== undefined) data.rejectStep = body.rejectStep === true || body.rejectStep === 'true';
   if (data.joining !== undefined) data.joining = String(data.joining).trim().slice(0, 60);
   if (data.applyMode !== undefined) {
     if (!['direct', 'test', 'external'].includes(data.applyMode)) throw new HttpError(400, 'Choose how candidates apply');
@@ -116,7 +117,10 @@ function setStage(app, job, stage, by, { interviewAt, interviewNote } = {}) {
   const steps = stepsOf(job);
   let status;
   if (stage === 'applied') { status = 'applied'; stage = undefined; }
-  else if (stage === 'rejected') { status = 'rejected'; stage = undefined; }
+  else if (stage === 'rejected') {
+    if (job.rejectStep === false) throw new HttpError(400, 'Reject is not part of this job’s selection process. Edit the job and tick Reject to use it.');
+    status = 'rejected'; stage = undefined;
+  }
   else {
     const i = steps.findIndex((s) => s.toLowerCase() === String(stage || '').toLowerCase());
     if (i < 0) throw new HttpError(400, 'Choose a step from this job’s selection process');

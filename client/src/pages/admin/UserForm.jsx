@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useApi } from '../../api/hooks';
-import { Icon, Modal, useToast } from '../../components/ui';
+import { Icon, Modal, useToast, PasswordInput } from '../../components/ui';
 import { resizeImage } from '../../utils';
 
 const ROLE_OPTIONS = [['candidate', 'Candidate'], ['employer', 'Employer'], ['superadmin', 'Super admin']];
@@ -27,6 +27,7 @@ function validate(f, creating) {
   if (!f.email.trim()) e.email = 'Email is required'; else if (!EMAIL_RX.test(f.email.trim())) e.email = 'Enter a valid email';
   if (creating && !f.password) e.password = 'Password is required';
   else if (f.password && f.password.length < 8) e.password = 'Use at least 8 characters';
+  if (f.password && f.confirmPassword !== f.password) e.confirmPassword = 'Passwords do not match';
   if (!f.role) e.role = 'Choose a role';
   if (f.phone.trim() && !/^\d{10}$/.test(f.phone.trim())) e.phone = 'Enter a 10-digit mobile number';
   if (creating && f.role === 'employer' && !f.organization.trim()) e.organization = 'Company name is required for an employer';
@@ -47,7 +48,7 @@ export default function UserForm({ user, me, onClose, onSaved, title }) {
   const creating = !user;
   const toast = useToast();
   const [f, setF] = useState(() => ({
-    name: user?.name || '', email: user?.email || '', password: '', status: user?.status || 'active',
+    name: user?.name || '', email: user?.email || '', password: '', confirmPassword: '', status: user?.status || 'active',
     role: user?.role || '', choice: user?.accessRole ? `role:${user.accessRole._id || user.accessRole}` : user?.role || '', phone: tenDigits(user?.phone), designation: user?.designation || '', organization: orgOf(user), avatar: user?.avatar || ''
   }));
   const [fileName, setFileName] = useState(user?.avatar ? 'Current photo' : '');
@@ -115,6 +116,9 @@ export default function UserForm({ user, me, onClose, onSaved, title }) {
               <input id="uf-password" className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" placeholder={creating ? 'At least 8 characters' : 'Leave blank to keep the current password'} value={f.password} onChange={set('password')} {...inv('password')} />
               <button type="button" className="icon-btn" aria-label={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw(!showPw)}><Icon name={showPw ? 'eyeOff' : 'eye'} size={18} /></button>
             </div>
+          </Field>
+          <Field id="uf-confirmPassword" label="Confirm password" required={creating || !!f.password} error={errors.confirmPassword} hint={f.password ? 'Type the password again' : creating ? undefined : 'Only needed when setting a new password'}>
+            <PasswordInput id="uf-confirmPassword" autoComplete="new-password" placeholder={creating ? 'Type the password again' : 'Leave blank to keep the current password'} value={f.confirmPassword} onChange={set('confirmPassword')} />
           </Field>
           <div className="field">
             <span className="field-label" id="uf-status-l">Status<span className="req" aria-hidden="true">*</span></span>

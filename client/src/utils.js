@@ -49,3 +49,38 @@ export function planLength(days) {
   if (days > 31 && days < 365) { const m = Math.round(days / 30.4); return m === 1 ? '1 month' : `${m} months`; }
   return `${days} days`;
 }
+
+// Selection process steps a job poster can tick (in this order). Rejection is always available, so it is not a step.
+export const SELECTION_STEPS = [
+  'Resume Shortlisting', 'Online Assessment', 'Aptitude Test', 'Technical Test', 'Coding Round', 'Assignment / Take-Home Task',
+  'Telephonic Interview', 'Technical Interview', 'Managerial Interview', 'HR Interview', 'Final Interview',
+  'Reference Check', 'Document Verification', 'Salary Discussion', 'Offer Rollout'
+];
+export const DEFAULT_SELECTION = ['Resume Shortlisting', 'Technical Interview', 'HR Interview', 'Offer Rollout'];
+
+// Same rule as the server: which overall status a step counts as.
+function statusForStep(step, i, steps) {
+  if (/offer|hired|selected|joining/i.test(step) || i === steps.length - 1) return 'offer';
+  if (/interview|round|discussion|hr|technical|assignment|meet/i.test(step)) return 'interview';
+  return 'shortlisted';
+}
+
+// The candidate's progress through a job's own steps: { labels: ['Applied', ...steps], n: steps reached, rejected }.
+// Jobs without chosen steps keep the standard Applied → Shortlisted → Interview → Offer track.
+export function stepTrack(app, job) {
+  const steps = job?.selectionSteps?.length ? job.selectionSteps : null;
+  const rejected = app.status === 'rejected';
+  if (!steps) return { labels: STAGES, n: stageReached(app), rejected };
+  const at = (stage, status) => {
+    if (stage) { const i = steps.findIndex((s) => s.toLowerCase() === String(stage).toLowerCase()); if (i >= 0) return i + 2; }
+    if (!status || status === 'applied' || status === 'rejected') return 1;
+    const i = steps.findIndex((s, k) => statusForStep(s, k, steps) === status);
+    return i >= 0 ? i + 2 : 1;
+  };
+  let n = at(app.stage, app.status);
+  if (rejected) {
+    const last = [...(app.history || [])].reverse().find((h) => h.status !== 'rejected');
+    n = last ? at(last.stage, last.status) : 1;
+  }
+  return { labels: ['Applied', ...steps], n, rejected };
+}

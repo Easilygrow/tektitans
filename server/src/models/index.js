@@ -185,6 +185,8 @@ const jobSchema = new Schema(
     requirements: [String], // "What we're looking for"
     perks: [String],
     selectionSteps: [String], // e.g. ["Java test", "Technical round", "HR round", "Offer"]
+    // "Reject" ticked in the selection process: the poster can reject candidates. Older jobs (unset) allow it.
+    rejectStep: { type: Boolean },
     // How candidates apply: 'direct' (one click), 'test' (skill test on minScores skills first), 'external' (company website).
     // No default on purpose: older jobs without it are read through applyModeOf().
     applyMode: { type: String, enum: ['direct', 'test', 'external'] },

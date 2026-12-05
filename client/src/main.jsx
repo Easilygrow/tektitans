@@ -47,7 +47,7 @@ import Plans from './pages/public/Plans';
 const employerNav = [
   { to: '/employer', label: 'Dashboard', icon: 'home', end: true, key: 'dashboard' },
   { to: '/employer/jobs', label: 'Jobs', icon: 'briefcase', key: 'jobs' },
-  { to: '/employer/jobs/new', label: 'Post a job', icon: 'plus', key: 'post' },
+  { to: '/employer/jobs/new', label: 'Post a job', icon: 'plus', key: 'post', hidden: true },
   { to: '/employer/candidates', label: 'Candidate search', icon: 'search', key: 'candidates' },
   { to: '/employer/subjects', label: 'Subjects', icon: 'book', key: 'subjects', group: 'Question Bank', groupIcon: 'list' },
   { to: '/employer/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },

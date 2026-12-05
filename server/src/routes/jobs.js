@@ -105,7 +105,7 @@ router.get('/:id', optionalAuth, ah(async (req, res) => {
 
   let application = null;
   if (u && u.role === 'candidate') {
-    application = await Application.findOne({ job: job._id, candidate: u._id }).select('status history createdAt interviewAt interviewNote');
+    application = await Application.findOne({ job: job._id, candidate: u._id }).select('status stage history createdAt interviewAt interviewNote');
   }
   const [applicants, similarDocs, moreFromCompany] = await Promise.all([
     Application.countDocuments({ job: job._id }),
@@ -175,7 +175,7 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
     history: [{ status: 'applied', by: req.user._id }]
   });
   // The poster chose to reject applicants below the pass mark automatically.
-  if (jobTest && !jobTest.passed && job.testAutoReject) {
+  if (jobTest && !jobTest.passed && job.testAutoReject && job.rejectStep !== false) {
     app.status = 'rejected';
     app.history.push({ status: 'rejected' });
     await app.save();

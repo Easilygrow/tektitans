@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../api/auth';
-import { Icon, Modal, Spinner, useToast } from './ui';
+import { Icon, Modal, Spinner, useToast, PasswordInput } from './ui';
 import Seo from './Seo';
 import { api } from '../api/client';
 import { initials } from '../utils';
@@ -307,13 +307,16 @@ function PasswordModal({ onClose }) {
   const toast = useToast();
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   async function save() {
-    try { await api('/auth/change-password', { method: 'POST', body: pw }); toast('Password changed'); onClose(); }
+    if (pw.newPassword.length < 8) return toast('New password must be at least 8 characters', 'error');
+    if (pw.newPassword !== (pw.confirmPassword || '')) return toast('New password and confirm password do not match', 'error');
+    try { await api('/auth/change-password', { method: 'POST', body: { currentPassword: pw.currentPassword, newPassword: pw.newPassword } }); toast('Password changed'); onClose(); }
     catch (e) { toast(e.message, 'error'); }
   }
   return (
     <Modal title="Change password" onClose={onClose} footer={<><button className="pw-btn pw-btn--secondary" onClick={onClose}>Cancel</button><button className="pw-btn pw-btn--primary" onClick={save}>Update password</button></>}>
-      <div className="field"><label htmlFor="cp-cur">Current password</label><input id="cp-cur" type="password" className="input" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
-      <div className="field"><label htmlFor="cp-new">New password</label><input id="cp-new" type="password" className="input" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /><span className="hint">At least 8 characters.</span></div>
+      <div className="field"><label htmlFor="cp-cur">Current password</label><PasswordInput id="cp-cur" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
+      <div className="field"><label htmlFor="cp-new">New password</label><PasswordInput id="cp-new" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /><span className="hint">At least 8 characters.</span></div>
+      <div className="field"><label htmlFor="cp-confirm">Confirm password</label><PasswordInput id="cp-confirm" autoComplete="new-password" value={pw.confirmPassword || ''} onChange={(e) => setPw({ ...pw, confirmPassword: e.target.value })} />{pw.confirmPassword && pw.confirmPassword !== pw.newPassword && <span className="field-error" role="alert">Passwords do not match</span>}</div>
     </Modal>
   );
 }

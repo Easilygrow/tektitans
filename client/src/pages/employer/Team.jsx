@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, qs } from '../../api/client';
 import { useAuth } from '../../api/auth';
-import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, useToast } from '../../components/ui';
+import { Empty, ErrorBox, Icon, Modal, Pager, PasswordInput, Spinner, useToast } from '../../components/ui';
 
 // Company "Manage users": team members this company added (recruiters, interviewers…).
 // Shows only users added here; the main company account and accounts created by TekTitans are not listed.
@@ -25,13 +25,15 @@ export default function Team() {
 
   function open(u) {
     setForm(u
-      ? { _id: u._id, name: u.name, email: u.email, phone: u.phone || '', designation: u.designation || '', role: u.accessRole ? `role:${u.accessRole._id}` : 'employer', status: u.status, password: '' }
-      : { name: '', email: '', phone: '', designation: '', role: limited ? '' : 'employer', status: 'active', password: '' });
+      ? { _id: u._id, name: u.name, email: u.email, phone: u.phone || '', designation: u.designation || '', role: u.accessRole ? `role:${u.accessRole._id}` : 'employer', status: u.status, password: '', confirmPassword: '' }
+      : { name: '', email: '', phone: '', designation: '', role: limited ? '' : 'employer', status: 'active', password: '', confirmPassword: '' });
   }
   async function save(e) {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (form.password && form.password !== form.confirmPassword) { toast('Password and confirm password do not match', 'error'); return; }
+    setBusy(true);
     try {
-      const body = { ...form }; delete body._id;
+      const body = { ...form }; delete body._id; delete body.confirmPassword;
       if (form._id && !body.password) delete body.password;
       if (form._id) await api(`/employer/team/${form._id}`, { method: 'PATCH', body });
       else await api('/employer/team', { method: 'POST', body });
@@ -119,7 +121,8 @@ export default function Team() {
               <div className="field"><label htmlFor="tm-status-f">Status</label>
                 <select id="tm-status-f" className="select" value={form.status} onChange={set('status')}><option value="active">Active</option><option value="blocked">Blocked</option></select>
               </div>
-              <div className="field"><label htmlFor="tm-pw">{form._id ? 'New password' : 'Password'}{!form._id && <span className="req" aria-hidden="true">*</span>}</label><input id="tm-pw" className="input" type="password" autoComplete="new-password" minLength={8} required={!form._id} value={form.password} onChange={set('password')} placeholder={form._id ? 'Leave empty to keep the current one' : 'At least 8 characters'} /></div>
+              <div className="field"><label htmlFor="tm-pw">{form._id ? 'New password' : 'Password'}{!form._id && <span className="req" aria-hidden="true">*</span>}</label><PasswordInput id="tm-pw" autoComplete="new-password" minLength={8} required={!form._id} value={form.password} onChange={set('password')} placeholder={form._id ? 'Leave empty to keep the current one' : 'At least 8 characters'} /></div>
+              <div className="field"><label htmlFor="tm-pw2">Confirm password{(!form._id || form.password) && <span className="req" aria-hidden="true">*</span>}</label><PasswordInput id="tm-pw2" autoComplete="new-password" required={!form._id || !!form.password} value={form.confirmPassword} onChange={set('confirmPassword')} placeholder="Type the password again" />{form.confirmPassword && form.confirmPassword !== form.password && <span className="field-error" role="alert">Passwords do not match</span>}</div>
             </div>
           </form>
         </Modal>

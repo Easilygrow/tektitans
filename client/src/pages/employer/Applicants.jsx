@@ -100,7 +100,7 @@ export default function Applicants({ admin = false }) {
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => update(selected, 'shortlisted')}>Shortlist</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setSchedule({ ids: selected, at: '', note: '' })}>Schedule interview</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setCompose(items.filter((a) => selected.includes(a._id)))}><Icon name="mail" size={16} />Message</button>
-            <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => window.confirm(`Reject ${selected.length} candidates?`) && update(selected, 'rejected')}>Reject</button>
+            {data?.job?.rejectStep !== false && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => window.confirm(`Reject ${selected.length} candidates?`) && update(selected, 'rejected')}>Reject</button>}
           </div>
         )}
 

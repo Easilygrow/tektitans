@@ -89,7 +89,7 @@ img { max-width: 100%; }
 .cell-title { display: flex; flex-direction: column; gap: 2px; }
 .cell-title strong { font-weight: 600; }
 .cell-title span { font-size: 13px; color: var(--ink-subtle); }
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); width: 132px; }
+.steps { display: grid; grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr)); gap: var(--space-1); width: 132px; }
 .steps span { height: 6px; border-radius: 3px; background: var(--line); }
 .steps span.on { background: var(--accent); }
 .steps.is-rejected span.on { background: var(--danger); }
@@ -608,7 +608,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .jd-overview div:last-child { border-bottom: 0; padding-bottom: 0; }
 .jd-overview dt { color: var(--ink-muted); }
 .jd-overview dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; }
-.jd-stages { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.jd-stages { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr)); gap: var(--space-2); }
 .jd-stages li { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; text-transform: capitalize; color: var(--ink-subtle); }
 .jd-stages li span { height: 6px; border-radius: 3px; background: var(--line); }
 .jd-stages li.is-on { color: var(--ink); }
@@ -1130,3 +1130,30 @@ td .status { text-transform: capitalize; }
 .sp-countdown.is-expired { border-color: var(--danger); }
 .sp-countdown.is-expired .sp-countdown__num strong { color: var(--danger); }
 @media (max-width: 767px) { .sp-countdown { padding: var(--space-4); } .sp-countdown__num strong { font-size: 40px; } }
+
+/* Job form: selection process checkboxes */
+.sel-steps { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.sel-steps legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; font-size: 15px; color: var(--ink); }
+.sel-steps__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2); }
+.sel-step { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); cursor: pointer; font-size: 14.5px; color: var(--ink-muted); }
+.sel-step input { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+.sel-step:hover { border-color: var(--accent); }
+.sel-step.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 500; }
+.sel-steps__flow { margin: 0; font-size: 14px; color: var(--ink-muted); line-height: 1.6; }
+.sel-steps__flow strong { color: var(--ink); font-weight: 600; }
+
+/* Candidate "Your application" with more than four steps: a vertical timeline */
+.jd-stages--many { grid-template-columns: 1fr; gap: 0; }
+.jd-stages--many li { flex-direction: row; align-items: center; gap: var(--space-3); position: relative; padding: 6px 0 6px 0; font-size: 14px; text-transform: none; }
+.jd-stages--many li span { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; position: relative; z-index: 1; }
+.jd-stages--many li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: calc(50% + 6px); height: calc(100% - 12px); width: 2px; background: var(--line); }
+.jd-stages--many li.is-on:not(:last-child)::after { background: var(--accent); }
+.sel-step--reject input { accent-color: var(--danger); }
+.sel-step--reject:hover, .sel-step--reject.is-on { border-color: var(--danger); }
+.sel-step--reject.is-on { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.sel-steps__rej { color: var(--danger); }
+
+/* Candidate profile: change password (current, new, confirm, button) */
+.cp-fields--pw { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+@media (max-width: 900px) { .cp-fields--pw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .cp-fields--pw { grid-template-columns: 1fr; } }

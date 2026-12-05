@@ -6,19 +6,22 @@ import JobCard from '../../components/JobCard';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
 import JobTestBuilder, { blockReady, blocksToBody, blocksToForm, emptyBlock } from '../../components/JobTestBuilder';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
+import { DEFAULT_SELECTION, SELECTION_STEPS } from '../../utils';
+
+// Keeps ticked steps in the list's order (custom steps from older jobs go last).
+const orderSteps = (list) => [...list].sort((a, b) => (SELECTION_STEPS.indexOf(a) + 1 || 99) - (SELECTION_STEPS.indexOf(b) + 1 || 99));
 import { useAuth } from '../../api/auth';
 import { subscriptionOf } from '../../components/Layouts';
 
 const EMPTY = {
   title: '', description: '', skills: [], location: '', workMode: 'onsite', ctcMin: '', ctcMax: '', experienceMin: 0, experienceMax: 1,
   openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', testBlocks: [], testCutoff: 60, testMinutes: 30, testAutoReject: false,
-  employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: ''
+  employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: DEFAULT_SELECTION, rejectStep: false
 };
-// The four lists are edited as one-item-per-line text; the server splits them.
+// These lists are edited as one-item-per-line text; the server splits them. The selection process is a checkbox list.
 const LISTS = [
   ['responsibilities', 'What you’ll do', 'Build and test REST APIs in Spring Boot\nWrite efficient SQL queries\nFix bugs and take part in code reviews'],
   ['requirements', 'What we’re looking for', 'Strong Java and OOP fundamentals\nBasic SQL and Git'],
-  ['selectionSteps', 'Selection process (one step per line)', 'Java test\nTechnical round\nHR round\nOffer'],
   ['perks', 'Perks', 'Health insurance and laptop provided\n2 days a week from office']
 ];
 const EMPLOYMENT = [['full-time', 'Full-time'], ['internship', 'Internship'], ['contract', 'Contract'], ['part-time', 'Part-time']];
@@ -67,7 +70,8 @@ export default function JobForm({ admin = false }) {
         minScores: j.minScores?.length ? j.minScores : [],
         responsibilities: lines(j.responsibilities), requirements: lines(j.requirements), perks: lines(j.perks),
         // Older jobs kept the process as "A → B → C" text.
-        selectionSteps: j.selectionSteps?.length ? lines(j.selectionSteps) : String(j.hiringProcess || '').split(/→|->|,/).map((x) => x.trim()).filter(Boolean).join('\n'),
+        rejectStep: j.rejectStep !== false, // older jobs could always reject
+        selectionSteps: j.selectionSteps?.length ? j.selectionSteps : String(j.hiringProcess || '').split(/→|->|,/).map((x) => x.trim()).filter(Boolean),
         screening: j.screening || 'none',
         // Older jobs have no applyMode: a "screening test" meant test before applying.
         applyMode: j.applyMode || (j.screening === 'test' && j.minScores?.length ? 'test' : 'direct'),
@@ -97,6 +101,9 @@ export default function JobForm({ admin = false }) {
 
   async function submit(e) {
     e.preventDefault(); setError(null);
+    const eMin = Number(f.experienceMin || 0); const eMax = f.experienceMax === '' ? eMin : Number(f.experienceMax);
+    if (!Number.isInteger(eMin) || !Number.isInteger(eMax) || eMin < 0 || eMax > 50) { setError(new Error('Enter experience in whole years, from 0 to 50')); window.scrollTo(0, 0); return; }
+    if (eMin > eMax) { setError(new Error('Experience from cannot be more than experience to')); window.scrollTo(0, 0); return; }
     if (f.applyMode === 'test' && !testAllowed) { setError(new Error('Choose a plan to use the job test, or pick another way to apply.')); window.scrollTo(0, 0); return; }
     if (f.applyMode === 'test') {
       const mins = Number(f.testMinutes);
@@ -130,7 +137,7 @@ export default function JobForm({ admin = false }) {
 
   const preview = {
     _id: 'preview', title: f.title || 'Job title', location: f.location || 'Location', workMode: f.workMode, skills: f.skills,
-    ctcMin: fromLakh(f.ctcMin), ctcMax: fromLakh(f.ctcMax), experienceMin: Number(f.experienceMin), experienceMax: Number(f.experienceMax),
+    ctcMin: fromLakh(f.ctcMin), ctcMax: fromLakh(f.ctcMax), experienceMin: f.experienceMin === '' ? 0 : Number(f.experienceMin), experienceMax: f.experienceMax === '' ? Number(f.experienceMin || 0) : Number(f.experienceMax),
     minScores: f.applyMode !== 'direct' ? [] : f.minScores.filter((m) => m.skill), company: { name: admin ? 'TekTitans' : 'Your company' }, createdAt: new Date().toISOString(),
     applyMode: f.applyMode, applyUrl: f.applyUrl
   };
@@ -169,8 +176,8 @@ export default function JobForm({ admin = false }) {
               <div className="field"><label htmlFor="j-cmax">CTC max (LPA)</label><input id="j-cmax" className="input" inputMode="decimal" value={f.ctcMax} onChange={set('ctcMax')} placeholder="5" /></div>
               <div className="field"><label htmlFor="j-loc">Location</label><input id="j-loc" className="input" required value={f.location} onChange={set('location')} placeholder="Pune" /></div>
               <div className="field"><label htmlFor="j-mode">Work mode</label><select id="j-mode" className="select" value={f.workMode} onChange={set('workMode')}><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></div>
-              <div className="field"><label htmlFor="j-emin">Experience from (yrs)</label><select id="j-emin" className="select" value={f.experienceMin} onChange={set('experienceMin')}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
-              <div className="field"><label htmlFor="j-emax">Experience to (yrs)</label><select id="j-emax" className="select" value={f.experienceMax} onChange={set('experienceMax')}>{[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+              <div className="field"><label htmlFor="j-emin">Experience from (yrs)</label><input id="j-emin" className="input" type="number" inputMode="numeric" min={0} max={50} step={1} value={f.experienceMin} onChange={set('experienceMin')} placeholder="0" /></div>
+              <div className="field"><label htmlFor="j-emax">Experience to (yrs)</label><input id="j-emax" className="input" type="number" inputMode="numeric" min={0} max={50} step={1} value={f.experienceMax} onChange={set('experienceMax')} placeholder="1" /></div>
               <div className="field"><label htmlFor="j-open">Openings</label><input id="j-open" className="input" type="number" min="1" value={f.openings} onChange={set('openings')} /></div>
               <div className="field"><label htmlFor="j-dl">Apply by</label><input id="j-dl" className="input" type="date" value={f.deadline} onChange={set('deadline')} min={new Date().toISOString().slice(0, 10)} /></div>
             </div>
@@ -193,6 +200,28 @@ export default function JobForm({ admin = false }) {
                 <textarea id={`j-${k}`} className="textarea" style={{ minHeight: 104 }} value={f[k]} onChange={set(k)} placeholder={ph} />
               </div>
             ))}
+            <fieldset className="sel-steps">
+              <legend>Selection process</legend>
+              <span className="hint">Tick the steps of your hiring process. Candidates see these steps on their application, and you move them through these steps from Applicants. Tick Reject to be able to reject candidates.</span>
+              <div className="sel-steps__grid">
+                {/* Steps of older jobs that are not in the list stay available so they are not lost. */}
+                {[...SELECTION_STEPS, ...f.selectionSteps.filter((s) => !SELECTION_STEPS.includes(s))].map((s) => {
+                  const on = f.selectionSteps.includes(s);
+                  return (
+                    <label key={s} className={`sel-step ${on ? 'is-on' : ''}`}>
+                      <input type="checkbox" checked={on} onChange={() => setF({ ...f, selectionSteps: on ? f.selectionSteps.filter((x) => x !== s) : orderSteps([...f.selectionSteps, s]) })} />
+                      <span>{s}</span>
+                    </label>
+                  );
+                })}
+                <label className={`sel-step sel-step--reject ${f.rejectStep ? 'is-on' : ''}`}>
+                  <input type="checkbox" checked={!!f.rejectStep} onChange={() => setF({ ...f, rejectStep: !f.rejectStep })} />
+                  <span>Reject</span>
+                </label>
+              </div>
+              {f.selectionSteps.length > 0 && <p className="sel-steps__flow"><strong>Applied</strong>{f.selectionSteps.map((s) => <span key={s}> → {s}</span>)}{f.rejectStep && <span className="sel-steps__rej"> · or Rejected at any step</span>}</p>}
+              {!f.rejectStep && <span className="hint">Without Reject, candidates of this job cannot be rejected{f.applyMode === 'test' && f.testAutoReject ? ', and auto-reject below the pass mark is switched off' : ''}.</span>}
+            </fieldset>
           </section>
 
           <section className="pw-card stack-6">

@@ -3,30 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
-import { ErrorBox, Icon, Modal, Spinner, useToast } from '../../components/ui';
+import { ErrorBox, Icon, Modal, Spinner, useToast, PasswordInput } from '../../components/ui';
 import { initials, resizeImage } from '../../utils';
 import ResumeUpload from '../../components/ResumeUpload';
+import { INDIA_CITIES as CITIES } from '../../data/indiaCities';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
 
 const EXPERIENCE = [[0, 'Fresher'], [1, '1 Year'], [2, '2 Years'], [3, '3 Years'], [4, '4 Years'], [5, '5+ Years']];
 const QUALIFICATIONS = ['B.Tech', 'B.E.', 'BCA', 'B.Sc', 'Diploma', 'M.Tech', 'MCA', 'M.Sc', 'MBA', 'Other'];
 const STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
-const CITIES = {
-  'Uttar Pradesh': ['Lucknow', 'Noida', 'Ghaziabad', 'Kanpur', 'Varanasi', 'Prayagraj', 'Agra'],
-  Maharashtra: ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Thane'],
-  Karnataka: ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi'],
-  Telangana: ['Hyderabad', 'Warangal'],
-  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai'],
-  Delhi: ['New Delhi', 'Delhi'],
-  Haryana: ['Gurugram', 'Faridabad', 'Panipat'],
-  'West Bengal': ['Kolkata', 'Durgapur'],
-  Gujarat: ['Ahmedabad', 'Surat', 'Vadodara', 'Gandhinagar'],
-  Rajasthan: ['Jaipur', 'Jodhpur', 'Udaipur'],
-  Kerala: ['Kochi', 'Thiruvananthapuram', 'Kozhikode'],
-  'Madhya Pradesh': ['Indore', 'Bhopal', 'Gwalior'],
-  Bihar: ['Patna', 'Gaya'],
-  Odisha: ['Bhubaneswar', 'Cuttack']
-};
 const ABOUT_MAX = 800;
 const blankEdu = () => ({ qualification: '', institution: '', specialization: '', passingYear: '' });
 
@@ -118,8 +103,9 @@ export default function Profile() {
   const [completion, setCompletion] = useState(0);
   const [workOpen, setWorkOpen] = useState(false);
   const [othersOpen, setOthersOpen] = useState(false);
+  const [cityOther, setCityOther] = useState(false);
   const [otherText, setOtherText] = useState('');
-  const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
+  const [pw, setPw] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   // Opened from "Upload resume" (apply prompt or dashboard nudge): scroll to the resume box.
   useEffect(() => {
@@ -169,6 +155,8 @@ export default function Profile() {
     closeOthers();
   }
   const cities = CITIES[f.state] || [];
+  // "Other city": a city not in the list is typed in. Saved cities not in the list open in this mode.
+  const showOtherCity = cityOther || (!!f.city && !cities.includes(f.city));
   const qualOptions = (cur) => (cur && !QUALIFICATIONS.includes(cur) ? [cur, ...QUALIFICATIONS] : QUALIFICATIONS);
 
   async function pickPhoto(e) {
@@ -215,7 +203,9 @@ export default function Profile() {
 
   async function changePw(e) {
     e.preventDefault();
-    try { await api('/auth/change-password', { method: 'POST', body: pw }); setPw({ currentPassword: '', newPassword: '' }); toast('Password changed'); }
+    if (pw.newPassword.length < 8) return toast('New password must be at least 8 characters', 'error');
+    if (pw.newPassword !== pw.confirmPassword) return toast('New password and confirm password do not match', 'error');
+    try { await api('/auth/change-password', { method: 'POST', body: { currentPassword: pw.currentPassword, newPassword: pw.newPassword } }); setPw({ currentPassword: '', newPassword: '', confirmPassword: '' }); toast('Password changed'); }
     catch (e2) { toast(e2.message, 'error'); }
   }
 
@@ -319,14 +309,20 @@ export default function Profile() {
                 <select id="p-country" className="select" value={f.country} onChange={set('country')} {...errProps('p-country', errors.country)}><option value="India">India</option></select>
               </Field>
               <Field id="p-state" label="State" required error={errors.state}>
-                <select id="p-state" className="select" value={f.state} onChange={(e) => { setF({ ...f, state: e.target.value, city: '' }); setErrors({ ...errors, state: undefined }); }} {...errProps('p-state', errors.state)}>
+                <select id="p-state" className="select" value={f.state} onChange={(e) => { setF({ ...f, state: e.target.value, city: '' }); setCityOther(false); setErrors({ ...errors, state: undefined }); }} {...errProps('p-state', errors.state)}>
                   <option value="">Select state</option>
                   {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </Field>
               <Field id="p-city" label="City" required error={errors.city}>
-                <input id="p-city" className="input" list="p-city-list" value={f.city} onChange={set('city')} placeholder={f.state ? 'Select or type city' : 'Select a state first'} autoComplete="address-level2" {...errProps('p-city', errors.city)} />
-                <datalist id="p-city-list">{cities.map((c) => <option key={c} value={c} />)}</datalist>
+                <select id="p-city" className="select" disabled={!f.state} value={showOtherCity ? '__other' : f.city}
+                  onChange={(e) => { const v = e.target.value; if (v === '__other') { setCityOther(true); setF({ ...f, city: '' }); } else { setCityOther(false); setF({ ...f, city: v }); } setErrors({ ...errors, city: undefined }); }}
+                  {...errProps('p-city', errors.city)}>
+                  <option value="">{f.state ? 'Select city' : 'Select a state first'}</option>
+                  {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {f.state && <option value="__other">Other city</option>}
+                </select>
+                {showOtherCity && <input id="p-city-other" className="input" style={{ marginTop: 'var(--space-2)' }} aria-label="Type your city" value={f.city} onChange={set('city')} placeholder="Type your city" maxLength={60} autoComplete="address-level2" autoFocus={cityOther} />}
               </Field>
               <Field id="p-pinCode" label="PIN Code" required error={errors.pinCode}>
                 <input id="p-pinCode" className="input" inputMode="numeric" maxLength={6} value={f.pinCode} onChange={(e) => { setF({ ...f, pinCode: e.target.value.replace(/\D/g, '') }); setErrors({ ...errors, pinCode: undefined }); }} placeholder="226001" autoComplete="postal-code" {...errProps('p-pinCode', errors.pinCode)} />
@@ -399,9 +395,10 @@ export default function Profile() {
 
         <form className="pw-card cp-card stack-4" onSubmit={changePw}>
           <CardHead icon="shield">Change Password</CardHead>
-          <div className="cp-fields cp-fields--3">
-            <div className="field"><label htmlFor="pw-cur">Current password</label><input id="pw-cur" type="password" className="input" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
-            <div className="field"><label htmlFor="pw-new">New password</label><input id="pw-new" type="password" className="input" autoComplete="new-password" minLength={8} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></div>
+          <div className="cp-fields cp-fields--pw">
+            <div className="field"><label htmlFor="pw-cur">Current password</label><PasswordInput id="pw-cur" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
+            <div className="field"><label htmlFor="pw-new">New password</label><PasswordInput id="pw-new" autoComplete="new-password" minLength={8} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></div>
+            <div className="field"><label htmlFor="pw-confirm">Confirm password</label><PasswordInput id="pw-confirm" autoComplete="new-password" minLength={8} value={pw.confirmPassword} onChange={(e) => setPw({ ...pw, confirmPassword: e.target.value })} />{pw.confirmPassword && pw.confirmPassword !== pw.newPassword && <span className="field-error" role="alert">Passwords do not match</span>}</div>
             <div className="cp-pw-btn"><button className="pw-btn pw-btn--secondary">Update password</button></div>
           </div>
         </form>

@@ -31,7 +31,7 @@ router.get('/dashboard', ah(async (req, res) => {
   const user = req.user;
   const applications = await Application.find({ candidate: user._id })
     .sort({ updatedAt: -1 })
-    .populate({ path: 'job', select: 'title location workMode', populate: { path: 'company', select: 'name' } });
+    .populate({ path: 'job', select: 'title location workMode selectionSteps', populate: { path: 'company', select: 'name' } });
   const appliedIds = applications.map((a) => a.job && a.job._id).filter(Boolean);
 
   const live = await Job.find({ status: 'approved', _id: { $nin: appliedIds }, $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: new Date() } }] })
@@ -123,7 +123,7 @@ router.get('/applications', ah(async (req, res) => {
   if (req.query.status) filter.status = req.query.status;
   const items = await Application.find(filter)
     .sort({ updatedAt: -1 })
-    .populate({ path: 'job', select: 'title location workMode ctcMin ctcMax status', populate: { path: 'company', select: 'name' } });
+    .populate({ path: 'job', select: 'title location workMode ctcMin ctcMax status selectionSteps', populate: { path: 'company', select: 'name' } });
   const all = await Application.aggregate([{ $match: { candidate: req.user._id } }, { $group: { _id: '$status', n: { $sum: 1 } } }]);
   res.json({ items, counts: Object.fromEntries(all.map((x) => [x._id, x.n])) });
 }));

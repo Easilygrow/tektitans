@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { STAGES, stageReached } from '../utils';
+import { stepTrack } from '../utils';
 
 /* ---------- icons (stroke, currentColor) ---------- */
 const P = {
@@ -129,12 +129,12 @@ export function Switch({ checked, onChange, label, ariaLabel, disabled }) {
   );
 }
 
-export function Steps({ app }) {
-  const n = stageReached(app);
-  const rejected = app.status === 'rejected';
+// Progress bar for an application; follows the job's own selection steps when the job has them.
+export function Steps({ app, job }) {
+  const { labels, n, rejected } = stepTrack(app, job || app.job);
   return (
-    <div className={`steps ${rejected ? 'is-rejected' : ''}`} role="img" aria-label={rejected ? `Rejected after ${STAGES[n - 1]}` : `Step ${n} of 4: ${STAGES[n - 1]}`}>
-      {STAGES.map((s, i) => <span key={s} className={i < n ? 'on' : ''} />)}
+    <div className={`steps ${rejected ? 'is-rejected' : ''}`} role="img" title={labels[n - 1]} aria-label={rejected ? `Rejected after ${labels[n - 1]}` : `Step ${n} of ${labels.length}: ${labels[n - 1]}`} style={{ '--steps': labels.length }}>
+      {labels.map((s, i) => <span key={s} className={i < n ? 'on' : ''} />)}
     </div>
   );
 }
@@ -259,3 +259,14 @@ export function CompanyLogo({ className, name, jobId }) {
   );
 }
 export const TextLink = ({ to, children }) => <Link to={to} style={{ fontWeight: 600, textDecoration: 'none', fontSize: 15 }}>{children}</Link>;
+
+// Password box with a show / hide eye button.
+export function PasswordInput({ id, value, onChange, autoComplete, minLength, required, placeholder }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="input-wrap">
+      <input id={id} className="input" type={show ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required={required} placeholder={placeholder} value={value} onChange={onChange} />
+      <button type="button" className="icon-btn" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(!show)}><Icon name={show ? 'eyeOff' : 'eye'} size={18} /></button>
+    </div>
+  );
+}
