@@ -21,6 +21,9 @@ Job URLs look like `/jobs/react-developer-acme-noida-6b13cc84bfe74919800dba2d`.
 
 ### nginx (one-time, on the server)
 
+The deploy workflow does this automatically with `deploy/setup-nginx-seo.sh` (backs up the config, runs `nginx -t`,
+restores the backup on failure, and adds `SITE_URL` to `server/.env`). To do it by hand instead:
+
 nginx serves `client/dist` itself, so these paths must be sent to the API. Add these blocks inside the
 `server { ... }` for tektitans.in, above the `location /` block, then run `sudo nginx -t && sudo systemctl reload nginx`.
 If the API is down, visitors still get the normal app.
