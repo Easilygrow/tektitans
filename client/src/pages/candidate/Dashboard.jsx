@@ -6,7 +6,7 @@ import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner, Status, Steps, Switch, useToast } from '../../components/ui';
 import { date } from '../../utils';
 
-function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; }
 
 const NUDGE_ICON = { project: 'link', resume: 'file', test: 'badge', verify: 'shield', phone: 'user', address: 'mapPin', experience: 'briefcase' };
 const ALERTS = [['email', 'Email', 'mail'], ['whatsapp', 'WhatsApp', 'message'], ['sms', 'SMS', 'sms']];

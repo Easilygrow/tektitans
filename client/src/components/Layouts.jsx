@@ -310,7 +310,7 @@ function PasswordModal({ onClose }) {
   );
 }
 
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; };
 
 // Top-right of the admin/employer panel: avatar, greeting and name. Opens on hover (or click/tap, or keyboard).
 function PanelUser({ user, onProfile, profileLabel, onLogout }) {
