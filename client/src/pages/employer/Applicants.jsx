@@ -6,6 +6,7 @@ import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, usePaged, useToas
 import { date } from '../../utils';
 import ApplicantView from '../../components/ApplicantView';
 import ComposeMessage from '../../components/ComposeMessage';
+import { ResumeDownload } from '../../components/ResumeUpload';
 
 const STATUSES = ['applied', 'shortlisted', 'interview', 'offer', 'rejected'];
 const duration = (from, to) => { const sec = Math.max(0, Math.round((new Date(to) - new Date(from)) / 1000)); return `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s`; };
@@ -114,7 +115,6 @@ export default function Applicants({ admin = false }) {
               const at = t?.attempt && typeof t.attempt === 'object' ? t.attempt : null;
               const hasResult = hasJobTest && t?.score != null;
               const below = hasResult && t.score < cutoff;
-              const resume = /^https?:\/\//i.test(a.candidate?.resumeUrl || '') ? a.candidate.resumeUrl : null;
               return (
               <tr key={a._id}>
                 {canManage && <td><input type="checkbox" aria-label={`Select ${a.candidate?.name}`} checked={selected.includes(a._id)} onChange={() => setSelected(selected.includes(a._id) ? selected.filter((x) => x !== a._id) : [...selected, a._id])} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} /></td>}
@@ -132,9 +132,7 @@ export default function Applicants({ admin = false }) {
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(a.createdAt)}</td>
                 <td><Status value={a.status}>{a.stage || a.status}</Status></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
-                  {resume
-                    ? <a className="icon-btn" href={resume} target="_blank" rel="noopener noreferrer" download title="Download resume" aria-label={`Download resume of ${a.candidate?.name}`}><Icon name="download" size={18} /></a>
-                    : <span className="icon-btn is-disabled" title="No resume uploaded" aria-label="No resume uploaded"><Icon name="download" size={18} /></span>}
+                  <ResumeDownload candidate={a.candidate} compact />
                   <button type="button" className="icon-btn" title="View" aria-label={`View ${a.candidate?.name}`} onClick={() => setView(a)}><Icon name="eye" size={18} /></button>
                 </div></td>
               </tr>

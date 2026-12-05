@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
 import { ErrorBox, Icon, Modal, Spinner, useToast } from '../../components/ui';
 import { initials, resizeImage } from '../../utils';
+import ResumeUpload from '../../components/ResumeUpload';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
 
 const EXPERIENCE = [[0, 'Fresher'], [1, '1 Year'], [2, '2 Years'], [3, '3 Years'], [4, '4 Years'], [5, '5+ Years']];
@@ -120,6 +121,11 @@ export default function Profile() {
   const [otherText, setOtherText] = useState('');
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
 
+  // Opened from "Upload resume" (apply prompt or dashboard nudge): scroll to the resume box.
+  useEffect(() => {
+    if (f && window.location.hash === '#resume') setTimeout(() => document.getElementById('resume')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }, [!!f]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (data) { setF(fromUser(data.user)); setCompletion(data.user.profileCompleteness || 0); }
   }, [data]);
@@ -197,7 +203,7 @@ export default function Profile() {
         workExperience: f.workExperience,
         country: f.country, state: f.state, city: f.city.trim(), pinCode: f.pinCode.trim(), address: f.address,
         education: f.education.map((x) => ({ ...x, passingYear: x.passingYear ? Number(x.passingYear) : undefined })),
-        projectLink: f.projectLink.trim(), resumeUrl: f.resumeUrl.trim(), about: f.about
+        projectLink: f.projectLink.trim(), about: f.about
       };
       const { user } = await api('/candidate/profile', { method: 'PUT', body });
       setUser(user);
@@ -373,10 +379,8 @@ export default function Profile() {
           {/* ---------- additional ---------- */}
           <section className="pw-card cp-card cp-span-5" aria-labelledby="h-add">
             <CardHead icon="info"><span id="h-add">Additional Information</span></CardHead>
-            <div className="cp-fields cp-fields--2">
-              <Field id="p-cv" label="Resume Link" hint="A view-only link to your resume PDF."><input id="p-cv" className="input" value={f.resumeUrl} onChange={set('resumeUrl')} placeholder="https://drive.google.com/…" /></Field>
-              <Field id="p-proj" label="Project Link"><input id="p-proj" className="input" value={f.projectLink} onChange={set('projectLink')} placeholder="https://github.com/…" /></Field>
-            </div>
+            <ResumeUpload />
+            <Field id="p-proj" label="Project Link"><input id="p-proj" className="input" value={f.projectLink} onChange={set('projectLink')} placeholder="https://github.com/…" /></Field>
             <Field id="p-about" label="Add Other Details">
               <textarea id="p-about" className="textarea" value={f.about} onChange={set('about')} maxLength={ABOUT_MAX} placeholder="Any additional information about yourself…" />
               <span className="cp-count" aria-live="polite">{f.about.length}/{ABOUT_MAX}</span>

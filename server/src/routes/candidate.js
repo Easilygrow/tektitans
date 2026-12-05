@@ -1,5 +1,7 @@
 const router = require('express').Router();
-const { Job, Application, TestAttempt } = require('../models');
+const multer = require('multer');
+const { Job, Application, TestAttempt, ResumeFile } = require('../models');
+const { readResume } = require('../utils/resume');
 const { ah, HttpError, pick, toList } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch } = require('../utils/match');
@@ -15,7 +17,7 @@ const year = (v) => { const n = Number(v); return v !== '' && Number.isInteger(n
 function nudgesFor(user) {
   const n = [];
   if (!user.projectLink) n.push({ key: 'project', title: 'Add a project link', text: 'Show employers code you have built, e.g. on GitHub.', cta: 'Add project', to: '/candidate/profile' });
-  if (!user.resumeUrl) n.push({ key: 'resume', title: 'Add your resume link', text: 'A Google Drive or portfolio link to your resume PDF.', cta: 'Add resume', to: '/candidate/profile' });
+  if (!(user.resume && user.resume.name)) n.push({ key: 'resume', title: 'Upload your resume', text: 'You need a resume (PDF or Word) to apply for jobs.', cta: 'Upload resume', to: '/candidate/profile#resume' });
   if (!user.skillScores.length) n.push({ key: 'test', title: 'Get your first verified score', text: 'Employers filter candidates by verified skill scores.', cta: 'Take a test', to: '/candidate/tests' });
   const unverified = (user.skills || []).find((s) => !user.skillScores.some((sc) => sc.skill.toLowerCase() === s.toLowerCase()));
   if (unverified) n.push({ key: 'verify', title: `Verify your ${unverified} skill`, text: 'A verified score helps you stand out to employers.', cta: 'Start test', to: '/candidate/tests' });
@@ -87,6 +89,24 @@ router.put('/profile', ah(async (req, res) => {
   }
   if (update.name !== undefined && !String(update.name).trim()) throw new HttpError(400, 'Name cannot be empty');
   Object.assign(req.user, update);
+  await req.user.save();
+  res.json({ user: req.user.toSafeJSON() });
+}));
+
+// POST /api/candidate/resume — upload or replace the resume (field "file": PDF, DOC or DOCX, up to 2 MB)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+router.post('/resume', upload.single('file'), ah(async (req, res) => {
+  const file = readResume(req.file);
+  await ResumeFile.findOneAndUpdate({ user: req.user._id }, { ...file, user: req.user._id }, { upsert: true, setDefaultsOnInsert: true });
+  req.user.resume = { name: file.name, mime: file.mime, size: file.size, uploadedAt: new Date() };
+  await req.user.save();
+  res.json({ user: req.user.toSafeJSON() });
+}));
+
+// DELETE /api/candidate/resume
+router.delete('/resume', ah(async (req, res) => {
+  await ResumeFile.deleteOne({ user: req.user._id });
+  req.user.resume = undefined;
   await req.user.save();
   res.json({ user: req.user.toSafeJSON() });
 }));

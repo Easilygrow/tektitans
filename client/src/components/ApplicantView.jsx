@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { Icon, Modal, Status, useToast } from './ui';
 import { date } from '../utils';
+import { ResumeDownload } from './ResumeUpload';
 
 // Mirrors the server: a job's selection steps, or a default pipeline.
 export const DEFAULT_STEPS = ['Shortlisted', 'Interview', 'Offer'];
@@ -31,7 +32,6 @@ export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
   const stepIndex = steps.findIndex((s) => s === stage);
   const isInterview = stepIndex >= 0 && statusForStep(stage, stepIndex, steps) === 'interview';
   const reachedIndex = steps.findIndex((s) => s === current);
-  const resume = /^https?:\/\//i.test(c.resumeUrl || '') ? c.resumeUrl : null;
 
   async function save() {
     setBusy(true);
@@ -65,7 +65,7 @@ export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
         <span>Email: <a href={`mailto:${c.email}`}>{c.email}</a></span>
         {c.phone && <span>Phone: <a href={`tel:${c.phone}`}>{c.phone}</a></span>}
         <div className="row" style={{ gap: 'var(--space-3)' }}>
-          {resume ? <a className="pw-btn pw-btn--secondary pw-btn--sm" href={resume} target="_blank" rel="noopener noreferrer" download><Icon name="download" size={16} />Download resume</a> : <span className="muted">No resume uploaded</span>}
+          <ResumeDownload candidate={c} />
           {/^https?:\/\//i.test(c.projectLink || '') && <a className="pw-btn pw-btn--ghost pw-btn--sm" href={c.projectLink} target="_blank" rel="noopener noreferrer"><Icon name="external" size={16} />Project</a>}
         </div>
       </div>

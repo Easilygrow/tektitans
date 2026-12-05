@@ -67,7 +67,9 @@ const userSchema = new Schema(
     experienceYears: { type: Number, default: 0 },
     skills: [String],
     projectLink: String,
-    resumeUrl: String,
+    resumeUrl: String, // older profiles: a link to the resume (replaced by the uploaded file below)
+    // The uploaded resume's details; the file itself is in the ResumeFile collection. Needed to apply for jobs.
+    resume: { name: String, mime: String, size: Number, uploadedAt: Date },
     about: String,
     skillScores: [skillScoreSchema],
     alerts: {
@@ -95,7 +97,7 @@ userSchema.methods.profileCompleteness = function () {
   const checks = [
     !!this.name, !!this.phone, !!this.city, !!this.state, !!this.address, !!this.degree, !!this.college,
     !!this.graduationYear, (this.skills || []).length > 0, !!this.projectLink,
-    !!this.resumeUrl, (this.skillScores || []).length > 0
+    !!(this.resume && this.resume.name), (this.skillScores || []).length > 0
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 };
@@ -318,6 +320,19 @@ const roleSchema = new Schema(
   { timestamps: true }
 );
 
+// ---------- Resume file ----------
+// One uploaded resume per candidate (PDF or Word, up to 2 MB), kept in the database so it survives redeploys.
+const resumeFileSchema = new Schema(
+  {
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+    name: String,
+    mime: String,
+    size: Number,
+    data: { type: Buffer, required: true }
+  },
+  { timestamps: true }
+);
+
 // ---------- Skill ----------
 // Skills the super admin has verified; only these are offered in skill dropdowns.
 const skillSchema = new Schema(
@@ -333,6 +348,7 @@ module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
   Role: mongoose.model('Role', roleSchema),
+  ResumeFile: mongoose.model('ResumeFile', resumeFileSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   Subject: mongoose.model('Subject', subjectSchema),
   Topic: mongoose.model('Topic', topicSchema),

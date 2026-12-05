@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
+import { useAuth } from '../../api/auth';
 import { useApi } from '../../api/hooks';
 import { BrandLogo } from '../../components/Layouts';
 import { ErrorBox, Icon, Modal, Spinner } from '../../components/ui';
@@ -11,6 +12,7 @@ const AUTO_REASON = { 'tab-switch': 'you switched tabs or apps', 'fullscreen-exi
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 export default function TestRunner() {
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const skill = params.get('skill') || '';
   const jobTest = params.get('job') || ''; // the job's own test, picked by the employer
@@ -51,6 +53,7 @@ export default function TestRunner() {
   }, [skill, jobTest, phase]);
 
   async function startJobTest() {
+    if (!user?.resume?.name) { setError(new ApiError(403, 'Upload your resume before taking this job’s test. You need it to apply.', { needsResume: true })); return; }
     if (canFullscreen()) {
       try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); fsActive.current = true; } catch { /* the browser refused: carry on without it */ }
     }
@@ -120,7 +123,7 @@ export default function TestRunner() {
     };
   }, [attempt, jobTest]);
 
-  if (error) return <div className="pw-root"><div className="pw-container" style={{ padding: 'var(--space-16) var(--gutter-mobile)', maxWidth: 640 }}><div className="stack-4"><ErrorBox error={error} /><Link className="pw-btn pw-btn--secondary" to="/candidate/tests">Back to practice hub</Link></div></div></div>;
+  if (error) return <div className="pw-root"><div className="pw-container" style={{ padding: 'var(--space-16) var(--gutter-mobile)', maxWidth: 640 }}><div className="stack-4"><ErrorBox error={error} />{error.details?.needsResume ? <Link className="pw-btn pw-btn--primary" to="/candidate/profile#resume"><Icon name="upload" size={18} />Upload resume</Link> : <Link className="pw-btn pw-btn--secondary" to="/candidate/tests">Back to practice hub</Link>}</div></div></div>;
   if (phase === 'intro') {
     const j = jobInfo.data?.job;
     return (

@@ -26,6 +26,7 @@ export function useApply(job, { onApplied } = {}) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [needsTest, setNeedsTest] = useState(null);
+  const [needsResume, setNeedsResume] = useState(false);
 
   async function apply() {
     if (job.applyMode === 'external') {
@@ -33,13 +34,15 @@ export function useApply(job, { onApplied } = {}) {
       return;
     }
     if (!user) return nav('/login', { state: { from: `/jobs/${job._id}` } });
+    if (user.role === 'candidate' && !user.resume?.name) return setNeedsResume(true);
     setBusy(true);
     try {
       await api(`/jobs/${job._id}/apply`, { method: 'POST', body: {} });
       toast(`Applied to ${job.title}`);
       onApplied?.();
     } catch (e) {
-      if (e.details?.needsJobTest) setNeedsTest({ job: true, questions: e.details.questions });
+      if (e.details?.needsResume) setNeedsResume(true);
+      else if (e.details?.needsJobTest) setNeedsTest({ job: true, questions: e.details.questions });
       else if (e.details?.needsTest) setNeedsTest(e.details.needsTest);
       else if (e.status === 409) { onApplied?.(); toast(e.message); }
       else toast(e.message, 'error');
@@ -62,5 +65,12 @@ export function useApply(job, { onApplied } = {}) {
     </Modal>
   );
 
-  return { apply, busy, dialog };
+  const resumeDialog = needsResume && (
+    <Modal title="Upload your resume to apply" onClose={() => setNeedsResume(false)}
+      footer={<><button type="button" className="pw-btn pw-btn--secondary" onClick={() => setNeedsResume(false)}>Not now</button><button type="button" className="pw-btn pw-btn--primary" onClick={() => nav('/candidate/profile#resume')}><Icon name="upload" size={18} />Upload resume</button></>}>
+      <p className="pw-support">Employers need your resume to review your application for <strong>{job.title}</strong>. Upload it once on your profile (PDF or Word, up to 2 MB) and then apply.</p>
+    </Modal>
+  );
+
+  return { apply, busy, dialog: <>{dialog}{resumeDialog}</> };
 }

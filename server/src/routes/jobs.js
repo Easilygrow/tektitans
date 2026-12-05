@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { hasResume } = require('../utils/resume');
 const { Job, Application, Company, User, TestAttempt } = require('../models');
 const { ah, HttpError, escapeRegex, toList } = require('../utils/http');
 const { optionalAuth, requireAuth, requireRole } = require('../middleware/auth');
@@ -145,6 +146,7 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
   const m = computeMatch(job, req.user);
   const mode = applyModeOf(job);
   if (mode === 'external') throw new HttpError(400, 'This job takes applications on the company website', { applyUrl: job.applyUrl });
+  if (!hasResume(req.user)) throw new HttpError(403, 'Upload your resume to apply for jobs', { needsResume: true });
   let jobTest;
   if (mode === 'test' && (job.testBlocks || []).length) {
     // The job's own test: one taken attempt is needed (any score). Scores below the cutoff still apply; they are highlighted.

@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { hasResume } = require('../utils/resume');
 const mongoose = require('mongoose');
 const { Question, TestAttempt, User, Job, Application } = require('../models');
 const { ah, HttpError } = require('../utils/http');
@@ -65,6 +66,7 @@ async function startJobTest(req, res, jobId) {
   if (!job || !(job.testBlocks || []).length) throw new HttpError(404, 'This job has no test');
   if (await Application.exists({ job: job._id, candidate: req.user._id })) throw new HttpError(409, 'You have already applied to this job');
   if (await TestAttempt.exists({ candidate: req.user._id, job: job._id, status: { $ne: 'in_progress' } })) throw new HttpError(409, 'You have already taken this job’s test');
+  if (!hasResume(req.user)) throw new HttpError(403, 'Upload your resume before taking this job’s test', { needsResume: true });
 
   const existing = await TestAttempt.findOne({ candidate: req.user._id, status: 'in_progress' });
   if (existing) {

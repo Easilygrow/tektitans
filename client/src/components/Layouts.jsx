@@ -193,7 +193,7 @@ export function PublicLayout() {
         footer={!user
           ? <div className="drawer__cta"><Link className="pw-btn pw-btn--secondary" to="/login">Login</Link><Link className="pw-btn pw-btn--primary" to="/register">Sign Up</Link></div>
           : <>
-            <div className="drawer__user"><span className="drawer__avatar">{initials(user.name)}</span><div><strong>{user.name}</strong><span>{user.email}</span></div></div>
+            <div className="drawer__user"><span className="drawer__avatar">{user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}</span><div><strong>{user.name}</strong><span>{user.email}</span></div></div>
             <Link className="drawer__link" to={isCandidate ? '/candidate/profile' : homeFor(user)}><Icon name={isCandidate ? 'user' : 'home'} size={20} />{isCandidate ? 'My profile' : 'Dashboard'}</Link>
             <button type="button" className="drawer__link" onClick={doLogout}><Icon name="logout" size={20} />Log out</button>
           </>} />

@@ -26,6 +26,7 @@ function createApp() {
   app.use('/api/meta', require('./routes/meta'));
   app.use('/api/bank', require('./routes/bank'));
   app.use('/api/notifications', require('./routes/notifications'));
+  app.use('/api/resumes', require('./routes/resumes'));
   app.use(require('./routes/seo')); // /sitemap.xml
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
@@ -37,7 +38,7 @@ function createApp() {
     if (err.name === 'ValidationError') { status = 400; message = Object.values(err.errors).map((e) => e.message).join(', '); }
     if (err.name === 'CastError') { status = 400; message = 'Invalid id'; }
     if (err.code === 11000) { status = 409; message = 'This record already exists'; }
-    if (err.name === 'MulterError') { status = 400; }
+    if (err.name === 'MulterError') { status = 400; if (err.code === 'LIMIT_FILE_SIZE') message = 'The file is too large. Upload a file under 2 MB.'; }
     if (status >= 500) console.error(err);
     res.status(status).json({ error: status >= 500 ? 'Something went wrong on our side' : message, details: err.details });
   });

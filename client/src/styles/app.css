@@ -851,7 +851,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .drawer__user div { display: flex; flex-direction: column; min-width: 0; }
 .drawer__user strong { color: var(--ink); font-size: 15px; }
 .drawer__user span:not(.drawer__avatar) { color: var(--ink-subtle); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drawer__avatar { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; }
+.drawer__avatar { overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; }
 
 /* ---------- job search: phone filter button + bottom sheet ---------- */
 .js-filter-btn, .js-sheet-head, .js-sheet-foot, .js-scrim { display: none; }
@@ -1083,3 +1083,23 @@ td .status { text-transform: capitalize; }
 .rl-menu.is-on { border-color: var(--accent); background: var(--accent-soft); }
 .rl-menu input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .rl-menu--all { width: fit-content; border-style: dashed; font-weight: 600; }
+
+/* Mobile, light theme: black ring on every profile picture (desktop keeps it on the top-bar avatar only) */
+.drawer__avatar img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 1023px) {
+  .pw-root:not([data-theme="dark"]) :is(.drawer__avatar, .db-pc__avatar, .avatar, .cp-photo__frame) { box-shadow: 0 0 0 1.5px #111; }
+}
+
+/* Candidate resume upload (profile) */
+.ru-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 112px; padding: var(--space-4); border: 1.5px dashed var(--border-strong, var(--border)); border-radius: var(--radius-md); background: var(--surface-subtle); color: var(--ink-muted); font: inherit; cursor: pointer; text-align: center; }
+.ru-drop svg { color: var(--accent); }
+.ru-drop strong { color: var(--ink); font-size: 15px; font-weight: 600; }
+.ru-drop span { font-size: 13px; }
+.ru-drop:hover, .ru-drop.is-drag { border-color: var(--accent); background: var(--accent-soft); }
+.ru-drop:disabled { opacity: .7; cursor: progress; }
+.ru-file { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-subtle); }
+.ru-file__icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); }
+.ru-file__info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ru-file__info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.ru-file__info span { font-size: 13px; color: var(--ink-subtle); }
+.ru-file__actions { display: flex; gap: var(--space-1); flex-shrink: 0; }

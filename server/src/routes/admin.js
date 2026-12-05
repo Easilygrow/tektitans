@@ -116,7 +116,7 @@ async function portalApplicants(req, job) {
   const filter = { job: job._id };
   if (req.query.status) filter.status = req.query.status;
   let apps = await Application.find(filter).sort({ match: -1, createdAt: 1 })
-    .populate('candidate', 'name email phone city degree college graduationYear skills skillScores projectLink resumeUrl experienceYears')
+    .populate('candidate', 'name email phone city degree college graduationYear skills skillScores projectLink resumeUrl resume experienceYears')
     .populate('jobTest.attempt', 'startedAt submittedAt correct questions');
   // Job test marks filter: ?minTest=60
   const minTest = Number(req.query.minTest);
@@ -175,7 +175,7 @@ router.get('/portal/jobs/:id/applicants.csv', ah(async (req, res) => {
     { label: 'Job test %', get: (a) => a.jobTest?.score ?? 'NA' },
     { label: 'Job test marks', get: (a) => (a.jobTest?.attempt ? `${a.jobTest.attempt.correct}/${a.jobTest.attempt.questions.length}` : 'NA') },
     { label: 'Test time (min)', get: (a) => (a.jobTest?.attempt?.submittedAt ? Math.round((a.jobTest.attempt.submittedAt - a.jobTest.attempt.startedAt) / 6000) / 10 : 'NA') },
-    { label: 'Resume', get: (a) => a.candidate?.resumeUrl || '' },
+    { label: 'Resume', get: (a) => (a.candidate?.resume?.name ? `Uploaded: ${a.candidate.resume.name}` : a.candidate?.resumeUrl || '') },
     { label: 'Match %', get: (a) => a.match },
     { label: 'Status', get: (a) => a.status },
     { label: 'Applied on', get: (a) => a.createdAt.toISOString().slice(0, 10) }
