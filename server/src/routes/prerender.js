@@ -1,0 +1,184 @@
+// Public pages served with their real <head> tags and readable content already in the HTML.
+//
+// The React app sets titles, canonical links and JobPosting data in the browser (components/Seo.jsx),
+// but link previews (WhatsApp, LinkedIn, X, Facebook) and many crawlers never run JavaScript and
+// only see client/dist/index.html. This route fills that file in on the server for:
+//   /  /jobs  /jobs/:slug-id  /practice  /employers  /register
+// Every tag carries data-rh="true", so react-helmet-async replaces it once the app loads, and React
+// replaces the content inside #root, so visitors get the normal app.
+//
+// nginx must send these paths to the API (see README "SEO pages"). Without client/dist (local dev) it does nothing.
+const fs = require('fs');
+const path = require('path');
+const router = require('express').Router();
+const mongoose = require('mongoose');
+const { Job } = require('../models');
+const { ah } = require('../utils/http');
+const { siteUrl, jobPath, idFromParam, ctcRange, expRange, jobPostingLd } = require('../utils/seo');
+
+const SITE_NAME = 'TekTitans';
+const HOME_TITLE = `${SITE_NAME}: Learn. Practice. Get Hired.`;
+const DEFAULT_DESC = 'TekTitans helps tech freshers practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates.';
+const OG_IMAGE = '/og-image.png';
+
+const DIST = process.env.CLIENT_DIST || path.resolve(__dirname, '../../../client/dist');
+// Re-read index.html when a deploy replaces it (the API restarts before the new build is copied).
+let cache = { mtime: 0, html: null };
+function template() {
+  try {
+    const file = path.join(DIST, 'index.html');
+    const { mtimeMs } = fs.statSync(file);
+    if (mtimeMs !== cache.mtime) cache = { mtime: mtimeMs, html: fs.readFileSync(file, 'utf8') };
+    return cache.html;
+  } catch {
+    return null;
+  }
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const oneLine = (s, n = 300) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
+
+function headTags({ title, desc = DEFAULT_DESC, path: p, type = 'website', noindex = false, jsonLd }) {
+  const base = siteUrl();
+  const fullTitle = title ? `${title} | ${SITE_NAME}` : HOME_TITLE;
+  const url = base + p;
+  const img = base + OG_IMAGE;
+  const d = oneLine(desc);
+  const m = (attr, key, val) => `<meta ${attr}="${key}" content="${esc(val)}" data-rh="true">`;
+  return [
+    `<title>${esc(fullTitle)}</title>`,
+    m('name', 'description', d),
+    noindex ? m('name', 'robots', 'noindex, nofollow') : `<link rel="canonical" href="${esc(url)}" data-rh="true">`,
+    m('property', 'og:site_name', SITE_NAME),
+    m('property', 'og:type', type),
+    m('property', 'og:title', fullTitle),
+    m('property', 'og:description', d),
+    m('property', 'og:url', url),
+    m('property', 'og:image', img),
+    m('property', 'og:image:width', '1200'),
+    m('property', 'og:image:height', '630'),
+    m('property', 'og:image:alt', `${SITE_NAME}: Learn. Practice. Get Hired.`),
+    m('name', 'twitter:card', 'summary_large_image'),
+    m('name', 'twitter:title', fullTitle),
+    m('name', 'twitter:description', d),
+    m('name', 'twitter:image', img),
+    // "<" escaped so text like "</script>" in a job description cannot end the tag early.
+    jsonLd ? `<script type="application/ld+json" data-rh="true">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''
+  ].filter(Boolean).join('\n');
+}
+
+function render(html, head, body) {
+  const cleaned = html
+    .replace(/<title>[\s\S]*?<\/title>\s*/i, '')
+    .replace(/<meta\b[^>]*\bdata-rh="true"[^>]*>\s*/gi, '')
+    .replace(/<link\b[^>]*rel="canonical"[^>]*>\s*/gi, '');
+  return cleaned
+    .replace('</head>', `${head}\n</head>`)
+    .replace(/<div id="root">\s*<\/div>/, `<div id="root">${body}</div>`);
+}
+
+// Plain, readable version of the page. React replaces it as soon as the app starts.
+const NAV = `<nav aria-label="Main"><a href="/">${SITE_NAME}</a> · <a href="/jobs">Jobs</a> · <a href="/practice">Practice tests</a> · <a href="/employers">For employers</a> · <a href="/register">Sign up free</a></nav>`;
+const wrap = (inner) => `<div class="ssr-page" style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,sans-serif;line-height:1.6">${NAV}<main>${inner}</main></div>`;
+
+function jobListHtml(jobs) {
+  if (!jobs.length) return '<p>New jobs appear here as soon as they are approved.</p>';
+  return `<ul>${jobs.map((j) => `<li><a href="${esc(jobPath(j))}">${esc(j.title)}</a> at ${esc(j.company?.name || 'Company')}, ${esc(j.location)} · ${esc(expRange(j))} · ${esc(ctcRange(j))}</li>`).join('')}</ul>`;
+}
+const liveJobs = (limit) => Job.find(LIVE()).sort({ plan: -1, createdAt: -1 }).limit(limit).populate('company', 'name').lean();
+
+const STEPS = [['Learn', 'Pick a path for the role you want.'], ['Practice', 'Solve topic-wise questions.'], ['Get Scored', 'Take timed tests and earn a verified score.'], ['Apply', 'Find jobs you qualify for and apply in one tap.']];
+const PATHS = [['Frontend', 'React, JavaScript, HTML'], ['Java Backend', 'Java, Spring Boot, APIs'], ['Data Analyst', 'Python, SQL, Data Viz'], ['QA', 'Selenium, Test Cases, Bug Tracking']];
+const POINTS = [
+  ['Verified skill scores', 'Every candidate score comes from a timed, proctored test on the platform, not self-reported skills.'],
+  ['Minimum score per job', 'Set Java 70, SQL 60 and see at a glance which applicants meet every minimum.'],
+  ['Applicant tracking built in', 'Move candidates through Applied → Shortlisted → Interview → Offer, in bulk, and export to CSV.'],
+  ['Search pre-assessed talent', 'Find candidates by skill, score and city before you even post a job.']
+];
+
+const HOME_LD = () => [
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png` },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: siteUrl() }
+];
+
+const PAGES = {
+  '/': async () => ({
+    head: { path: '/', jsonLd: HOME_LD() },
+    body: `<h1>From Practice to Offer, in Four Simple Steps</h1><p>Build skills, ace interviews and kickstart your career with confidence.</p>
+<h2>Your Career Journey in Four Steps</h2><ol>${STEPS.map(([t, d]) => `<li><strong>${t}</strong>: ${d}</li>`).join('')}</ol>
+<h2>Choose a path, prove the skills</h2><ul>${PATHS.map(([t, d]) => `<li><strong>${t}</strong>: ${d}</li>`).join('')}</ul>
+<h2>Fresher roles open now</h2>${jobListHtml(await liveJobs(6))}<p><a href="/jobs">See all fresher jobs</a></p>
+<h2>Shortlist freshers who have already proved their skills</h2><p>Get access to skilled, job-ready freshers who have taken verified skill tests. <a href="/employers">Hire on TekTitans</a></p>`
+  }),
+  '/jobs': async () => ({
+    head: { path: '/jobs', title: 'Fresher tech jobs', desc: 'Latest tech jobs for freshers and 0–2 years experience across India. Apply with a verified skill score on TekTitans.' },
+    body: `<h1>Jobs for tech freshers</h1>${jobListHtml(await liveJobs(50))}`
+  }),
+  '/practice': async () => ({
+    head: { path: '/practice', title: 'Free skill tests for tech freshers', desc: 'Take free, timed skill tests in Java, JavaScript, Python, SQL and more. Earn a verified score that employers trust when shortlisting freshers.' },
+    body: '<h1>Earn a verified skill score employers trust</h1><p>Each test is 10 timed questions picked at random from our question bank. Your best score becomes your verified score, shown on your profile and used to match you with jobs.</p><p><a href="/register">Create a free account</a> to start a test.</p>'
+  }),
+  '/employers': async () => ({
+    head: { path: '/employers', title: 'Hire pre-assessed tech freshers', desc: 'Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Faster, fairer hiring for startups and IT companies.' },
+    body: `<h1>Hire freshers on proven skills, not just resumes</h1><p>Post a job, set the minimum skill scores you need, and review a shortlist of candidates who have already passed.</p>${POINTS.map(([t, d]) => `<h2>${esc(t)}</h2><p>${esc(d)}</p>`).join('')}<p><a href="/register">Start free</a></p>`
+  }),
+  '/register': async () => ({
+    head: { path: '/register', title: 'Create your account', desc: 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.' },
+    body: '<h1>Create your free TekTitans account</h1><p>Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.</p>'
+  })
+};
+
+function send(res, html, status = 200) {
+  // helmet's default Content-Security-Policy is meant for the JSON API; nginx serves the app without one.
+  res.removeHeader('Content-Security-Policy');
+  res.status(status).type('html').set('Cache-Control', 'public, max-age=300').send(html);
+}
+
+for (const [p, build] of Object.entries(PAGES)) {
+  router.get(p, ah(async (_req, res, next) => {
+    const html = template();
+    if (!html) return next();
+    const { head, body } = await build();
+    send(res, render(html, headTags(head), wrap(body)));
+  }));
+}
+
+router.get('/jobs/:param', ah(async (req, res, next) => {
+  const html = template();
+  if (!html) return next();
+  const id = idFromParam(req.params.param);
+  const job = id && mongoose.isValidObjectId(id)
+    ? await Job.findById(id).populate('company', 'name website').lean()
+    : null;
+  // Missing or not public: a real 404 for crawlers; the app still shows its own "not found" (or the job, to its employer).
+  if (!job || job.status !== 'approved') {
+    return send(res, render(html, headTags({ path: req.path, title: 'Job not found', noindex: true }), ''), 404);
+  }
+  const canonical = jobPath(job);
+  // Old id-only links (and renamed jobs) move to the keyword URL, keeping any query string.
+  if (req.path !== canonical) {
+    const qs = req.originalUrl.slice(req.path.length);
+    return res.redirect(301, canonical + qs);
+  }
+  const company = job.company?.name || 'Company';
+  const facts = [job.location, expRange(job), ctcRange(job)].filter(Boolean).join(' · ');
+  const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  const body = `<p><a href="/jobs">Back to jobs</a></p><h1>${esc(job.title)}</h1><p>${esc(company)} · ${esc(facts)}</p>
+${job.skills?.length ? `<p>Skills: ${esc(job.skills.join(', '))}</p>` : ''}
+<h2>About the role</h2><p>${esc(job.description)}</p>
+${job.responsibilities?.length ? `<h2>What you’ll do</h2>${list(job.responsibilities)}` : ''}
+${job.requirements?.length ? `<h2>What we’re looking for</h2>${list(job.requirements)}` : ''}
+${job.eligibility ? `<p><strong>Eligibility:</strong> ${esc(job.eligibility)}</p>` : ''}
+<p><a href="/register">Sign up free to apply</a></p>`;
+  send(res, render(html, headTags({
+    path: canonical,
+    type: 'article',
+    title: `${job.title} at ${company}${job.location ? `, ${job.location}` : ''}`,
+    desc: `${job.title} at ${company}. ${facts}. ${job.description || ''}`,
+    jsonLd: jobPostingLd(job, siteUrl() + canonical)
+  }), wrap(body)));
+}));
+
+module.exports = router;

@@ -84,3 +84,15 @@ export function stepTrack(app, job) {
   }
   return { labels: ['Applied', ...steps], n, rejected };
 }
+
+// Keyword-rich job URLs: "/jobs/react-developer-acme-noida-6b13cc84bfe74919800dba2d".
+// server/src/utils/seo.js builds the same path (sitemap, 301s from id-only links); keep the two in step.
+const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+export function jobPath(job) {
+  const id = String(job?._id ?? job ?? '');
+  if (!job?.title) return `/jobs/${id}`;
+  const slug = slugify([job.title, job.company?.name, job.location].filter(Boolean).join(' ')).slice(0, 80).replace(/-+$/, '');
+  return `/jobs/${slug ? `${slug}-` : ''}${id}`;
+}
+// The job id at the end of a /jobs/:id param (old id-only links work too).
+export const idFromParam = (param) => (String(param || '').match(/[a-f0-9]{24}$/i) || [String(param || '')])[0];

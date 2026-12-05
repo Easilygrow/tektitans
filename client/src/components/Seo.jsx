@@ -32,9 +32,11 @@ export default function Seo({ title, desc = DEFAULT_DESC, path, image = DEFAULT_
       <meta property="og:description" content={description} />
       <meta property="og:url" content={url} />
       <meta property="og:image" content={img} />
-      <meta property="og:image:alt" content={`${SITE_NAME} logo`} />
-      {/* og-image.png is square (512px): "summary" shows it as a thumbnail. Switch to summary_large_image with a 1200×630 banner. */}
-      <meta name="twitter:card" content="summary" />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={`${SITE_NAME}: Learn. Practice. Get Hired.`} />
+      {/* og-image.png is a 1200×630 banner, so link previews show it large. */}
+      <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={img} />
