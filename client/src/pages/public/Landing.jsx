@@ -76,7 +76,7 @@ function Trophy() {
 
 // Tells Google the site's name and logo (shown beside search results).
 const HOME_LD = [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/og-image.png` },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo.png` },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL }
 ];
 

@@ -5,7 +5,8 @@ import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
 import { CompanyLogo, ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
-import { ago, ctcRange, date, expRange, modeLabel, stepTrack } from '../../utils';
+import { useEffect } from 'react';
+import { ago, ctcRange, date, expRange, idFromParam, jobPath, modeLabel, stepTrack } from '../../utils';
 
 export const EMPLOYMENT = { 'full-time': 'Full-time', internship: 'Internship', contract: 'Contract', 'part-time': 'Part-time' };
 
@@ -152,11 +153,17 @@ function ScoreCard({ job, user, onApplied, id }) {
 }
 
 export default function JobDetail() {
-  const { id } = useParams();
+  const { id: param } = useParams();
+  const id = idFromParam(param); // "/jobs/react-developer-acme-noida-<id>" or an old "/jobs/<id>" link
   const { user } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
   const { data, loading, error, reload } = useApi(`/jobs/${id}`);
+  // Show the keyword URL in the address bar (and in shared links) once the job is loaded.
+  const canonical = data?.job && String(data.job._id) === id ? jobPath(data.job) : null;
+  useEffect(() => {
+    if (canonical && window.location.pathname !== canonical) nav(canonical + window.location.search, { replace: true });
+  }, [canonical, nav]);
 
   // Opening another job (e.g. from Similar jobs) shows the spinner instead of the previous job while it loads.
   const stale = data && String(data.job?._id) !== id;
@@ -204,11 +211,11 @@ export default function JobDetail() {
   return (
     <div className="db-page">
       {/* Unapproved jobs (seen only by their employer or an admin) stay out of search engines. */}
-      <Seo type="article" path={`/jobs/${id}`}
+      <Seo type="article" path={jobPath(job)}
         title={`${job.title} at ${companyName}${job.location ? `, ${job.location}` : ''}`}
         desc={`${job.title} at ${companyName}. ${[job.location, expRange(job), ctcRange(job)].filter(Boolean).join(' · ')}. ${job.description || ''}`}
         noindex={job.status !== 'approved'}
-        jsonLd={job.status === 'approved' ? jobPostingLd(job, `${SITE_URL}/jobs/${id}`) : undefined} />
+        jsonLd={job.status === 'approved' ? jobPostingLd(job, SITE_URL + jobPath(job)) : undefined} />
       <div className="pw-container db-wrap">
         <Link to="/jobs" className="jd-back"><Icon name="arrowLeft" size={18} />Back to jobs</Link>
         {job.status !== 'approved' && <div className="callout callout--muted">This job is <Status value={job.status} /> and is not visible to candidates.</div>}
@@ -271,7 +278,7 @@ export default function JobDetail() {
                   {similar.map((s) => {
                     const gap = s.matchBreakdown?.find((b) => !b.meets && b.required);
                     return (
-                      <Link key={s._id} to={`/jobs/${s._id}`} className="jd-sim">
+                      <Link key={s._id} to={jobPath(s)} className="jd-sim">
                         <span className="jd-sim__co">{s.company?.name}</span>
                         <strong>{s.title}</strong>
                         <span className="jd-sim__meta">{s.location} · {ctcRange(s)}</span>

@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Pager, Spinner, Status, Steps, usePaged, useToast } from '../../components/ui';
-import { date } from '../../utils';
+import { date, jobPath } from '../../utils';
 
 const FILTERS = ['', 'applied', 'shortlisted', 'interview', 'offer', 'rejected'];
 
@@ -33,7 +33,7 @@ export default function Applications() {
             {paged.items.map((a) => (
               <article key={a._id} className="pw-card" style={{ gap: 'var(--space-4)' }}>
                 <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                  <div className="cell-title"><Link to={`/jobs/${a.job?._id}`} style={{ color: 'var(--ink)', fontWeight: 600, fontSize: 18, textDecoration: 'none' }}>{a.job?.title || 'Job removed'}</Link><span>{a.job?.company?.name} · {a.job?.location} · applied {date(a.createdAt)}</span></div>
+                  <div className="cell-title"><Link to={jobPath(a.job)} style={{ color: 'var(--ink)', fontWeight: 600, fontSize: 18, textDecoration: 'none' }}>{a.job?.title || 'Job removed'}</Link><span>{a.job?.company?.name} · {a.job?.location} · applied {date(a.createdAt)}</span></div>
                   <Status value={a.status}>{a.status !== 'rejected' && a.stage ? a.stage : a.status}</Status>
                 </div>
                 <Steps app={a} />
