@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner, Status, Steps, Switch, useToast } from '../../components/ui';
-import { date } from '../../utils';
+import { date, jobPath } from '../../utils';
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; }
 
@@ -144,7 +144,7 @@ export default function CandidateDashboard() {
                     <thead><tr><th>Role</th><th>Location</th><th>Applied</th><th>Progress</th><th>Status</th></tr></thead>
                     <tbody>{applications.slice(0, 6).map((a) => (
                       <tr key={a._id}>
-                        <td><div className="cell-title"><Link to={`/jobs/${a.job?._id}`} style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'none' }}>{a.job?.title || 'Job removed'}</Link><span>{a.job?.company?.name}</span></div></td>
+                        <td><div className="cell-title"><Link to={jobPath(a.job)} style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'none' }}>{a.job?.title || 'Job removed'}</Link><span>{a.job?.company?.name}</span></div></td>
                         <td className="muted">{a.job?.location}</td>
                         <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(a.createdAt)}</td>
                         <td><Steps app={a} /></td>

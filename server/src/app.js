@@ -31,6 +31,7 @@ function createApp() {
   app.use(require('./routes/seo')); // /sitemap.xml
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+  app.use(require('./routes/prerender')); // public pages with SEO tags in the HTML (needs client/dist)
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {

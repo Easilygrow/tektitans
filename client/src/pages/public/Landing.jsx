@@ -76,7 +76,8 @@ function Trophy() {
 
 const HOME_DESC = 'Practise free skill tests, earn a verified score and get hired for fresher IT jobs in India. Employers post jobs and shortlist pre-assessed tech freshers.';
 
-// Answers shown on the page and sent to Google as FAQPage data. Keep both in step with the product.
+// Answers shown on the page and sent to Google as FAQPage data. Keep in step with the product,
+// and with HOME_DESC/FAQS in server/src/routes/prerender.js.
 const FAQS = [
   ['What is TekTitans?', 'TekTitans is a career platform for tech freshers in India. You learn, practise topic-wise questions, take timed skill tests and apply to fresher jobs with a verified score that employers can see.'],
   ['Are the skill tests free?', 'Yes. Create a free account to start practising and taking skill tests in areas like Java, JavaScript, Python and SQL. Longer plans are available once you sign up.'],
@@ -88,7 +89,7 @@ const FAQS = [
 
 // Tells Google the site's name and logo (shown beside search results), the job search box and the FAQ.
 const HOME_LD = [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/og-image.png`, description: HOME_DESC },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo.png`, description: HOME_DESC },
   {
     '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL,
     potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/jobs?q={search_term_string}`, 'query-input': 'required name=search_term_string' }

@@ -6,8 +6,7 @@ import { useLocation } from 'react-router-dom';
 export const SITE_NAME = 'TekTitans';
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
 const DEFAULT_DESC = 'TekTitans helps tech freshers practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates.';
-// 1200×630 banner for link previews (Google, LinkedIn, WhatsApp, X).
-const DEFAULT_IMAGE = '/og-banner.png';
+const DEFAULT_IMAGE = '/og-image.png';
 export const HOME_TITLE = `${SITE_NAME} – Skill Tests & IT Jobs for Freshers in India`;
 
 /**
@@ -34,9 +33,10 @@ export default function Seo({ title, desc = DEFAULT_DESC, path, image = DEFAULT_
       <meta property="og:description" content={description} />
       <meta property="og:url" content={url} />
       <meta property="og:image" content={img} />
-      <meta property="og:image:alt" content={`${SITE_NAME} – skill tests and IT jobs for tech freshers`} />
-      {image === DEFAULT_IMAGE && <meta property="og:image:width" content="1200" />}
-      {image === DEFAULT_IMAGE && <meta property="og:image:height" content="630" />}
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={`${SITE_NAME}: Learn. Practice. Get Hired.`} />
+      {/* og-image.png is a 1200×630 banner, so link previews show it large. */}
       <meta property="og:locale" content="en_IN" />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />

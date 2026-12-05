@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api, qs } from '../../api/client';
 import { Empty, ErrorBox, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
-import { ctcRange, date } from '../../utils';
+import { ctcRange, date, jobPath } from '../../utils';
 
 export default function EmployerJobs() {
   const [params, setParams] = useSearchParams();
@@ -38,7 +38,7 @@ export default function EmployerJobs() {
                 <span className="pw-support">{j.applicants} {j.applicants === 1 ? 'applicant' : 'applicants'}{j.minScores?.length ? ` · min scores ${j.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}` : ''}</span>
                 <div className="pw-actions">
                   <Link className="pw-btn pw-btn--secondary pw-btn--sm" to={`/employer/jobs/${j._id}/applicants`}>Applicants</Link>
-                  <Link className="pw-btn pw-btn--ghost pw-btn--sm" to={`/jobs/${j._id}`}>Preview</Link>
+                  <Link className="pw-btn pw-btn--ghost pw-btn--sm" to={jobPath(j)}>Preview</Link>
                   {j.status !== 'closed' && <Link className="pw-btn pw-btn--ghost pw-btn--sm" to={`/employer/jobs/${j._id}/edit`}>Edit</Link>}
                   {j.status !== 'closed' && <button className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => act(j, 'close')}>Close</button>}
                   {!j.applicants && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => act(j, 'delete')}>Delete</button>}

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { CompanyLogo, Icon, LogoTile, MatchMeter, useToast } from './ui';
-import { ago, ctcRange, expRange, modeLabel } from '../utils';
+import { ago, ctcRange, expRange, jobPath, modeLabel } from '../utils';
 import { api } from '../api/client';
 import { useAuth } from '../api/auth';
 import { useApply } from './useApply';
@@ -30,7 +30,7 @@ export default function JobCard({ job, onChange, variant }) {
     <>
       {job.applyMode === 'test' && !applied && canApply && <span className="job-apply-note"><Icon name="badge" size={14} />Skill test before applying</span>}
       <div className={`job-actions ${canApply ? '' : 'job-actions--single'}`}>
-        <Link className="pw-btn pw-btn--secondary pw-btn--sm job-actions__secondary" to={`/jobs/${job._id}`}>View details</Link>
+        <Link className="pw-btn pw-btn--secondary pw-btn--sm job-actions__secondary" to={jobPath(job)}>View details</Link>
         {canApply && (applied
           ? <button type="button" className="pw-btn pw-btn--sm job-actions__applied" disabled><Icon name="check" size={16} />Applied</button>
           : <button type="button" className="pw-btn pw-btn--primary pw-btn--sm" onClick={apply} disabled={applying}
@@ -53,7 +53,7 @@ export default function JobCard({ job, onChange, variant }) {
         <div className="jm__top">
           <CompanyLogo className="jc__logo jm__logo" name={job.company?.name} jobId={job._id} />
           <div className="jm__head">
-            <h3><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
+            <h3><Link to={jobPath(job)}>{job.title}</Link></h3>
             <span>{job.company?.name}</span>
           </div>
           {saveBtn}
@@ -73,7 +73,7 @@ export default function JobCard({ job, onChange, variant }) {
           <div className="jc__co"><strong>{job.company?.name}</strong><span>{ago(job.createdAt)}</span></div>
           {saveBtn}
         </div>
-        <h3 className="jc__title"><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
+        <h3 className="jc__title"><Link to={jobPath(job)}>{job.title}</Link></h3>
         <ul className="jc__meta">
           <li><Icon name="mapPin" size={15} />{job.location} · {modeLabel[job.workMode]}</li>
           <li><Icon name="briefcase" size={15} />{expRange(job)}</li>
@@ -99,7 +99,7 @@ export default function JobCard({ job, onChange, variant }) {
         {saveBtn}
       </div>
       <div className="stack-2" style={{ gap: 'var(--space-1)' }}>
-        <h3 className="pw-h4" style={{ fontSize: 20 }}><Link to={`/jobs/${job._id}`}>{job.title}</Link></h3>
+        <h3 className="pw-h4" style={{ fontSize: 20 }}><Link to={jobPath(job)}>{job.title}</Link></h3>
         <p className="pw-support">{job.location} · {modeLabel[job.workMode]} · {expRange(job)}</p>
         <p style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>{ctcRange(job)}</p>
       </div>
