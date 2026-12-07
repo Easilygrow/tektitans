@@ -708,17 +708,19 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .site-footer__col a { font-size: 15px; color: var(--ink-muted); text-decoration: none; }
 .site-footer__col a:hover { color: var(--accent); }
 .site-footer__bottom { border-top: 1px solid var(--line); padding-block: var(--space-4); }
-.site-footer__bottom:first-child { border-top: 0; } /* compact footer: the footer's own line is enough */
-.site-footer__bottom p { margin: 0; text-align: center; font-size: 14px; color: var(--ink-subtle); }
+/* Compact footer (signed-in candidates): centred, and the footer's own line is enough. */
+.site-footer__bottom:first-child { border-top: 0; text-align: center; }
+.site-footer__bottom p { margin: 0; font-size: 14px; color: var(--ink-subtle); }
 @media (max-width: 860px) { .site-footer__grid { grid-template-columns: 1fr 1fr; } .site-footer__brand { grid-column: 1 / -1; } .site-footer__col { padding-left: 0; border-left: 0; } }
 
 /* ---------- home ---------- */
 .home { --home-tint: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
 .home-hero { position: relative; overflow: hidden; background: radial-gradient(ellipse 60% 80% at 85% 60%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), linear-gradient(180deg, var(--home-tint), var(--surface)); }
 .home-hero__grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: var(--space-8); padding-block: var(--space-12) var(--space-8); }
-.home-hero__text { display: flex; flex-direction: column; gap: var(--space-5, 20px); align-items: flex-start; }
+.home-hero__text { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-5, 20px); align-items: flex-start; }
 .home-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px var(--space-3); border-radius: var(--radius-full); background: color-mix(in srgb, var(--accent) 14%, var(--surface-raised)); color: var(--accent); font-size: 14px; font-weight: 600; }
-.home-hero h1 { margin: 0; font-size: clamp(36px, 2.6vw + 22px, 56px); line-height: 1.08; font-weight: 800; letter-spacing: -0.025em; color: var(--ink); }
+/* Sized from the text column so "From Practice to Offer," always fits on one line. */
+.home-hero h1 { margin: 0; font-size: min(56px, 8.6cqi); white-space: nowrap; line-height: 1.08; font-weight: 800; letter-spacing: -0.025em; color: var(--ink); }
 .home-hero h1 span { display: block; color: var(--accent); }
 .home-hero__text > p { margin: 0; max-width: 34em; font-size: 19px; line-height: 1.5; color: var(--ink-muted); }
 .home-hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }

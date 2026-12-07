@@ -8,7 +8,7 @@
 <title>TekTitans: Learn. Practice. Get Hired.</title>
 <!-- Fallbacks for crawlers that do not run JavaScript (WhatsApp, LinkedIn, Facebook link previews). Pages set their own in components/Seo.jsx. -->
 <meta name="description" content="TekTitans helps tech freshers practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates." data-rh="true">
-<meta name="theme-color" content="#0e1116">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="TekTitans" data-rh="true">
 <meta property="og:type" content="website" data-rh="true">
 <meta property="og:title" content="TekTitans: Learn. Practice. Get Hired." data-rh="true">
@@ -25,8 +25,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
-  // Paint the page in the right theme before the app loads (dark unless the visitor chose light), so there is no white flash.
-  try { document.documentElement.dataset.theme = localStorage.getItem('portal_theme_v2') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  // Paint the page in the right theme before the app loads (light unless the visitor chose dark), so there is no flash of the wrong colour.
+  try { document.documentElement.dataset.theme = localStorage.getItem('portal_theme_v3') === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
 </script>
 </head>
 <body>
