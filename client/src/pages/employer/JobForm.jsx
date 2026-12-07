@@ -15,7 +15,7 @@ import { subscriptionOf } from '../../components/Layouts';
 
 const EMPTY = {
   title: '', description: '', skills: [], location: '', workMode: 'onsite', ctcMin: '', ctcMax: '', experienceMin: 0, experienceMax: 1,
-  openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', testBlocks: [], testCutoff: 60, testMinutes: 30, testAutoReject: false,
+  openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', testBlocks: [], testCutoff: 60, testMinutes: 20, testAutoReject: false,
   employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: DEFAULT_SELECTION, rejectStep: false
 };
 // These lists are edited as one-item-per-line text; the server splits them. The selection process is a checkbox list.
@@ -78,7 +78,7 @@ export default function JobForm({ admin = false }) {
         applyUrl: j.applyUrl || '',
         testBlocks: j.testBlocks?.length ? blocksToForm(j.testBlocks) : (j.applyMode === 'test' ? [emptyBlock()] : []),
         testCutoff: j.testCutoff ?? 60,
-        testMinutes: j.testMinutes ?? 30,
+        testMinutes: j.testMinutes ?? 20,
         testAutoReject: !!j.testAutoReject
       });
     }

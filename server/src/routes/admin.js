@@ -680,6 +680,9 @@ router.delete('/topics/:id', ah(async (req, res) => {
 }));
 
 // ---------- question bank ----------
+// Super admin's choice: may candidate skill tests use this question? On unless switched off ("false" comes from the upload form).
+const skillTestChoice = (b) => b.inSkillTest !== false && b.inSkillTest !== 'false';
+
 router.get('/questions', ah(async (req, res) => {
   await ensureSubjectsSeeded();
   const { p, l } = page(req);
@@ -701,7 +704,7 @@ router.get('/questions', ah(async (req, res) => {
 router.post('/questions', ah(async (req, res) => {
   const b = req.body || {};
   const q = buildQuestion(b, await resolvePlacement(b.subjectId, b.topicId));
-  res.status(201).json({ question: await Question.create({ ...q, createdBy: req.user._id }) });
+  res.status(201).json({ question: await Question.create({ ...q, inSkillTest: skillTestChoice(b), createdBy: req.user._id }) });
 }));
 
 router.put('/questions/:id', ah(async (req, res) => {
@@ -709,6 +712,7 @@ router.put('/questions/:id', ah(async (req, res) => {
   if (!existing) throw new HttpError(404, 'Question not found');
   const b = req.body || {};
   Object.assign(existing, buildQuestion(b, await resolvePlacement(b.subjectId, b.topicId)));
+  if (b.inSkillTest !== undefined) existing.inSkillTest = skillTestChoice(b);
   await existing.save();
   res.json({ question: existing });
 }));
@@ -739,7 +743,7 @@ router.get('/questions/template.csv', (req, res) => {
   res.send(toCSV(TEMPLATE_SAMPLES[type], TEMPLATE_COLUMNS.map((c) => ({ label: c, get: (r) => r[c] }))));
 });
 
-// POST /api/admin/questions/bulk  (multipart: "file" = CSV, plus subjectId, topicId, difficulty, type)
+// POST /api/admin/questions/bulk  (multipart: "file" = CSV, plus subjectId, topicId, difficulty, type, inSkillTest)
 router.post('/questions/bulk', upload.single('file'), ah(async (req, res) => {
   const b = req.body || {};
   const place = await resolvePlacement(b.subjectId, b.topicId);
@@ -764,7 +768,7 @@ router.post('/questions/bulk', upload.single('file'), ah(async (req, res) => {
         .map((x) => (/^[A-F]$/.test(x) ? x.charCodeAt(0) - 65 : Number(x) - 1));
       if (type === 'single' && picks.length > 1) throw new HttpError(400, 'A single-answer question has one correct option. Upload it with Multiple Answer instead.');
       const q = buildQuestion({ type, text: r.question, marks: r.marks || 1, options, correctIndex: picks[0], correctIndexes: picks, difficulty: b.difficulty }, place);
-      good.push({ ...q, createdBy: req.user._id });
+      good.push({ ...q, inSkillTest: skillTestChoice(b), createdBy: req.user._id });
     } catch (e) { errors.push({ row: i + 2, error: e.message }); }
   });
   if (good.length) await Question.insertMany(good);

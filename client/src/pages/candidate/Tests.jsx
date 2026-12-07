@@ -1,8 +1,11 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { Empty, ErrorBox, Icon, Spinner, Pager, usePaged } from '../../components/ui';
-import { date, dateTime } from '../../utils';
+import { date } from '../../utils';
+import { LEVEL_LABEL, runUrl, testTitle, topicsUrl } from './testLinks';
 import { useState } from 'react';
+
+const timeTaken = (a) => { const s = Math.max(0, Math.round((new Date(a.submittedAt) - new Date(a.startedAt)) / 1000)); return a.submittedAt ? `${Math.floor(s / 60)}m ${s % 60}s` : '—'; };
 
 export default function Tests() {
   const { data, loading, error, reload } = useApi('/tests');
@@ -20,10 +23,10 @@ export default function Tests() {
     <div className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-20)' }}>
       <div className="stack-6">
         <div className="page-head">
-          <div><h1 className="pw-h2">Practice hub</h1><p className="pw-support">Each test: up to 10 questions, 1 minute per question. Your best score becomes your verified score.</p></div>
+          <div><h1 className="pw-h2">Practice hub</h1><p className="pw-support">Each test: up to 10 questions in 20 minutes. Your best full test score becomes your verified score.</p></div>
         </div>
         {data?.inProgress && (
-          <div className="callout"><Icon name="clock" /><span>You have a <strong>{data.inProgress.skill}</strong> test in progress. <Link to={data.inProgress.job ? `/candidate/tests/run?job=${data.inProgress.job}&applyJob=${data.inProgress.job}` : `/candidate/tests/run?skill=${encodeURIComponent(data.inProgress.skill)}`}>Resume it</Link></span></div>
+          <div className="callout"><Icon name="clock" /><span>You have a <strong>{testTitle(data.inProgress)}</strong> test in progress. <Link to={runUrl(data.inProgress)}>Resume it</Link></span></div>
         )}
         {missing && <div className="callout callout--muted">A {params.get('skill')} test is not available yet. Try a related skill below.</div>}
         <div className="tabs" role="tablist">
@@ -34,21 +37,17 @@ export default function Tests() {
           <ErrorBox error={error} onRetry={reload} />
           {loading && !data ? <Spinner /> : (
             <div className="pw-grid pw-grid--3">
-              {items.map((t) => {
-                const locked = !!t.retakeAvailableAt;
-                return (
+              {items.map((t) => (
                   <article key={t.skill} className="pw-card" style={t.skill.toLowerCase() === focus ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : undefined}>
                     <div className="row-between"><h2 className="pw-h4">{t.skill}</h2>{t.score !== null && <span className="pw-badge"><Icon name="badge" size={14} />{t.score}/100</span>}</div>
                     <p className="pw-support">{t.questionCount} questions · {t.minutes} min{t.topics.length ? ` · ${t.topics.slice(0, 3).join(', ')}` : ''}</p>
                     {t.score !== null && <div className="bar"><span style={{ width: `${t.score}%` }} /></div>}
                     <span className="pw-label" style={{ fontWeight: 500 }}>{t.attempts ? `${t.attempts} ${t.attempts === 1 ? 'attempt' : 'attempts'}${t.verifiedAt ? ` · verified ${date(t.verifiedAt)}` : ''}` : 'Not attempted yet'}</span>
-                    <button className={`pw-btn ${t.score === null ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={locked}
-                      onClick={() => nav(`/candidate/tests/run?skill=${encodeURIComponent(t.skill)}`)}>
-                      {locked ? `Retake after ${dateTime(t.retakeAvailableAt)}` : t.score === null ? 'Start test' : 'Retake to improve'}
+                    <button className={`pw-btn ${t.score === null ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} onClick={() => nav(topicsUrl(t.skill))}>
+                      {t.score === null ? 'Start test' : 'View tests'}
                     </button>
                   </article>
-                );
-              })}
+              ))}
             </div>
           )}
         </>}
@@ -56,10 +55,10 @@ export default function Tests() {
         {tab === 'history' && (
           <div className="pw-card">
             {!history.data?.items.length ? <Empty title="No results yet" text="Finish a test to see your results here." /> : (
-              <div className="table-wrap"><table className="table" style={{ minWidth: 560 }}>
-                <thead><tr><th>Test</th><th>Score</th><th>Correct</th><th>Percentile</th><th>Date</th><th /></tr></thead>
+              <div className="table-wrap"><table className="table" style={{ minWidth: 960 }}>
+                <thead><tr><th>Subject</th><th>Topic</th><th>Level</th><th>Score</th><th>Correct</th><th>Percentile</th><th>Time taken</th><th>Date</th><th /></tr></thead>
                 <tbody>{historyPaged.items.map((a) => (
-                  <tr key={a._id}><td style={{ fontWeight: 600 }}>{a.skill}</td><td>{a.score}/100</td><td>{a.correct}/{a.total}</td><td>{a.percentile}th</td><td className="muted">{date(a.submittedAt)}</td><td><Link to={`/candidate/tests/result/${a._id}`}>View</Link></td></tr>
+                  <tr key={a._id}><td><div className="cell-title"><strong>{a.skill}</strong>{a.job && <span>Job test</span>}</div></td><td style={{ maxWidth: 260 }}>{a.topics?.join(', ') || '—'}</td><td style={{ maxWidth: 200 }}>{a.levels?.map((l) => LEVEL_LABEL[l]).join(', ') || '—'}</td><td>{a.score ?? 0}/100</td><td>{a.correct ?? 0}/{a.total}</td><td>{a.percentile ?? 0}th</td><td style={{ whiteSpace: 'nowrap' }}>{timeTaken(a)}</td><td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(a.submittedAt)}</td><td><Link to={`/candidate/tests/result/${a._id}`}>View</Link></td></tr>
                 ))}</tbody>
               </table></div>
             )}

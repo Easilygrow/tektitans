@@ -24,7 +24,7 @@ export default function Practice() {
               <article key={s} className="pw-card">
                 <span className="pw-card__icon"><Icon name="badge" size={22} /></span>
                 <h2 className="pw-h4">{s}</h2>
-                <p className="pw-support">10 questions · 10 minutes · tab switches are recorded</p>
+                <p className="pw-support">10 questions · 20 minutes · tab switches are recorded</p>
                 <Link className="pw-btn pw-btn--secondary pw-btn--block" to="/login" state={{ from: `/candidate/tests?skill=${s}` }}>Take {s} test</Link>
               </article>
             ))}

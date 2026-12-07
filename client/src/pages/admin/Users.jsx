@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { useAuth } from '../../api/auth';
-import { Empty, ErrorBox, Icon, Pager, Spinner, useToast } from '../../components/ui';
+import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, useToast } from '../../components/ui';
 import UserForm from './UserForm';
 
 const ROLES = [['', 'All roles'], ['candidate', 'Candidates'], ['employer', 'Employers'], ['superadmin', 'Admins']];
@@ -34,6 +34,8 @@ export default function AdminUsers() {
   const { user: me } = useAuth();
   const toast = useToast();
   const [form, setForm] = useState(null); // { user } — user is null when adding
+  const [remove, setRemove] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   // Keeps role, search and page size in the URL; any change goes back to page 1 unless a page is given.
   const go = (patch) => {
@@ -42,10 +44,10 @@ export default function AdminUsers() {
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   };
 
-  async function remove(u) {
-    if (!window.confirm(`Delete ${u.name}? This cannot be undone. Accounts with applications or posted jobs cannot be deleted; block them instead.`)) return;
-    try { await api(`/admin/users/${u._id}`, { method: 'DELETE' }); toast(`${u.name} deleted`); reload(); }
-    catch (e) { toast(e.message, 'error'); }
+  async function doRemove() {
+    setBusy(true);
+    try { await api(`/admin/users/${remove._id}`, { method: 'DELETE' }); toast(`${remove.name} deleted`); setRemove(null); reload(); }
+    catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
 
   return (
@@ -90,7 +92,7 @@ export default function AdminUsers() {
                   <td><span className={`status status--dot status--${u.status === 'active' ? 'active' : 'blocked'}`}>{u.status === 'active' ? 'Active' : 'Blocked'}</span></td>
                   <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                     <button className="icon-btn" title="Edit" aria-label={`Edit ${u.name}`} onClick={() => setForm({ user: u })}><Icon name="edit" size={18} /></button>
-                    <button className="icon-btn" title="Delete" aria-label={`Delete ${u.name}`} style={{ color: u._id === me?._id ? undefined : 'var(--danger)' }} disabled={u._id === me?._id} onClick={() => remove(u)}><Icon name="trash" size={18} /></button>
+                    <button className="icon-btn" title="Delete" aria-label={`Delete ${u.name}`} style={{ color: u._id === me?._id ? undefined : 'var(--danger)' }} disabled={u._id === me?._id} onClick={() => setRemove(u)}><Icon name="trash" size={18} /></button>
                   </div></td>
                 </tr>
               );
@@ -101,6 +103,11 @@ export default function AdminUsers() {
       </section>
 
       {form && <UserForm user={form.user} me={me} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+      {remove && (
+        <Modal title="Delete user?" onClose={() => setRemove(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setRemove(null)}>No</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={doRemove}>Yes</button></>}>
+          <p>Delete <strong>{remove.name}</strong>? This cannot be undone. Accounts with applications or posted jobs cannot be deleted; block them instead.</p>
+        </Modal>
+      )}
     </>
   );
 }

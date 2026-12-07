@@ -31,15 +31,11 @@ export default function AdminJobs() {
     try { await api(`/admin/jobs/${job._id}/review`, { method: 'POST', body: { action, note } }); toast(action === 'approve' ? 'Job approved and live' : 'Job rejected'); setReject(null); reload(); }
     catch (e) { toast(e.message, 'error'); }
   }
-  async function flag(job) {
-    try { await api(`/admin/jobs/${job._id}/spam`, { method: 'PATCH', body: { spamFlag: !job.spamFlag } }); reload(); }
-    catch (e) { toast(e.message, 'error'); }
-  }
 
   return (
     <>
       <div className="page-head">
-        <div><h1 className="pw-h2">Job approvals</h1><p className="pw-support">Flagged posts are listed first. Check for fees, phone numbers and unrealistic pay.{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
+        <div><h1 className="pw-h2">Job approvals</h1><p className="pw-support">Possible spam posts stay pending until you review them. Check for fees, phone numbers and unrealistic pay.{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
       </div>
 
       <section className="pw-card dt">
@@ -59,8 +55,8 @@ export default function AdminJobs() {
 
         {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
         {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No jobs found" text={q || status ? 'Try a different search or status.' : 'Queue is clear.'} /> : (
-          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1100 }}>
-            <thead><tr><th>Job</th><th>Company</th><th>Posted</th><th>Apply via</th><th>Applicants</th><th>Flags</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 960 }}>
+            <thead><tr><th>Job</th><th>Company</th><th>Posted</th><th>Apply via</th><th>Applicants</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{data.items.map((j) => (
               <tr key={j._id}>
                 <td><button className="cell-title" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit' }} onClick={() => setOpen(j)}><strong style={{ fontWeight: 500, color: 'var(--accent)' }}>{j.title}</strong><span>{j.location} · {ctcRange(j)}</span></button></td>
@@ -68,13 +64,11 @@ export default function AdminJobs() {
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(j.createdAt)}</td>
                 <td><span className="pill">{APPLY_LABEL[applyModeOf(j)]}</span></td>
                 <td>{j.applicants ? <Link to={`/admin/jobs/${j._id}/applicants`} style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{j.applicants}</Link> : <span className="muted">0</span>}</td>
-                <td>{j.spamFlag ? <Status value="spam">Possible spam</Status> : <span className="muted">—</span>}</td>
                 <td><Status value={j.status} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                   <Link className="icon-btn" title="View applicants" aria-label={`View applicants for ${j.title}`} to={`/admin/jobs/${j._id}/applicants`}><Icon name="users" size={18} /></Link>
                   {j.status !== 'approved' && j.status !== 'closed' && <button className="icon-btn" title="Approve" aria-label={`Approve ${j.title}`} style={{ color: 'var(--accent)' }} onClick={() => review(j, 'approve')}><Icon name="check" size={18} /></button>}
                   {j.status !== 'rejected' && j.status !== 'closed' && <button className="icon-btn" title="Reject" aria-label={`Reject ${j.title}`} style={{ color: 'var(--danger)' }} onClick={() => setReject({ job: j, note: '' })}><Icon name="close" size={18} /></button>}
-                  <button className="icon-btn" title={j.spamFlag ? 'Unflag' : 'Flag as spam'} aria-label={`${j.spamFlag ? 'Unflag' : 'Flag'} ${j.title}`} aria-pressed={j.spamFlag} style={{ color: j.spamFlag ? 'var(--warning, #d97706)' : undefined }} onClick={() => flag(j)}><Icon name="alert" size={18} /></button>
                 </div></td>
               </tr>
             ))}</tbody>

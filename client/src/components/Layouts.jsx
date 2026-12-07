@@ -46,7 +46,9 @@ function useCloseOnRoute(setOpen) {
 }
 
 // Avatar + first name; opens a small menu (My profile, Log out). Closes on outside click, Esc, or a route change.
-function UserMenu({ user, onLogout }) {
+// onLeave (test page): called with the chosen action instead of running it, so the page can ask first.
+export function UserMenu({ user, onLogout, onLeave }) {
+  const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const loc = useLocation();
@@ -59,6 +61,7 @@ function UserMenu({ user, onLogout }) {
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
+  const guard = (to) => (onLeave ? (e) => { e.preventDefault(); setOpen(false); onLeave(() => nav(to)); } : undefined);
   return (
     <div className="user-menu" ref={ref}>
       <button type="button" className="user-menu__btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -69,9 +72,9 @@ function UserMenu({ user, onLogout }) {
       {open && (
         <div className="user-menu__list" role="menu">
           <div className="user-menu__who"><strong>{user.name}</strong><span>{user.email}</span></div>
-          <Link role="menuitem" className="user-menu__item" to="/candidate/profile"><Icon name="user" size={18} />My profile</Link>
-          <Link role="menuitem" className="user-menu__item" to="/plans"><Icon name="star" size={18} />My plan</Link>
-          <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
+          <Link role="menuitem" className="user-menu__item" to="/candidate/profile" onClick={guard('/candidate/profile')}><Icon name="user" size={18} />My profile</Link>
+          <Link role="menuitem" className="user-menu__item" to="/plans" onClick={guard('/plans')}><Icon name="star" size={18} />My plan</Link>
+          <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={onLeave ? () => { setOpen(false); onLeave(onLogout); } : onLogout}><Icon name="logout" size={18} />Log out</button>
         </div>
       )}
     </div>
@@ -115,7 +118,7 @@ function NavDropdown({ label, items, active }) {
   );
 }
 
-function ThemeToggle() {
+export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   const dark = theme === 'dark';
   return (
@@ -206,7 +209,7 @@ export function PublicLayout() {
             <button type="button" className="drawer__link" onClick={doLogout}><Icon name="logout" size={20} />Log out</button>
           </>} />
       <main id="main"><Outlet /></main>
-      <SiteFooter />
+      <SiteFooter compact={isCandidate} />
     </div>
   );
 }
@@ -271,7 +274,8 @@ const SOCIAL_LINKS = [
   ['X', 'https://x.com/tektitans_', 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z']
 ];
 
-function SiteFooter() {
+// compact: only the copyright line, for signed-in candidates.
+function SiteFooter({ compact = false }) {
   const cols = [
     ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests']]],
     ['For Employers', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#pricing', 'Pricing']]],
@@ -279,7 +283,7 @@ function SiteFooter() {
   ];
   return (
     <footer className="site-footer">
-      <div className="pw-container site-footer__grid">
+      {!compact && <div className="pw-container site-footer__grid">
         <div className="site-footer__brand">
           <span className="pw-logo"><BrandLogo /></span>
           <p>Learn. Practice. Get Hired.</p>
@@ -297,7 +301,7 @@ function SiteFooter() {
             {links.map(([to, label]) => <Link key={label} to={to}>{label}</Link>)}
           </nav>
         ))}
-      </div>
+      </div>}
       <div className="site-footer__bottom"><div className="pw-container"><p>© {new Date().getFullYear()} {BRAND}. All rights reserved.</p></div></div>
     </footer>
   );

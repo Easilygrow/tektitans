@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const multer = require('multer');
 const { Job, Application, TestAttempt, ResumeFile } = require('../models');
+const { closeOverdue } = require('../utils/attempts');
 const { readResume } = require('../utils/resume');
 const { ah, HttpError, pick, toList } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
@@ -41,7 +42,8 @@ router.get('/dashboard', ah(async (req, res) => {
     .sort((a, b) => b.match - a.match)
     .slice(0, 4);
 
-  const recentAttempts = await TestAttempt.find({ candidate: user._id, status: { $ne: 'in_progress' } }).sort({ createdAt: -1 }).limit(5).select('skill score submittedAt');
+  await closeOverdue(user._id);
+  const recentAttempts = await TestAttempt.find({ candidate: user._id, status: { $ne: 'in_progress' } }).sort({ createdAt: -1 }).limit(5).select('skill topic level score submittedAt');
   const upcoming = applications.find((a) => a.status === 'interview' && a.interviewAt && a.interviewAt >= new Date());
   const counts = applications.reduce((acc, a) => { acc[a.status] = (acc[a.status] || 0) + 1; return acc; }, {});
 

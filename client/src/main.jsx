@@ -21,6 +21,7 @@ import CandidateDashboard from './pages/candidate/Dashboard';
 import CandidateProfile from './pages/candidate/Profile';
 import CandidateApplications from './pages/candidate/Applications';
 import Tests from './pages/candidate/Tests';
+import TestTopics from './pages/candidate/TestTopics';
 import TestRunner from './pages/candidate/TestRunner';
 import TestResult from './pages/candidate/TestResult';
 
@@ -92,6 +93,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/candidate/profile" element={<CandidateProfile />} />
                 <Route path="/candidate/applications" element={<CandidateApplications />} />
                 <Route path="/candidate/tests" element={<Tests />} />
+                <Route path="/candidate/tests/topics" element={<TestTopics />} />
                 <Route path="/candidate/tests/result/:id" element={<TestResult />} />
               </Route>
             </Route>

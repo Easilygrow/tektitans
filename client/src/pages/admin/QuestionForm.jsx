@@ -51,8 +51,20 @@ export function usePlacementData() {
   return { subjects: (subjects.data?.items || []).filter(live), topics: (topics.data?.items || []).filter((t) => live(t) && live(t.subject || {})), loading: subjects.loading || topics.loading };
 }
 
+// Super admin only: whether candidate skill tests may use the question.
+export function SkillTestSelect({ id, value, onChange, type }) {
+  const multiple = type === 'multiple';
+  return (
+    <div className="field">
+      <label htmlFor={id}>Show in skill tests</label>
+      <select id={id} className="select" disabled={multiple} value={value && !multiple ? 'yes' : 'no'} onChange={(e) => onChange(e.target.value === 'yes')}><option value="yes">Yes</option><option value="no">No</option></select>
+      {multiple && <span className="hint">Skill tests use single-answer questions only.</span>}
+    </div>
+  );
+}
+
 export function emptyQuestion() {
-  return { subjectId: '', topicId: '', difficulty: '', type: '', text: '', marks: 1, options: ['', '', '', ''], correctIndex: 0, correctIndexes: [], shuffle: true, status: 'active' };
+  return { subjectId: '', topicId: '', difficulty: '', type: '', text: '', marks: 1, options: ['', '', '', ''], correctIndex: 0, correctIndexes: [], shuffle: true, status: 'active', inSkillTest: true };
 }
 
 // An existing question in form shape.
@@ -64,11 +76,12 @@ export function questionToForm(q) {
     type: q.type === 'mcq' ? 'single' : q.type || 'single',
     text: q.text || '', marks: q.marks || 1, options: opts,
     correctIndex: q.correctIndex ?? 0, correctIndexes: q.correctIndexes || [],
-    shuffle: q.shuffle !== false, status: q.status || 'active'
+    shuffle: q.shuffle !== false, status: q.status || 'active', inSkillTest: q.inSkillTest !== false
   };
 }
 
-export default function QuestionForm({ initial, onSubmit, onCancel, submitLabel = 'Add Question', idPrefix = 'qf' }) {
+export default function QuestionForm({ initial, onSubmit, onCancel, submitLabel = 'Add Question', idPrefix = 'qf', companyOwned = false }) {
+  const isAdmin = useQuestionMode() === 'admin';
   const { subjects, topics } = usePlacementData();
   const [q, setQ] = useState(initial || emptyQuestion);
   const [busy, setBusy] = useState(false);
@@ -98,7 +111,7 @@ export default function QuestionForm({ initial, onSubmit, onCancel, submitLabel 
     try {
       const body = { ...q, marks: Number(q.marks) };
       if (isChoice) body.options = q.options.map((o) => o.trim());
-      await onSubmit(body, () => setQ({ ...emptyQuestion(), subjectId: q.subjectId, topicId: q.topicId, difficulty: q.difficulty, type: q.type }));
+      await onSubmit(body, () => setQ({ ...emptyQuestion(), subjectId: q.subjectId, topicId: q.topicId, difficulty: q.difficulty, type: q.type, inSkillTest: q.inSkillTest }));
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
 
@@ -146,7 +159,11 @@ export default function QuestionForm({ initial, onSubmit, onCancel, submitLabel 
               </fieldset>
             )}
 
-            <div className="field" style={{ maxWidth: 220 }}><label htmlFor={id('st')}>Status</label><select id={id('st')} className="select" value={q.status} onChange={(e) => set({ status: e.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+            <div className="qf-settings">
+              <div className="field"><label htmlFor={id('st')}>Status</label><select id={id('st')} className="select" value={q.status} onChange={(e) => set({ status: e.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+              {/* A company's own questions are never in skill tests. */}
+              {isAdmin && !companyOwned && <SkillTestSelect id={id('skt')} value={q.inSkillTest} type={q.type} onChange={(inSkillTest) => set({ inSkillTest })} />}
+            </div>
           </div>
 
           <aside className="qf-preview" aria-label="Question preview">

@@ -30,6 +30,8 @@ export default function Applicants({ admin = false }) {
   const [selected, setSelected] = useState([]);
   const [schedule, setSchedule] = useState(null);
   const [view, setView] = useState(null);
+  const [reject, setReject] = useState(null); // ids of the applications being rejected
+  const [busy, setBusy] = useState(false);
   const [compose, setCompose] = useState(null); // applications being messaged
   const paged = usePaged(data?.items, { resetKey: `${id}${query}` });
 
@@ -49,6 +51,12 @@ export default function Applicants({ admin = false }) {
       toast(`${r.updated} ${r.updated === 1 ? 'candidate' : 'candidates'} moved to ${newStatus}`);
       setSelected([]); reload();
     } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async function doReject() {
+    setBusy(true);
+    await update(reject, 'rejected'); // shows its own error
+    setBusy(false); setReject(null);
   }
 
   return (
@@ -100,7 +108,7 @@ export default function Applicants({ admin = false }) {
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => update(selected, 'shortlisted')}>Shortlist</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setSchedule({ ids: selected, at: '', note: '' })}>Schedule interview</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setCompose(items.filter((a) => selected.includes(a._id)))}><Icon name="mail" size={16} />Message</button>
-            {data?.job?.rejectStep !== false && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => window.confirm(`Reject ${selected.length} candidates?`) && update(selected, 'rejected')}>Reject</button>}
+            {data?.job?.rejectStep !== false && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => setReject(selected)}>Reject</button>}
           </div>
         )}
 
@@ -148,6 +156,11 @@ export default function Applicants({ admin = false }) {
           footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setSchedule(null)}>Cancel</button><button className="pw-btn pw-btn--primary" disabled={!schedule.at} onClick={() => { update(schedule.ids, 'interview', { interviewAt: new Date(schedule.at).toISOString(), interviewNote: schedule.note }); setSchedule(null); }}>Schedule for {schedule.ids.length}</button></>}>
           <div className="field"><label htmlFor="iv-at">Date and time</label><input id="iv-at" className="input" type="datetime-local" value={schedule.at} onChange={(e) => setSchedule({ ...schedule, at: e.target.value })} /></div>
           <div className="field"><label htmlFor="iv-note">Note for the candidate</label><input id="iv-note" className="input" value={schedule.note} onChange={(e) => setSchedule({ ...schedule, note: e.target.value })} placeholder="e.g. Online technical round, 45 minutes. Link will be emailed." /></div>
+        </Modal>
+      )}
+      {reject && (
+        <Modal title={reject.length === 1 ? 'Reject candidate?' : 'Reject candidates?'} onClose={() => setReject(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setReject(null)}>No</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={doReject}>Yes</button></>}>
+          <p>Reject <strong>{reject.length} {reject.length === 1 ? 'candidate' : 'candidates'}</strong> for {job.title}?</p>
         </Modal>
       )}
       {compose && <ComposeMessage apps={compose} apiBase={apiBase} jobTitle={job.title} fromName={admin ? 'TekTitans' : (data.company?.name || job.company?.name || 'Your company')} onClose={() => setCompose(null)} onSent={() => { setCompose(null); setSelected([]); }} />}

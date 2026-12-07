@@ -145,6 +145,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-12) var(--space-6); text-align: center; color: var(--ink-muted); }
 .callout { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-4); border-radius: var(--radius-md); background: var(--accent-soft); font-size: 15px; line-height: 1.55; }
+.callout > svg { flex-shrink: 0; }
 .callout--danger { background: color-mix(in srgb, var(--danger) 8%, var(--surface-raised)); color: var(--danger); }
 .callout--muted { background: var(--surface-subtle); color: var(--ink-muted); }
 
@@ -164,8 +165,8 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 /* ---------- test runner ---------- */
 .test-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-6); align-items: start; }
 @media (max-width: 900px) { .test-layout { grid-template-columns: 1fr; } }
-.qnav { display: grid; grid-template-columns: repeat(5, 44px); gap: var(--space-2); }
-.qnav button { width: 44px; height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); font: 600 15px/1 var(--font-sans); cursor: pointer; }
+.qnav { display: grid; grid-template-columns: repeat(5, minmax(0, 44px)); gap: var(--space-2); }
+.qnav button { width: 100%; height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); font: 600 15px/1 var(--font-sans); cursor: pointer; }
 .qnav button.answered { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .qnav button.current { outline: 2px solid var(--ink); outline-offset: 1px; }
 .option { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-md); cursor: pointer; font-size: 16px; line-height: 1.5; background: var(--surface-raised); }
@@ -175,6 +176,15 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .option.is-wrong { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface-raised)); }
 .timer { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .timer.is-low { color: var(--danger); }
+.test-head { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+/* Phones: photo only; the name stays available to screen readers. */
+@media (max-width: 640px) { .test-head .user-menu__name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }
+/* Test name above the question card, countdown above the Questions card. Stays under the header while scrolling. */
+.test-bar { position: sticky; top: 65px; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-6); align-items: center; padding-block: var(--space-3); background: var(--surface-subtle); }
+.test-bar__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 600; color: var(--ink); }
+.test-bar__time { text-align: right; white-space: nowrap; }
+@media (max-width: 900px) { .test-bar { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); } }
+@media (min-width: 1024px) { .test-bar { top: calc(var(--header-height) + 1px); } }
 .no-select { user-select: none; -webkit-user-select: none; }
 
 /* ---------- landing ---------- */
@@ -230,6 +240,8 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 /* ---------- data table card (toolbar · tinted header · rows · pager) ---------- */
 .dt { padding: 0 !important; gap: 0; overflow: hidden; }
 .dt__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-6); }
+/* Keeps the action button level with the first row when the filters wrap. */
+.dt__toolbar > .dt__search + .pw-btn { align-self: flex-start; }
 .dt__search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); flex: 1 1 420px; }
 .dt__input { position: relative; flex: 1 1 260px; max-width: 420px; }
 .dt__input svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-subtle); pointer-events: none; }
@@ -696,7 +708,8 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .site-footer__col a { font-size: 15px; color: var(--ink-muted); text-decoration: none; }
 .site-footer__col a:hover { color: var(--accent); }
 .site-footer__bottom { border-top: 1px solid var(--line); padding-block: var(--space-4); }
-.site-footer__bottom p { margin: 0; font-size: 14px; color: var(--ink-subtle); }
+.site-footer__bottom:first-child { border-top: 0; } /* compact footer: the footer's own line is enough */
+.site-footer__bottom p { margin: 0; text-align: center; font-size: 14px; color: var(--ink-subtle); }
 @media (max-width: 860px) { .site-footer__grid { grid-template-columns: 1fr 1fr; } .site-footer__brand { grid-column: 1 / -1; } .site-footer__col { padding-left: 0; border-left: 0; } }
 
 /* ---------- home ---------- */
@@ -894,6 +907,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .qf-option__input span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); font-size: 15px; pointer-events: none; }
 .qf-option__input .input { padding-left: 38px; }
 .qf-check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 15px; cursor: pointer; }
+.qf-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: var(--space-4); align-items: start; }
 .qf-check .tip { color: var(--ink-subtle); }
 .qf-preview { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5, 20px); border-radius: var(--radius-lg); background: var(--accent-soft); }
 .qf-preview__title { font-size: 16px; }

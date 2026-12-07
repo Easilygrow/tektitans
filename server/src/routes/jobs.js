@@ -5,6 +5,7 @@ const { ah, HttpError, escapeRegex, toList } = require('../utils/http');
 const { optionalAuth, requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch, applyModeOf } = require('../utils/match');
 const { notifyStatus } = require('../utils/notify');
+const { closeOverdue } = require('../utils/attempts');
 
 const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -151,6 +152,7 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
   let jobTest;
   if (mode === 'test' && (job.testBlocks || []).length) {
     // The job's own test: one taken attempt is needed (any score). Scores below the cutoff still apply; they are highlighted.
+    await closeOverdue(req.user._id);
     const attempt = await TestAttempt.findOne({ candidate: req.user._id, job: job._id, status: { $in: ['submitted', 'expired'] } }).sort({ submittedAt: -1 });
     if (!attempt) {
       const questions = new Set(job.testBlocks.flatMap((b) => b.questions.map(String))).size;

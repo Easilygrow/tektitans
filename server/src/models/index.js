@@ -256,6 +256,8 @@ const questionSchema = new Schema(
     explanation: String,
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     usage: { type: Number, default: 0 },
+    // Chosen by the super admin: false keeps the question out of candidate skill tests (job tests can still use it).
+    inSkillTest: { type: Boolean, default: true },
     // Set for a company's own questions: used only in that company's job tests, never in candidate skill tests.
     company: { type: Schema.Types.ObjectId, ref: 'Company' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
@@ -268,13 +270,16 @@ const testAttemptSchema = new Schema(
   {
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     skill: { type: String, required: true }, // for a job test: the job title
+    // Set for a practice test on one topic at one level; it does not change verified skill scores either.
+    topic: String,
+    level: { type: String, enum: ['easy', 'medium', 'hard'] },
     job: { type: Schema.Types.ObjectId, ref: 'Job' }, // set for a job's own test; it does not change verified skill scores
     questions: [{ type: Schema.Types.ObjectId, ref: 'Question' }],
     answers: [Number],
     correct: Number,
     score: Number,
     percentile: Number,
-    durationSec: { type: Number, default: 900 },
+    durationSec: { type: Number, default: 1200 },
     startedAt: { type: Date, default: Date.now },
     submittedAt: Date,
     tabSwitches: { type: Number, default: 0 },
