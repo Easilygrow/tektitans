@@ -25,13 +25,17 @@ export function AuthProvider({ children }) {
     const { token, user: u } = await api('/auth/login', { method: 'POST', body: { email, password, role } });
     tokenStore.set(token); setUser(u); return u;
   }, []);
+  const loginWithOtp = useCallback(async (email, otp, role) => {
+    const { token, user: u } = await api('/auth/login-otp/verify', { method: 'POST', body: { email, otp, role } });
+    tokenStore.set(token); setUser(u); return u;
+  }, []);
   const register = useCallback(async (data) => {
     const { token, user: u } = await api('/auth/register', { method: 'POST', body: data });
     tokenStore.set(token); setUser(u); return u;
   }, []);
   const logout = useCallback(() => { tokenStore.set(null); setUser(null); }, []);
 
-  const value = useMemo(() => ({ user, ready, login, register, logout, refresh, setUser }), [user, ready, login, register, logout, refresh]);
+  const value = useMemo(() => ({ user, ready, login, loginWithOtp, register, logout, refresh, setUser }), [user, ready, login, loginWithOtp, register, logout, refresh]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 

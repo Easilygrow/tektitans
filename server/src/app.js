@@ -42,7 +42,7 @@ function createApp() {
     if (err.code === 11000) { status = 409; message = 'This record already exists'; }
     if (err.name === 'MulterError') { status = 400; if (err.code === 'LIMIT_FILE_SIZE') message = 'The file is too large. Upload a file under 2 MB.'; }
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong on our side' : message, details: err.details });
+    res.status(status).json({ error: status >= 500 && !(err instanceof HttpError) ? 'Something went wrong on our side' : message, details: err.details });
   });
   return app;
 }

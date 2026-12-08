@@ -63,6 +63,11 @@ const userSchema = new Schema(
       type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
       select: false
     },
+    // "Log in with OTP" code. Kept apart from resetOtp so a login code cannot reset a password.
+    loginOtp: {
+      type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
+      select: false
+    },
     role: { type: String, enum: ROLES, required: true },
     phone: { type: String, trim: true },
     status: { type: String, enum: ['active', 'blocked'], default: 'active' },
@@ -126,6 +131,7 @@ userSchema.methods.toSafeJSON = function () {
   const o = this.toObject();
   delete o.password;
   delete o.resetOtp;
+  delete o.loginOtp;
   delete o.passwordChangedAt;
   o.profileCompleteness = this.profileCompleteness();
   // What the panel menus show. accessRole must be populated for a custom role to count.

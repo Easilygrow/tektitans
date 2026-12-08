@@ -36,18 +36,25 @@ router.post('/register', ah(async (req, res) => {
   res.status(201).json({ token: signToken(user), user: user.toSafeJSON() });
 }));
 
+// The login page has a candidate/employer toggle; the super admin may log in from either.
+function checkRole(user, role) {
+  if (role && user.role !== 'superadmin' && role !== user.role) {
+    throw new HttpError(400, `This email is registered as ${user.role === 'employer' ? 'an employer' : 'a candidate'}. Switch the toggle and try again.`);
+  }
+}
+async function sendSession(res, user) {
+  await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification subscription' }]);
+  res.json({ token: signToken(user), user: user.toSafeJSON() });
+}
+
 router.post('/login', ah(async (req, res) => {
   const { email, password, role } = req.body || {};
   if (!email || !password) throw new HttpError(400, 'Email and password are required');
   const user = await User.findOne({ email: String(email).toLowerCase() }).select('+password');
   if (!user || !(await bcrypt.compare(String(password), user.password))) throw new HttpError(401, 'Incorrect email or password');
   if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
-  // The login page has a candidate/employer toggle; the super admin may log in from either.
-  if (role && user.role !== 'superadmin' && role !== user.role) {
-    throw new HttpError(400, `This email is registered as ${user.role === 'employer' ? 'an employer' : 'a candidate'}. Switch the toggle and try again.`);
-  }
-  await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification subscription' }]);
-  res.json({ token: signToken(user), user: user.toSafeJSON() });
+  checkRole(user, role);
+  await sendSession(res, user);
 }));
 
 router.get('/me', requireAuth, ah(async (req, res) => {
@@ -141,9 +148,69 @@ router.post('/reset-password', limit(20), ah(async (req, res) => {
   const user = await checkOtp(req.body?.email, req.body?.otp);
   user.password = await bcrypt.hash(newPassword, 10);
   user.resetOtp = undefined;
+  user.loginOtp = undefined; // a login code sent before the reset stops working too
   user.passwordChangedAt = new Date();
   await user.save();
   res.json({ token: signToken(user), user: user.toSafeJSON() });
+}));
+
+// ---------- log in with OTP (6-digit code by email) ----------
+const LOGIN_CODE_WRONG = 'This code is incorrect or has expired. Check the latest email or request a new code.';
+const loginHash = (userId, otp) => otpHash(`login:${userId}`, otp);
+
+function loginEmail(name, otp) {
+  const text = `Hi ${name},\n\nYour login code is ${otp}. It expires in ${OTP_TTL_MIN} minutes.\n\nDo not share this code with anyone. If you did not try to log in, ignore this email.`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0e1116;line-height:1.5">
+    <p>Hi ${String(name).replace(/[<>&"]/g, '')},</p>
+    <p>Your login code is:</p>
+    <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#0f766e;margin:16px 0">${otp}</p>
+    <p>It expires in ${OTP_TTL_MIN} minutes.</p>
+    <p style="color:#4b5462">Do not share this code with anyone. If you did not try to log in, ignore this email.</p></div>`;
+  return { subject: `${otp} is your login code`, text, html };
+}
+
+// POST /api/auth/login-otp { email, role } — sends a code only when the email is registered with that role; otherwise says why not.
+router.post('/login-otp', limit(10), ah(async (req, res) => {
+  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+  if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address');
+  if (process.env.NODE_ENV === 'production' && !isMailConfigured()) throw new HttpError(503, 'Login by OTP is not available right now. Use your password.');
+
+  const user = await User.findOne({ email }).select('+loginOtp');
+  if (!user) throw new HttpError(404, 'No account found with this email. Check the email or create an account.');
+  if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
+  checkRole(user, req.body.role);
+  const recentlySent = user.loginOtp?.sentAt && Date.now() - user.loginOtp.sentAt.getTime() < OTP_RESEND_SEC * 1000;
+  if (!recentlySent) {
+    const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const loginOtp = { hash: loginHash(user._id, otp), expiresAt: new Date(Date.now() + OTP_TTL_MIN * 60000), attempts: 0, sentAt: new Date() };
+    await User.updateOne({ _id: user._id }, { $set: { loginOtp } });
+    try { await sendMail({ to: user.email, ...loginEmail(user.name, otp) }); }
+    catch (e) {
+      console.error('[login-otp] email failed:', e.message);
+      await User.updateOne({ _id: user._id }, { $unset: { loginOtp: 1 } }); // so they can try again straight away
+      throw new HttpError(502, 'We could not send the OTP email. Try again or log in with your password.');
+    }
+  }
+  res.json({ ok: true, message: `We sent a 6-digit code to your email. It expires in ${OTP_TTL_MIN} minutes.`, resendIn: OTP_RESEND_SEC });
+}));
+
+// POST /api/auth/login-otp/verify { email, otp, role } — logs in. A code works once and allows five tries.
+router.post('/login-otp/verify', limit(20), ah(async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const otp = String(req.body?.otp || '').trim();
+  if (!/^\d{6}$/.test(otp)) throw new HttpError(400, 'Enter the 6-digit code from the email');
+  // Count the try before checking it, in one step, so parallel guesses cannot get past the limit.
+  const user = await User.findOneAndUpdate(
+    { email, status: 'active', 'loginOtp.expiresAt': { $gt: new Date() }, 'loginOtp.attempts': { $lt: OTP_MAX_ATTEMPTS } },
+    { $inc: { 'loginOtp.attempts': 1 } },
+    { new: true }
+  ).select('+loginOtp');
+  const hash = user && loginHash(user._id, otp);
+  if (!user || !sameHash(hash, user.loginOtp.hash)) throw new HttpError(400, LOGIN_CODE_WRONG);
+  checkRole(user, req.body?.role); // before the code is used up, so switching the toggle and retrying works
+  const used = await User.updateOne({ _id: user._id, 'loginOtp.hash': hash }, { $unset: { loginOtp: 1 } });
+  if (!used.modifiedCount) throw new HttpError(400, LOGIN_CODE_WRONG);
+  await sendSession(res, user);
 }));
 
 module.exports = router;
