@@ -25,8 +25,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
-  // Paint the page in the right theme before the app loads (light unless the visitor chose dark), so there is no flash of the wrong colour.
-  try { document.documentElement.dataset.theme = localStorage.getItem('portal_theme_v3') === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
+  // Paint the page in the right theme before the app loads (light unless the visitor chose dark; the home page is always dark), so there is no flash of the wrong colour.
+  try { document.documentElement.dataset.theme = location.pathname === '/' || localStorage.getItem('portal_theme_v3') === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
 </script>
 </head>
 <body>

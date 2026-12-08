@@ -6,59 +6,57 @@ import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner } from '../../components/ui';
 
 const STEPS = [
-  ['book', 'Learn', 'Pick a path for the role you want.'],
-  ['code', 'Practice', 'Solve topic-wise questions.'],
-  ['chart', 'Get Scored', 'Take timed tests and earn a verified score.'],
-  ['rocket', 'Apply', 'Find jobs you qualify for and apply in one tap.']
+  ['book', 'Learn', 'Pick a skill for the role you want'],
+  ['code', 'Practice', 'Solve tests and assessments'],
+  ['chart', 'Get Scored', 'See your score and track your progress'],
+  ['rocket', 'Apply', 'Find jobs that match your skills and apply in one tap']
 ];
 
 // `tests` lists platform tests in order of preference; the first one that exists is used.
 const PATHS = [
-  { key: 'blue', icon: 'code', title: 'Frontend', text: 'Build modern web interfaces.', chips: ['React', 'JavaScript', 'HTML'], tests: ['JavaScript', 'React', 'HTML'] },
-  { key: 'green', icon: 'layers', title: 'Java Backend', text: 'Develop scalable backend applications.', chips: ['Java', 'Spring Boot', 'APIs'], tests: ['Java', 'SQL'] },
-  { key: 'purple', icon: 'chart', title: 'Data Analyst', text: 'Analyse data and find insights.', chips: ['Python', 'SQL', 'Data Viz'], tests: ['SQL', 'Python', 'Aptitude'] },
-  { key: 'orange', icon: 'shield', title: 'QA', text: 'Test software for high quality.', chips: ['Selenium', 'Test Cases', 'Bug Tracking'], tests: ['Selenium', 'Aptitude', 'SQL'] }
+  { key: 'blue', icon: 'code', title: 'Frontend', text: 'Build modern web interfaces', chips: ['React', 'JavaScript', 'HTML'], tests: ['JavaScript', 'React', 'HTML'] },
+  { key: 'green', icon: 'layers', title: 'Java Backend', text: 'Develop robust backend applications', chips: ['Java', 'Spring Boot', 'APIs'], tests: ['Java', 'SQL'] },
+  { key: 'purple', icon: 'chart', title: 'Data Analyst', text: 'Analyse data and find insights', chips: ['Python', 'SQL', 'Data Viz'], tests: ['SQL', 'Python', 'Aptitude'] },
+  { key: 'orange', icon: 'shield', title: 'QA', text: 'Test software for high quality', chips: ['Selenium', 'Test Cases', 'Bug Tracking'], tests: ['Selenium', 'Aptitude', 'SQL'] }
 ];
 
 const testLink = (s) => `/candidate/tests?skill=${encodeURIComponent(s)}`;
 
-/* ---------- original hero illustration (decorative) ---------- */
+/* ---------- hero picture: a made-up sample card, decorative only ---------- */
+function Gauge({ value }) {
+  const a = Math.PI * (1 - value / 100);
+  return (
+    <svg className="home-gauge" viewBox="0 0 100 62">
+      <path d="M12 54a38 38 0 0 1 11-27" stroke="#ff5a4f" /><path d="M23 27a38 38 0 0 1 27-11" stroke="#ffc53d" /><path d="M50 16a38 38 0 0 1 38 38" stroke="#4be38a" />
+      <path d={`M50 54L${50 + 26 * Math.cos(a)} ${54 - 26 * Math.sin(a)}`} stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function HeroArt() {
   return (
-    <svg className="home-art" viewBox="0 0 440 340" aria-hidden="true">
-      <ellipse className="t1" cx="250" cy="300" rx="190" ry="26" />
-      <circle className="t1" cx="300" cy="150" r="120" />
-      <circle className="t2" cx="120" cy="60" r="6" /><circle className="t2" cx="410" cy="120" r="5" /><circle className="t3" cx="96" cy="120" r="4" />
-      {/* growth arrows */}
-      <path className="arrow" d="M330 250c30-20 50-50 62-92" /><path className="arrow-head" d="M384 160l9-8 3 12z" />
-      <path className="arrow" d="M350 280c25-10 45-30 58-58" /><path className="arrow-head" d="M400 226l9-6 1 12z" />
-      {/* plant */}
-      <path className="leaf" d="M86 228c-26-14-34-48-22-66 20 12 28 42 22 66z" />
-      <path className="leaf2" d="M92 226c2-30 22-50 46-52-2 26-20 46-46 52z" />
-      <path className="leaf" d="M90 230c-30-2-50-20-54-40 24-2 44 14 54 40z" />
-      <path className="pot" d="M66 228h52l-7 52H73z" /><rect className="pot-rim" x="62" y="222" width="60" height="10" rx="4" />
-      {/* person: legs */}
-      <path className="pants" d="M168 266c10-26 54-34 92-26l50 10c22 4 26 34 2 38l-118 8c-26 2-34-14-26-30z" />
-      <path className="pants" d="M300 262c-12-22-56-30-90-22l-46 12c-20 6-20 34 4 36l112 6c26 2 32-14 20-32z" />
-      <path className="shoe" d="M150 292c-6-14 4-24 20-22l26 4c6 12-2 24-16 24z" />
-      <path className="shoe" d="M330 292c6-14-4-24-20-22l-26 4c-6 12 2 24 16 24z" />
-      {/* torso and arms */}
-      <path className="hoodie" d="M190 250c-6-50 2-104 46-112h18c44 8 52 62 46 112z" />
-      <path className="hoodie-dark" d="M232 138h26l-13 20z" />
-      <path className="hoodie" d="M200 170c-20 22-26 52-14 76l24-4c-6-22-2-44 10-60z" />
-      <path className="hoodie" d="M290 170c20 22 26 52 14 76l-24-4c6-22 2-44-10-60z" />
-      {/* laptop */}
-      <path className="laptop" d="M176 196h110l14 60H190z" />
-      <path className="laptop-base" d="M176 256h150v10H186z" />
-      <path className="laptop-mark" d="M232 222l10-5 10 5-10 5zM236 226v6c4 3 8 3 12 0v-6" />
-      {/* head */}
-      <rect className="skin" x="236" y="118" width="18" height="22" rx="6" />
-      <circle className="skin" cx="245" cy="98" r="30" />
-      <path className="hair" d="M214 96c-4-30 18-48 42-46 22 2 34 18 32 40-8-10-20-16-34-14-14 2-24 10-40 20z" />
-      <path className="hair" d="M222 70c4-12 14-18 26-18-6 6-8 12-6 18z" />
-      <circle className="eye" cx="236" cy="102" r="2.6" /><circle className="eye" cx="256" cy="102" r="2.6" />
-      <path className="smile" d="M238 114c5 5 11 5 16 0" />
-    </svg>
+    <div className="home-art" aria-hidden="true">
+      <svg className="home-art__lines" viewBox="0 0 540 400">
+        <path d="M44 104c10 70 50 104 96 120" />
+        <path d="M44 240c4-60 34-96 84-118" /><path d="M114 118l15 3-6 14" />
+        <path d="M468 58c20 18 30 42 32 74" />
+        <path d="M400 350c50-14 84-50 100-104" /><path d="M488 256l13-11 5 16" />
+      </svg>
+      <div className="home-card">
+        <div className="home-card__top">Skill Card<Icon name="bookmark" /></div>
+        <div className="home-card__who"><span className="home-card__avatar">HS</span><span className="home-card__bars"><i /><i /></span></div>
+        <strong>Harshita Sinha</strong>
+        <span className="home-card__chip">Java Developer</span>
+        <span className="home-card__chip">Python • SQL</span>
+        <span className="home-card__chip">React • SQL</span>
+        <div className="home-card__score"><span>Test score</span><span><Gauge value={72} />72%</span></div>
+      </div>
+      <span className="home-dial"><Gauge value={72} /></span>
+      <span className="home-node home-node--login"><Icon name="user" />Login</span>
+      <span className="home-node home-node--practice"><Icon name="code" />Practice</span>
+      <span className="home-node home-node--apply"><Icon name="rocket" />Apply</span>
+      <span className="home-node home-node--selected"><Icon name="badge" />Get Selected</span>
+    </div>
   );
 }
 
@@ -95,20 +93,14 @@ export default function Landing() {
       <section className="home-hero">
         <div className="pw-container home-hero__grid">
           <div className="home-hero__text">
-            <span className="home-pill"><Icon name="zap" size={15} />Learn • Practice • Get Hired</span>
-            <h1>From Practice to Offer,<span>in Four Simple Steps</span></h1>
-            <p>Build skills, ace interviews and kickstart your career with confidence.</p>
+            <h1><span>From Practice </span><span>to Offer, in 4 </span><span>Simple Steps.</span></h1>
+            <p>Skip the resume black hole. Prove your skills, get noticed, and land the job.</p>
             <div className="home-hero__actions">
               <Link className="pw-btn pw-btn--primary pw-btn--lg home-btn" to={isCandidate ? '/candidate/tests' : '/register'}>Start Learning<Icon name="arrowRight" size={18} /></Link>
-              <a className="pw-btn pw-btn--secondary pw-btn--lg home-btn home-btn--ghost" href="#how"><span className="home-play"><Icon name="play" size={12} /></span>See How It Works</a>
+              <a className="pw-btn pw-btn--lg home-btn home-btn--glass" href="#how"><span className="home-play"><Icon name="play" size={12} /></span>See How It Works</a>
             </div>
           </div>
-          <div className="home-hero__art">
-            <HeroArt />
-            <span className="home-bubble home-bubble--learn"><Icon name="book" size={24} />Learn</span>
-            <span className="home-bubble home-bubble--practice"><Icon name="code" size={24} />Practice</span>
-            <span className="home-bubble home-bubble--hired"><Icon name="briefcase" size={24} />Get Hired</span>
-          </div>
+          <HeroArt />
         </div>
       </section>
 
@@ -125,7 +117,7 @@ export default function Landing() {
                 <span className="home-step__num">{i + 1}</span>
                 <Icon name={icon} size={32} strokeWidth={1.8} />
                 <strong>{t}</strong>
-                <span>{d}</span>
+                <span className="home-step__text">{d}</span>
                 {i < STEPS.length - 1 && <span className="home-step__arrow" aria-hidden="true"><Icon name="arrowRight" size={20} /></span>}
               </li>
             ))}
@@ -137,10 +129,10 @@ export default function Landing() {
       <section className="home-sec" id="paths">
         <div className="pw-container home-split">
           <div className="home-intro">
-            <p className="home-eyebrow">Explore paths</p>
+            <p className="home-eyebrow">Choose a path</p>
             <h2>Choose a path, prove the skills</h2>
             <p>Sharpen your skills with industry-relevant tracks.</p>
-            <Link className="pw-btn pw-btn--primary home-btn" to="/practice"><Icon name="check" size={18} />Explore All Paths<Icon name="arrowRight" size={18} /></Link>
+            <Link className="pw-btn pw-btn--primary home-btn" to="/practice">Explore All Paths<Icon name="arrowRight" size={18} /></Link>
           </div>
           <div className="home-paths">
             {PATHS.map((p) => (
@@ -163,7 +155,7 @@ export default function Landing() {
             <p className="home-eyebrow">Jobs • Fresher</p>
             <h2>Fresher roles open now</h2>
             <p>Kickstart your career with top companies.</p>
-            <Link className="pw-btn pw-btn--secondary home-btn home-btn--ghost" to="/jobs">View All Jobs<Icon name="arrowRight" size={18} /></Link>
+            <Link className="pw-btn home-btn home-btn--line" to="/jobs">View All Jobs<Icon name="arrowRight" size={18} /></Link>
           </div>
           <div>
             {loading && <Spinner />}
@@ -180,12 +172,12 @@ export default function Landing() {
           <div className="home-cta">
             <Trophy />
             <div className="home-cta__text">
-              <h2>Shortlist freshers who have already proved their skills</h2>
-              <p>Get access to skilled, job-ready freshers who have taken verified skill tests.</p>
+              <h2>Shortlist freshers who have already proved their skills.</h2>
+              <p>Get access to talent who has mastered the skills and is ready to contribute.</p>
             </div>
             <div className="home-cta__actions">
               <Link className="pw-btn pw-btn--lg home-cta__primary" to={isEmployer ? '/employer/jobs/new' : '/register?role=employer'}>Post a Job Free<Icon name="arrowRight" size={18} /></Link>
-              <Link className="pw-btn pw-btn--lg home-cta__ghost" to={isEmployer ? '/employer/candidates' : '/employers'}>Explore Talent</Link>
+              <Link className="pw-btn pw-btn--lg home-cta__ghost" to="/jobs">Explore Jobs<Icon name="arrowRight" size={18} /></Link>
             </div>
           </div>
         </div>

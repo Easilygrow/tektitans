@@ -141,9 +141,16 @@ function useHashScroll() {
 
 export function PublicLayout() {
   const { user, logout } = useAuth();
-  const { theme } = useTheme();
+  const { theme: chosen } = useTheme();
   const nav = useNavigate();
   const loc = useLocation();
+  // The home page has one dark design, so it has no theme button; other pages follow the visitor's choice.
+  const isHome = loc.pathname === '/';
+  const theme = isHome ? 'dark' : chosen;
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    return () => { document.documentElement.dataset.theme = chosen; };
+  }, [theme, chosen]);
   const [open, setOpen] = useState(false);
   const closeMenu = useCallback(() => setOpen(false), []);
   const meta = useApi('/meta/skills');
@@ -167,7 +174,7 @@ export function PublicLayout() {
   const doLogout = () => { logout(); nav('/'); };
 
   return (
-    <div className="pw-root" data-theme={theme}>
+    <div className={`pw-root ${isHome ? 'pw-root--home' : ''}`} data-theme={theme}>
       <a href="#main" className="sr-only">Skip to content</a>
       <header className="pw-header">
         <div className="pw-container pw-header__inner">
@@ -179,22 +186,22 @@ export function PublicLayout() {
             </nav>
           ) : (
             <nav className="pw-nav pw-nav--pill" aria-label="Main">
-              <NavLink to="/" end>Home</NavLink>
+              {!isHome && <NavLink to="/" end>Home</NavLink>}
               <NavLink to="/jobs">Jobs</NavLink>
               <NavDropdown label="Practice" items={practiceItems} active={loc.pathname === '/practice'} />
               <NavLink to="/candidate/tests">Mock Tests</NavLink>
               <NavDropdown label="Resources" items={resourceItems} />
-              <NavLink to="/employers">For Employers</NavLink>
+              {!isHome && <NavLink to="/employers">For Employers</NavLink>}
             </nav>
           )}
           <div className="pw-header__actions">
             {user?.role === 'candidate' && <NotificationBell />}
-            <ThemeToggle />
+            {!isHome && <ThemeToggle />}
             {!user && <><Link className="pw-btn pw-btn--secondary pw-btn--sm hdr-login" to="/login">Login</Link><Link className="pw-btn pw-btn--primary pw-btn--sm hdr-signup" to="/register">Sign Up</Link></>}
             {user && !isCandidate && <Link className="pw-btn pw-btn--primary pw-btn--sm" to={homeFor(user)}>Open dashboard</Link>}
             {isCandidate && <UserMenu user={user} onLogout={doLogout} />}
           </div>
-          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle /></div>
+          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}{!isHome && <ThemeToggle />}{isHome && !user && <Link className="pw-btn pw-btn--sm hdr-login" to="/login">Login</Link>}</div>
         </div>
       </header>
       <MobileDrawer open={open} onClose={closeMenu} home={user ? homeFor(user) : '/'}
