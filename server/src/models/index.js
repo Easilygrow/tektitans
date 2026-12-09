@@ -410,6 +410,25 @@ const skillSchema = new Schema(
   { timestamps: true }
 );
 
+// ---------- AI skill tests ----------
+// The subjects and topics AI listed for skill tests (one document, _id 'skill-tests').
+const aiCatalogSchema = new Schema({ _id: String, subjects: [{ _id: false, name: String, topics: [String] }], refreshedAt: Date });
+// One test AI writes for one candidate: preparing > ready > used, or failed > reported.
+const aiTestSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    skill: { type: String, required: true },
+    topic: { type: String, default: null },
+    level: { type: String, default: null },
+    status: { type: String, enum: ['preparing', 'ready', 'used', 'failed', 'reported'], required: true },
+    questions: [{ type: Schema.Types.ObjectId, ref: 'AiQuestion' }],
+    free: Boolean // AI was not set up: does not count towards the daily limit
+  },
+  { timestamps: true }
+);
+aiTestSchema.index({ candidate: 1, createdAt: -1 });
+aiTestSchema.index({ candidate: 1 }, { name: 'one_preparing', unique: true, partialFilterExpression: { status: 'preparing' } });
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
@@ -425,5 +444,8 @@ module.exports = {
   Job: mongoose.model('Job', jobSchema),
   Application: mongoose.model('Application', applicationSchema, 'portal.applications'),
   Question: mongoose.model('Question', questionSchema),
+  AiQuestion: mongoose.model('AiQuestion', questionSchema.clone()), // written by AI for one test; kept out of the question bank
+  AiTest: mongoose.model('AiTest', aiTestSchema),
+  AiCatalog: mongoose.model('AiCatalog', aiCatalogSchema),
   TestAttempt: mongoose.model('TestAttempt', testAttemptSchema)
 };

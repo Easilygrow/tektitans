@@ -1,9 +1,9 @@
 const router = require('express').Router();
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
-const { readJobBody, requireJobBasics, checkJobTest, setStage } = require('../utils/job');
+const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
 const mongoose = require('mongoose');
-const { User, Company, Job, Application, Question, TestAttempt, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, APP_STATUSES } = require('../models');
+const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, APP_STATUSES } = require('../models');
 const { listPlans, shape: planShape } = require('../utils/plans');
 const { LEVELS, keyOf: qKey, clean: qClean, ensureSubjectsSeeded, resolvePlacement, buildQuestion } = require('../utils/questions');
 const { addSkills, cleanSkill, skillKey, ensureSkillsSeeded } = require('../utils/skills');
@@ -195,6 +195,7 @@ router.patch('/portal/applications/:id/stage', ah(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Application not found');
   const app = await Application.findById(req.params.id);
   if (!app) throw new HttpError(404, 'Application not found');
+  if (app.status === 'rejected') throw new HttpError(400, REJECTED_FINAL);
   const job = await Job.findById(app.job);
   const b = req.body || {};
   const before = `${app.status}|${app.stage || ''}|${app.interviewAt ? app.interviewAt.getTime() : ''}`;
@@ -213,7 +214,9 @@ router.post('/portal/applications/bulk', ah(async (req, res) => {
   if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, 'Select at least one candidate');
   if (!APP_STATUSES.includes(status)) throw new HttpError(400, 'Invalid status');
   if (status === 'interview' && interviewAt && Number.isNaN(new Date(interviewAt).getTime())) throw new HttpError(400, 'Invalid interview date');
-  const apps = await Application.find({ _id: { $in: ids.slice(0, 500).filter((id) => mongoose.isValidObjectId(id)) } });
+  const found = await Application.find({ _id: { $in: ids.slice(0, 500).filter((id) => mongoose.isValidObjectId(id)) } });
+  const apps = found.filter((a) => a.status !== 'rejected'); // rejection is final
+  if (found.length && !apps.length) throw new HttpError(400, found.length === 1 ? REJECTED_FINAL : ALL_REJECTED);
   if (status === 'rejected' && await Job.exists({ _id: { $in: apps.map((x) => x.job) }, rejectStep: false })) throw new HttpError(400, 'Reject is not part of this job’s selection process. Edit the job and tick Reject to use it.');
   for (const a of apps) {
     const changed = a.status !== status || !!a.stage || (status === 'interview' && !!interviewAt);
@@ -227,7 +230,7 @@ router.post('/portal/applications/bulk', ah(async (req, res) => {
     await a.save();
     if (changed) notifyStatus(a._id);
   }
-  res.json({ updated: apps.length });
+  res.json({ updated: apps.length, skipped: found.length - apps.length });
 }));
 
 router.patch('/jobs/:id/spam', ah(async (req, res) => {
@@ -430,6 +433,8 @@ router.delete('/users/:id', ah(async (req, res) => {
   if (u.role === 'candidate') {
     if (await Application.exists({ candidate: u._id })) throw new HttpError(400, 'This candidate has applied to jobs. Block the account instead of deleting it.');
     await TestAttempt.deleteMany({ candidate: u._id });
+    await AiTest.deleteMany({ candidate: u._id });
+    await AiQuestion.deleteMany({ createdBy: u._id });
   }
   if (u.role === 'employer' && u.company) {
     if (await Job.exists({ company: u.company })) throw new HttpError(400, 'This employer has posted jobs. Block the account instead of deleting it.');

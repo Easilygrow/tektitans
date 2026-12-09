@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { Subject, Topic, Question } = require('../models');
+const { Subject, Topic, Question, AiQuestion } = require('../models');
 const { HttpError } = require('./http');
 
 const LEVELS = ['easy', 'medium', 'hard'];
@@ -92,4 +92,10 @@ function buildQuestion(b, place) {
   return q;
 }
 
-module.exports = { SHARED, IN_SKILL_TEST, questionScope, LEVELS, TYPES, TESTABLE, keyOf, clean, ensureSubjectsSeeded, resolvePlacement, buildQuestion };
+// An attempt's questions, from the question bank or written by AI.
+async function findQuestions(ids, fields) {
+  const [a, b] = await Promise.all([Question, AiQuestion].map((M) => M.find({ _id: { $in: ids } }).select(fields || '').lean()));
+  return [...a, ...b];
+}
+
+module.exports = { findQuestions, SHARED, IN_SKILL_TEST, questionScope, LEVELS, TYPES, TESTABLE, keyOf, clean, ensureSubjectsSeeded, resolvePlacement, buildQuestion };

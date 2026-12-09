@@ -1,4 +1,5 @@
-const { Question, TestAttempt, User } = require('../models');
+const { TestAttempt, User } = require('../models');
+const { findQuestions } = require('./questions');
 
 const GRACE_SEC = 30;
 const isExpired = (a) => Date.now() > a.startedAt.getTime() + (a.durationSec + GRACE_SEC) * 1000;
@@ -9,7 +10,7 @@ const cleanAnswers = (answers, total) => Array.from({ length: total }, (_, i) =>
 async function finishAttempt(attempt, { answers, status, endReason, submittedAt = new Date() }) {
   const total = attempt.questions.length;
   const given = cleanAnswers(answers, total);
-  const qs = await Question.find({ _id: { $in: attempt.questions } });
+  const qs = await findQuestions(attempt.questions);
   const byId = new Map(qs.map((q) => [String(q._id), q]));
 
   let correct = 0;

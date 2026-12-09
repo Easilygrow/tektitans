@@ -651,6 +651,9 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .apply-result { align-items: center; flex-wrap: wrap; }
 .apply-result > span { flex: 1 1 260px; }
 
+/* ---------- waiting for AI to write a test ---------- */
+.test-prep { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); min-height: 80vh; max-width: 560px; text-align: center; }
+
 /* ---------- log in with OTP ---------- */
 .auth-or { display: flex; align-items: center; gap: var(--space-3); font-size: 13px; color: var(--ink-subtle); }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -1157,6 +1160,9 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .av-step.is-active .av-step__num { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .av-step--reject.is-active { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised)); box-shadow: 0 0 0 1px var(--danger); }
 .av-step--reject.is-active .av-step__num { background: var(--danger); border-color: var(--danger); color: #fff; }
+.av-steps:disabled .av-step { cursor: not-allowed; }
+.av-steps:disabled .av-step:not(.is-active) { opacity: .55; }
+.av-steps:disabled .av-step:not(.is-active):hover { border-color: var(--line-strong); }
 td .status { text-transform: capitalize; }
 
 /* Notification bell */

@@ -118,7 +118,7 @@ const PAGES = {
   }),
   '/practice': async () => ({
     head: { path: '/practice', title: 'Free skill tests for tech freshers', desc: 'Take free, timed skill tests in Java, JavaScript, Python, SQL and more. Earn a verified score that employers trust when shortlisting freshers.' },
-    body: '<h1>Earn a verified skill score employers trust</h1><p>Each test is 10 timed questions picked at random from our question bank. Your best score becomes your verified score, shown on your profile and used to match you with jobs.</p><p><a href="/register">Create a free account</a> to start a test.</p>'
+    body: '<h1>Earn a verified skill score employers trust</h1><p>Each test is 10 timed questions. Your best score becomes your verified score, shown on your profile and used to match you with jobs.</p><p><a href="/register">Create a free account</a> to start a test.</p>'
   }),
   '/employers': async () => ({
     head: { path: '/employers', title: 'Hire pre-assessed tech freshers', desc: 'Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Faster, fairer hiring for startups and IT companies.' },

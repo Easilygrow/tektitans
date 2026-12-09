@@ -1,4 +1,4 @@
-// Generates draft MCQ questions with Claude. Drafts are returned to the admin for review, never saved here.
+// Claude requests: multiple-choice questions, a check of their answers, and the skill test subject list. Nothing is saved here.
 const Anthropic = require('@anthropic-ai/sdk');
 const { HttpError } = require('./http');
 
@@ -32,7 +32,8 @@ const SYSTEM = `You write multiple-choice questions for skill tests that tech fr
 Each question has exactly 4 options, exactly one of which is correct. correctIndex is the 0-based index of the correct option.
 Questions test practical understanding a fresher should have, not trivia. Keep question text under 300 characters and options short.
 Wrong options must be plausible but clearly wrong to someone who knows the topic. Vary which position holds the correct answer.
-Do not repeat any question the user lists as already in the bank. The explanation (one or two sentences) says why the correct option is right.`;
+Options are shown in random order: do not write "all of the above" or "none of the above", and do not refer to an option by its letter or position.
+Do not repeat any question the user lists as already used. The explanation (one or two sentences) says why the correct option is right.`;
 
 let client;
 function getClient() {
@@ -41,13 +42,8 @@ function getClient() {
   return client;
 }
 
-async function generateQuestions({ skill, topic, difficulty, count, existing = [] }) {
-  const lines = [
-    `Write ${count} ${difficulty === 'mixed' ? 'questions of mixed difficulty (easy, medium and hard)' : `${difficulty} questions`} on ${skill}.`,
-    topic ? `Focus on this topic: ${topic}. Use it as the topic field.` : 'Set the topic field to a short sub-topic name for each question.',
-    existing.length ? `Already in the bank (do not repeat these):\n${existing.map((t) => `- ${t}`).join('\n')}` : ''
-  ];
-
+// One request that answers in the given JSON shape.
+async function askJson({ system, prompt, schema, effort = 'medium' }) {
   let response;
   try {
     response = await getClient().beta.messages.create({
@@ -55,10 +51,10 @@ async function generateQuestions({ skill, topic, difficulty, count, existing = [
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: SYSTEM,
-      output_config: { format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{ role: 'user', content: lines.filter(Boolean).join('\n\n') }]
-    });
+      system,
+      output_config: { effort, format: { type: 'json_schema', schema } },
+      messages: [{ role: 'user', content: prompt }]
+    }, { timeout: 120000, maxRetries: 1 });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new HttpError(503, 'AI is not set up: the Anthropic API key is missing or invalid. Set ANTHROPIC_API_KEY in server/.env.');
     if (err instanceof Anthropic.RateLimitError) throw new HttpError(429, 'AI is busy right now. Try again in a minute.');
@@ -66,14 +62,24 @@ async function generateQuestions({ skill, topic, difficulty, count, existing = [
     if (/credential|api key|apiKey|authToken/i.test(String(err && err.message))) throw new HttpError(503, 'AI is not set up. Set ANTHROPIC_API_KEY in server/.env and restart the server.');
     throw err;
   }
-
   if (response.stop_reason === 'refusal') throw new HttpError(422, 'The AI declined this request. Try a different skill or topic.');
   if (response.stop_reason === 'max_tokens') throw new HttpError(422, 'Too many questions for one request. Ask for fewer.');
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  let parsed;
-  try { parsed = JSON.parse(text); } catch { throw new HttpError(502, 'The AI returned an unreadable answer. Try again.'); }
+  try { return JSON.parse(text); } catch { throw new HttpError(502, 'The AI returned an unreadable answer. Try again.'); }
+}
 
-  // Keep only well-formed drafts; the admin reviews these before saving.
+// topics: for a test on the whole subject, the topic names to spread the questions over.
+async function generateQuestions({ skill, topic, topics = [], difficulty, count, existing = [], effort }) {
+  const lines = [
+    `Write ${count} ${difficulty === 'mixed' ? 'questions of mixed difficulty (easy, medium and hard)' : `${difficulty} questions`} on ${skill}.`,
+    topic ? `Focus on this topic: ${topic}. Use it as the topic field.`
+      : topics.length ? `Spread the questions over these topics, and use the names exactly as written in the topic field: ${topics.join('; ')}.`
+        : 'Set the topic field to a short sub-topic name for each question.',
+    existing.length ? `Already used (do not repeat these):\n${existing.map((t) => `- ${t}`).join('\n')}` : ''
+  ];
+  const parsed = await askJson({ system: SYSTEM, prompt: lines.filter(Boolean).join('\n\n'), schema: SCHEMA, effort });
+
+  // Keep only well-formed drafts; the admin reviews these before saving; skill tests run checkAnswers instead.
   return (parsed.questions || [])
     .map((q) => ({
       skill,
@@ -87,4 +93,60 @@ async function generateQuestions({ skill, topic, difficulty, count, existing = [
     .filter((q) => q.text && q.options.length >= 2 && Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < q.options.length);
 }
 
-module.exports = { generateQuestions };
+const CHECK_SCHEMA = {
+  type: 'object',
+  properties: {
+    answers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { question: { type: 'integer' }, option: { type: 'integer' } },
+        required: ['question', 'option'],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ['answers'],
+  additionalProperties: false
+};
+
+// Solves the questions again without seeing the marked answers, and keeps only those where both agree.
+async function checkAnswers(skill, questions) {
+  const { answers } = await askJson({
+    system: 'You solve multiple-choice questions to check that they are fair. For each question give its number and the number of the correct option. Give option 0 when no option is correct, when more than one could be correct, or when the question is unclear.',
+    prompt: `Subject: ${skill}\n\n${questions.map((q, i) => `Question ${i + 1}: ${q.text}\n${q.options.map((o, k) => `  ${k + 1}. ${o}`).join('\n')}`).join('\n\n')}`,
+    schema: CHECK_SCHEMA
+  });
+  const solved = new Map((answers || []).map((x) => [x.question, x.option]));
+  return questions.filter((q, i) => solved.get(i + 1) === q.correctIndex + 1);
+}
+
+const CATALOG_SCHEMA = {
+  type: 'object',
+  properties: {
+    subjects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, topics: { type: 'array', items: { type: 'string' } } },
+        required: ['name', 'topics'],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ['subjects'],
+  additionalProperties: false
+};
+
+// Subjects and topics for skill tests. existing: what the portal already has.
+async function generateCatalog(existing = []) {
+  const { subjects } = await askJson({
+    system: 'You plan skill tests for a job portal used by tech freshers in India. Subjects are skills that employers ask freshers for, plus aptitude, reasoning and verbal ability. Names are short and standard, for example "Java", "SQL" or "Aptitude".',
+    prompt: `List about 20 subjects with 6 to 8 topics each. Every topic must suit multiple-choice questions at beginner, intermediate and advanced level.${existing.length ? `\n\nThe portal already has these. Keep their names exactly as written, add topics where there are few, and add the subjects that are missing:\n${existing.map((s) => `- ${s.name}: ${s.topics.join('; ')}`).join('\n')}` : ''}`,
+    schema: CATALOG_SCHEMA,
+    effort: 'low'
+  });
+  return subjects || [];
+}
+
+module.exports = { generateQuestions, checkAnswers, generateCatalog };

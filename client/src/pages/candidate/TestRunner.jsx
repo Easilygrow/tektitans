@@ -39,14 +39,30 @@ export default function TestRunner() {
   const deadline = useRef(0);
   const submitted = useRef(false);
   const started = useRef(false);
+  const mounted = useRef(false);
+  const [preparing, setPreparing] = useState(false); // AI is writing the questions
+
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const storeKey = attempt ? `test_${attempt._id}` : null;
 
   useEffect(() => {
     if (phase !== 'run' || started.current) return; // StrictMode runs effects twice in development
     started.current = true;
-    api('/tests/start', { method: 'POST', body: jobTest ? { jobId: jobTest } : { skill, topic, level } })
-      .then(({ attempt: a }) => {
+    // AI writes a practice test's questions first: ask again until they are ready. The countdown starts only then.
+    const start = async () => {
+      for (;;) {
+        const r = await api('/tests/start', { method: 'POST', body: jobTest ? { jobId: jobTest } : { skill, topic, level } });
+        if (!r.preparing) return r;
+        setPreparing(true);
+        await new Promise((done) => setTimeout(done, 3000));
+        if (!mounted.current) return null;
+      }
+    };
+    start()
+      .then((r) => {
+        if (!r) return;
+        const a = r.attempt;
         setAttempt(a);
         let saved = null;
         try { saved = JSON.parse(sessionStorage.getItem(`test_${a._id}`) || 'null'); } catch { /* ignore */ }
@@ -165,7 +181,20 @@ export default function TestRunner() {
       </div>
     );
   }
-  if (!attempt) return <div className="pw-root" data-theme={theme}><Spinner /></div>;
+  if (!attempt) {
+    return (
+      <div className="pw-root" data-theme={theme}>
+        {!preparing ? <Spinner /> : (
+          <div className="pw-container test-prep" role="status">
+            <Spinner />
+            <h1 className="pw-h3">Preparing your {topic ? `${skill} > ${topic}` : skill} test</h1>
+            <p className="pw-support">AI is writing new questions for you. This usually takes less than a minute. The countdown starts when they are ready.</p>
+            <Link className="pw-btn pw-btn--secondary" to={topicsUrl(skill)}>Back</Link>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const q = attempt.questions[current];
   // Practice tests can be resumed until time runs out; leaving a job test submits it, like switching tabs does.

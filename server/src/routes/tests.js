@@ -3,11 +3,12 @@ const { hasResume } = require('../utils/resume');
 const mongoose = require('mongoose');
 const { Question, TestAttempt, Job, Application } = require('../models');
 const { ah, HttpError } = require('../utils/http');
-const { LEVELS, TESTABLE, IN_SKILL_TEST } = require('../utils/questions');
+const { LEVELS, TESTABLE, IN_SKILL_TEST, findQuestions } = require('../utils/questions');
+const { getCatalog, findSubject, takeTest } = require('../utils/aiTests');
 const { isExpired, cleanAnswers, finishAttempt, closeOverdue } = require('../utils/attempts');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
-const QUESTIONS_PER_TEST = 10;
+const QUESTIONS_PER_TEST = 20;
 const DEFAULT_TEST_MINUTES = 20; // practice tests, and job tests without their own time
 const MIN_QUESTIONS = 5;
 const RETAKE_COOLDOWN_HOURS = Number(process.env.RETAKE_COOLDOWN_HOURS ?? 24);
@@ -26,10 +27,11 @@ const retakeAt = (lastAt) => {
   return next && next > new Date() ? next : null;
 };
 
-// GET /api/tests — skills that have enough active questions, with the candidate's score.
+// GET /api/tests — AI's subjects (or, without AI, skills that have enough active questions), with the candidate's score.
 router.get('/', ah(async (req, res) => {
   await closeOverdue(req.user._id);
-  const groups = await Question.aggregate([
+  const catalog = await getCatalog({ create: true });
+  const groups = catalog ? catalog.map((s) => ({ _id: s.name, count: QUESTIONS_PER_TEST, topics: s.topics })) : await Question.aggregate([
     { $match: { ...IN_SKILL_TEST } },
     { $group: { _id: '$skill', count: { $sum: 1 }, topics: { $addToSet: '$topic' } } },
     { $sort: { _id: 1 } }
@@ -58,12 +60,13 @@ router.get('/', ah(async (req, res) => {
   res.json({ items, inProgress: await openAttempt(req.user._id) });
 }));
 
-// GET /api/tests/topics?skill= — the tests inside a subject: the full test first, then one per topic and level that has questions.
+// GET /api/tests/topics?skill= — the tests inside a subject: the full test first, then one per topic and level.
 router.get('/topics', ah(async (req, res) => {
   const skill = String(req.query.skill || '').trim();
   if (!skill) throw new HttpError(400, 'Choose a skill');
   await closeOverdue(req.user._id);
-  const groups = await Question.aggregate([
+  const subject = findSubject(await getCatalog({ create: true }), skill);
+  const groups = subject ? subject.topics.flatMap((topic) => LEVELS.map((level) => ({ _id: { topic, level }, count: QUESTIONS_PER_TEST, skill: subject.name }))) : await Question.aggregate([
     { $match: { ...IN_SKILL_TEST, skill: skillIs(skill) } },
     { $group: { _id: { topic: '$topic', level: '$difficulty' }, count: { $sum: 1 }, skill: { $first: '$skill' } } }
   ]);
@@ -151,17 +154,20 @@ async function startJobTest(req, res, jobId) {
 router.post('/start', ah(async (req, res) => {
   await closeOverdue(req.user._id);
   if (req.body && req.body.jobId) return startJobTest(req, res, req.body.jobId);
-  const skill = String((req.body && req.body.skill) || '').trim();
+  let skill = String((req.body && req.body.skill) || '').trim();
   if (!skill) throw new HttpError(400, 'Choose a skill');
   // One topic at one level, or the full subject test (the only one that gives a verified score).
   const topic = String(req.body.topic || '').trim() || null;
   const level = topic ? String(req.body.level || '') : null;
   if (topic && !LEVELS.includes(level)) throw new HttpError(400, 'Choose a level');
+  // Only subjects and topics on AI's list are sent to AI; anything else can only come from the question bank.
+  const subject = findSubject(await getCatalog({ create: true }), skill);
+  if (subject) skill = subject.name;
 
   const existing = await TestAttempt.findOne({ candidate: req.user._id, status: 'in_progress' });
   if (existing) {
-    if (!existing.job && existing.skill === skill && (existing.topic || null) === topic && (existing.level || null) === level) {
-      const qs = await Question.find({ _id: { $in: existing.questions } });
+    if (!existing.job && existing.skill.toLowerCase() === skill.toLowerCase() && (existing.topic || null) === topic && (existing.level || null) === level) {
+      const qs = await findQuestions(existing.questions);
       const ordered = existing.questions.map((id) => qs.find((q) => String(q._id) === String(id))).filter(Boolean);
       return res.json({ attempt: publicAttempt(existing, ordered), resumed: true });
     }
@@ -174,11 +180,19 @@ router.post('/start', ah(async (req, res) => {
     if (Date.now() < next) throw new HttpError(429, `You can retake the ${testName({ skill, topic })} test after ${new Date(next).toLocaleString('en-IN')}`);
   }
 
-  const pool = await Question.aggregate([
+  let pool = null;
+  const byAi = !!subject && (!topic || subject.topics.includes(topic));
+  if (byAi) {
+    const r = await takeTest(req.user._id, subject, { topic, level }, { size: QUESTIONS_PER_TEST, min: MIN_QUESTIONS });
+    if (r.preparing) return res.status(202).json({ preparing: true }); // the page asks again every few seconds
+    pool = r.questions || null;
+  }
+  const fromAi = !!pool;
+  pool ||= await Question.aggregate([
     { $match: { ...IN_SKILL_TEST, skill: skillIs(skill), ...(topic ? { topic, difficulty: level } : {}) } },
     { $sample: { size: QUESTIONS_PER_TEST } }
   ]);
-  if (pool.length < (topic ? 1 : MIN_QUESTIONS)) throw new HttpError(400, 'This test is not available yet');
+  if (pool.length < (topic ? 1 : MIN_QUESTIONS)) throw byAi ? new HttpError(503, 'We could not prepare this test right now. Please try again in a few minutes.') : new HttpError(400, 'This test is not available yet');
 
   const attempt = await TestAttempt.create({
     candidate: req.user._id,
@@ -187,7 +201,7 @@ router.post('/start', ah(async (req, res) => {
     questions: pool.map((q) => q._id),
     durationSec: DEFAULT_TEST_MINUTES * 60
   });
-  await Question.updateMany({ _id: { $in: attempt.questions } }, { $inc: { usage: 1 } });
+  if (!fromAi) await Question.updateMany({ _id: { $in: attempt.questions } }, { $inc: { usage: 1 } });
   res.status(201).json({ attempt: publicAttempt(attempt, pool) });
 }));
 
@@ -233,7 +247,7 @@ router.get('/attempts', ah(async (req, res) => {
   const items = await TestAttempt.find({ candidate: req.user._id, status: { $ne: 'in_progress' } })
     .sort({ submittedAt: -1 }).select('skill topic level job score correct percentile startedAt submittedAt questions answers status').lean();
   // Topics and levels the candidate actually answered questions from; a topic test has just its own.
-  const qs = await Question.find({ _id: { $in: items.flatMap((a) => a.questions) } }).select('topic difficulty').lean();
+  const qs = await findQuestions(items.flatMap((a) => a.questions), 'topic difficulty');
   const byId = new Map(qs.map((q) => [String(q._id), q]));
   res.json({
     items: items.map(({ questions, answers, ...a }) => {
@@ -255,7 +269,7 @@ router.get('/attempts/:id', ah(async (req, res) => {
   if (!attempt) throw new HttpError(404, 'Result not found');
   if (attempt.status === 'in_progress') throw new HttpError(400, 'Submit the test to see the result');
   // A job's own test keeps its answers hidden, so the job's questions don't spread to other applicants.
-  const qs = attempt.job ? [] : await Question.find({ _id: { $in: attempt.questions } });
+  const qs = attempt.job ? [] : await findQuestions(attempt.questions);
   const review = attempt.questions.map((id, i) => {
     const q = qs.find((x) => String(x._id) === String(id));
     if (!q) return null;
