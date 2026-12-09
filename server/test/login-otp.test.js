@@ -8,7 +8,8 @@ const request = require('supertest');
 const mail = require('../src/utils/mail');
 const sent = [];
 let mailDown = false;
-mail.sendMail = async (m) => { if (mailDown) throw new Error('smtp down'); sent.push(m); return {}; };
+const alerts = []; // "you logged in" emails, kept apart from the OTP emails
+mail.sendMail = async (m) => { if (mailDown) throw new Error('smtp down'); (/Login Notification/.test(m.subject) ? alerts : sent).push(m); return {}; };
 
 const { User } = require('../src/models');
 const { createApp } = require('../src/app');
@@ -34,11 +35,11 @@ User.updateOne = async (q, u) => {
 const app = createApp();
 const ask = (e = email, role = 'candidate') => request(app).post('/api/auth/login-otp').send({ email: e, role });
 const verify = (otp, role = 'candidate') => request(app).post('/api/auth/login-otp/verify').send({ email, otp, role });
-const code = () => sent.at(-1).text.match(/code is (\d{6})/)[1];
+const code = () => sent.at(-1).text.match(/OTP\)? is: (\d{6})/)[1];
 const wrong = (c) => String((Number(c) + 1) % 1000000).padStart(6, '0');
 
 beforeEach(() => {
-  sent.length = 0;
+  sent.length = 0; alerts.length = 0;
   row = { _id: new User()._id, name: 'Otp Test', email, role: 'candidate', status: 'active', password: 'x' };
 });
 
@@ -78,6 +79,10 @@ test('the code logs in once; a second request within a minute sends nothing', as
   assert.equal(r.body.user.loginOtp, undefined);
   assert.equal(r.body.user.password, undefined);
   assert.equal((await verify(c)).status, 400);
+  await new Promise((done) => setImmediate(done));
+  assert.equal(alerts.length, 1, 'one login alert, only for the login that worked');
+  assert.equal(alerts[0].to, email);
+  assert.match(alerts[0].text, /Account: otp-test@example\.test/);
 });
 
 test('wrong account type keeps the code usable', async () => {

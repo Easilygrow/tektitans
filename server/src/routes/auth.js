@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { sendMail, isMailConfigured } = require('../utils/mail');
+const { loginOtpEmail, resetOtpEmail, loginAlertEmail } = require('../utils/emails');
 const { User, Company } = require('../models');
 const { ah, HttpError, isEmail } = require('../utils/http');
 const { signToken, requireAuth } = require('../middleware/auth');
@@ -42,6 +43,11 @@ function checkRole(user, role) {
     throw new HttpError(400, `This email is registered as ${user.role === 'employer' ? 'an employer' : 'a candidate'}. Switch the toggle and try again.`);
   }
 }
+// "You just logged in" email. Sent after the answer, and never fails the login.
+function sendLoginAlert(req, user) {
+  sendMail({ to: user.email, ...loginAlertEmail({ name: user.name, email: user.email, userAgent: req.get('user-agent') }) })
+    .catch((e) => console.error('[login-alert] email failed:', e.message));
+}
 async function sendSession(res, user) {
   await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification subscription' }]);
   res.json({ token: signToken(user), user: user.toSafeJSON() });
@@ -55,6 +61,7 @@ router.post('/login', ah(async (req, res) => {
   if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
   checkRole(user, role);
   await sendSession(res, user);
+  sendLoginAlert(req, user);
 }));
 
 router.get('/me', requireAuth, ah(async (req, res) => {
@@ -88,17 +95,6 @@ const limit = (max) => (process.env.NODE_ENV === 'test'
   ? (_req, _res, next) => next()
   : rateLimit({ windowMs: 15 * 60 * 1000, limit: max, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Please wait a few minutes and try again.' } }));
 
-function resetEmail(name, otp) {
-  const text = `Hi ${name},\n\nYour password reset code is ${otp}. It expires in ${OTP_TTL_MIN} minutes.\n\nIf you did not ask to reset your password, ignore this email. Your password stays the same.`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0e1116;line-height:1.5">
-    <p>Hi ${String(name).replace(/[<>&"]/g, '')},</p>
-    <p>Your password reset code is:</p>
-    <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#0f766e;margin:16px 0">${otp}</p>
-    <p>It expires in ${OTP_TTL_MIN} minutes.</p>
-    <p style="color:#4b5462">If you did not ask to reset your password, ignore this email. Your password stays the same.</p></div>`;
-  return { subject: `${otp} is your password reset code`, text, html };
-}
-
 // POST /api/auth/forgot-password { email } — always answers the same way, so it cannot reveal who has an account.
 router.post('/forgot-password', limit(5), ah(async (req, res) => {
   const email = String((req.body && req.body.email) || '').trim().toLowerCase();
@@ -111,7 +107,7 @@ router.post('/forgot-password', limit(5), ah(async (req, res) => {
     const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     user.resetOtp = { hash: otpHash(user._id, otp), expiresAt: new Date(Date.now() + OTP_TTL_MIN * 60000), attempts: 0, sentAt: new Date() };
     await user.save();
-    try { await sendMail({ to: user.email, ...resetEmail(user.name, otp) }); }
+    try { await sendMail({ to: user.email, ...resetOtpEmail({ name: user.name, otp, minutes: OTP_TTL_MIN }) }); }
     catch (e) { console.error('[forgot-password] email failed:', e.message); }
   }
   res.json({ ok: true, message: GENERIC_SENT, resendIn: OTP_RESEND_SEC, expiresInMin: OTP_TTL_MIN });
@@ -152,22 +148,12 @@ router.post('/reset-password', limit(20), ah(async (req, res) => {
   user.passwordChangedAt = new Date();
   await user.save();
   res.json({ token: signToken(user), user: user.toSafeJSON() });
+  sendLoginAlert(req, user);
 }));
 
 // ---------- log in with OTP (6-digit code by email) ----------
 const LOGIN_CODE_WRONG = 'This code is incorrect or has expired. Check the latest email or request a new code.';
 const loginHash = (userId, otp) => otpHash(`login:${userId}`, otp);
-
-function loginEmail(name, otp) {
-  const text = `Hi ${name},\n\nYour login code is ${otp}. It expires in ${OTP_TTL_MIN} minutes.\n\nDo not share this code with anyone. If you did not try to log in, ignore this email.`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0e1116;line-height:1.5">
-    <p>Hi ${String(name).replace(/[<>&"]/g, '')},</p>
-    <p>Your login code is:</p>
-    <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#0f766e;margin:16px 0">${otp}</p>
-    <p>It expires in ${OTP_TTL_MIN} minutes.</p>
-    <p style="color:#4b5462">Do not share this code with anyone. If you did not try to log in, ignore this email.</p></div>`;
-  return { subject: `${otp} is your login code`, text, html };
-}
 
 // POST /api/auth/login-otp { email, role } — sends a code only when the email is registered with that role; otherwise says why not.
 router.post('/login-otp', limit(10), ah(async (req, res) => {
@@ -184,7 +170,7 @@ router.post('/login-otp', limit(10), ah(async (req, res) => {
     const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     const loginOtp = { hash: loginHash(user._id, otp), expiresAt: new Date(Date.now() + OTP_TTL_MIN * 60000), attempts: 0, sentAt: new Date() };
     await User.updateOne({ _id: user._id }, { $set: { loginOtp } });
-    try { await sendMail({ to: user.email, ...loginEmail(user.name, otp) }); }
+    try { await sendMail({ to: user.email, ...loginOtpEmail({ name: user.name, otp, minutes: OTP_TTL_MIN }) }); }
     catch (e) {
       console.error('[login-otp] email failed:', e.message);
       await User.updateOne({ _id: user._id }, { $unset: { loginOtp: 1 } }); // so they can try again straight away
@@ -211,6 +197,7 @@ router.post('/login-otp/verify', limit(20), ah(async (req, res) => {
   const used = await User.updateOne({ _id: user._id, 'loginOtp.hash': hash }, { $unset: { loginOtp: 1 } });
   if (!used.modifiedCount) throw new HttpError(400, LOGIN_CODE_WRONG);
   await sendSession(res, user);
+  sendLoginAlert(req, user);
 }));
 
 module.exports = router;

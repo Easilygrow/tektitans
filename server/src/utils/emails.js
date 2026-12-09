@@ -1,0 +1,159 @@
+// Account emails (login OTP, password reset OTP, new login alert) in the TekTitans look:
+// a dark header with the wordmark, a white card, teal accent. Inline styles and tables, as email apps need.
+const BRAND = 'TekTitans';
+const C = { ink: '#0e1116', muted: '#4b5462', line: '#e4e7ec', page: '#f5f6f8', accent: '#0f766e', accentSoft: '#e6f4f2', dark: '#0e1116', darkText: '#f3f4f6', teal: '#2dd4bf', danger: '#b42318' };
+const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The address people can write to: SUPPORT_EMAIL, else the address in MAIL_FROM.
+const supportEmail = () => {
+  const v = process.env.SUPPORT_EMAIL || process.env.MAIL_FROM || process.env.SMTP_USER || '';
+  const m = v.match(/<([^>]+)>/);
+  return (m ? m[1] : v).trim();
+};
+
+const p = (html, extra = '') => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:${C.ink};${extra}">${html}</p>`;
+const muted = (html) => p(html, `color:${C.muted};font-size:14px;`);
+
+function layout({ preheader, body }) {
+  const email = supportEmail();
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${BRAND}</title></head>
+<body style="margin:0;padding:0;background:${C.page};">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};font-family:${FONT};">
+  <tr><td align="center" style="padding:32px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${C.line};border-radius:16px;overflow:hidden;">
+      <tr><td style="background:${C.dark};padding:22px 32px;">
+        <span style="font-family:${FONT};font-size:24px;font-weight:800;letter-spacing:-0.3px;color:${C.darkText};">Tek<span style="color:${C.teal};">Titans</span></span>
+        <div style="font-size:12px;color:#a9b1be;margin-top:2px;">Learn. Practice. Get Hired.</div>
+      </td></tr>
+      <tr><td style="height:4px;background:${C.accent};line-height:4px;font-size:0;">&nbsp;</td></tr>
+      <tr><td style="padding:32px;font-family:${FONT};">
+        ${body}
+        <p style="margin:24px 0 0;font-size:15px;line-height:1.6;color:${C.ink};">Best regards,<br><strong>${BRAND} Team</strong>${email ? `<br><a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}</p>
+      </td></tr>
+      <tr><td style="padding:16px 32px;border-top:1px solid ${C.line};background:#fafbfc;font-size:12px;line-height:1.5;color:${C.muted};font-family:${FONT};">
+        This is an automated message from ${BRAND}. Please do not reply to it.
+      </td></tr>
+    </table>
+  </td></tr>
+</table></body></html>`;
+}
+
+const otpBox = (otp) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr>
+  <td style="background:${C.accentSoft};border:1px dashed ${C.accent};border-radius:10px;padding:14px 28px;font-family:'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:10px;color:${C.accent};">${esc(otp)}</td>
+</tr></table>`;
+
+function loginOtpEmail({ name, otp, minutes }) {
+  const subject = `Your Login OTP | ${BRAND}`;
+  const text = `Hi ${name},
+
+We received a request to log in to your ${BRAND} account.
+
+Your One-Time Password (OTP) is: ${otp}
+
+This OTP is valid for ${minutes} minutes.
+
+Please do not share this OTP with anyone.
+
+If you did not initiate this login request, please ignore this email.
+
+Best regards,
+${BRAND} Team
+${supportEmail()}`;
+  const html = layout({
+    preheader: `${otp} is your ${BRAND} login OTP. Valid for ${minutes} minutes.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(`We received a request to log in to your ${BRAND} account.`)}
+      ${p('Your One-Time Password (OTP) is:', 'margin-bottom:4px;')}
+      ${otpBox(otp)}
+      ${p(`This OTP is valid for <strong>${minutes} minutes</strong>.`)}
+      ${p('<strong>Please do not share this OTP with anyone.</strong>')}
+      ${muted('If you did not initiate this login request, please ignore this email.')}`
+  });
+  return { subject, text, html };
+}
+
+function resetOtpEmail({ name, otp, minutes }) {
+  const subject = `Password Reset OTP | ${BRAND}`;
+  const text = `Hi ${name},
+
+We received a request to reset the password associated with your ${BRAND} account.
+
+Your password reset OTP is: ${otp}
+
+This OTP is valid for ${minutes} minutes.
+
+If you did not request a password reset, please ignore this email. Your account password will remain unchanged.
+
+For security reasons, never share your OTP with anyone.
+
+Best regards,
+${BRAND} Team
+${supportEmail()}`;
+  const html = layout({
+    preheader: `${otp} is your ${BRAND} password reset OTP. Valid for ${minutes} minutes.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(`We received a request to reset the password associated with your ${BRAND} account.`)}
+      ${p('Your password reset OTP is:', 'margin-bottom:4px;')}
+      ${otpBox(otp)}
+      ${p(`This OTP is valid for <strong>${minutes} minutes</strong>.`)}
+      ${muted('If you did not request a password reset, please ignore this email. Your account password will remain unchanged.')}
+      ${p('<strong>For security reasons, never share your OTP with anyone.</strong>')}`
+  });
+  return { subject, text, html };
+}
+
+// Device and browser from the User-Agent header, in plain words.
+function readAgent(ua = '') {
+  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet')
+    : /Windows/.test(ua) ? 'Windows computer' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux computer' : 'Unknown device';
+  const browser = /Edg\//.test(ua) ? 'Microsoft Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /Firefox\/|FxiOS/.test(ua) ? 'Firefox' : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Unknown browser';
+  return { device, browser };
+}
+
+function loginAlertEmail({ name, email, at = new Date(), userAgent }) {
+  const subject = `Successful Login Notification | ${BRAND}`;
+  const { device, browser } = readAgent(userAgent);
+  const tz = { timeZone: 'Asia/Kolkata' };
+  const date = at.toLocaleDateString('en-IN', { ...tz, day: 'numeric', month: 'long', year: 'numeric' });
+  const time = `${at.toLocaleTimeString('en-IN', { ...tz, hour: 'numeric', minute: '2-digit', hour12: true })} IST`;
+  const rows = [['Account', email], ['Login date', date], ['Login time', time], ['Device', device], ['Browser', browser]];
+  const text = `Hi ${name},
+
+You have successfully logged in to your ${BRAND} account.
+
+Login details:
+${rows.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+
+If this was you, no further action is required.
+
+If you don't recognize this activity, we recommend changing your password immediately and contacting our support team.
+
+Thank you for using ${BRAND}.
+
+Best regards,
+${BRAND} Security Team
+${supportEmail()}`;
+  const html = layout({
+    preheader: `New login to your ${BRAND} account on ${date} at ${time}.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(`You have successfully logged in to your ${BRAND} account.`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border:1px solid ${C.line};border-radius:10px;border-collapse:separate;">
+        <tr><td colspan="2" style="padding:12px 16px;background:${C.accentSoft};border-radius:10px 10px 0 0;font-size:14px;font-weight:700;color:${C.accent};">Login details</td></tr>
+        ${rows.map(([k, v], i) => `<tr>
+          <td style="padding:10px 16px;font-size:14px;color:${C.muted};width:38%;${i ? `border-top:1px solid ${C.line};` : ''}">${k}</td>
+          <td style="padding:10px 16px;font-size:14px;color:${C.ink};font-weight:600;word-break:break-all;${i ? `border-top:1px solid ${C.line};` : ''}">${esc(v)}</td></tr>`).join('')}
+      </table>
+      ${p('If this was you, no further action is required.')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;"><tr>
+        <td style="border-left:4px solid ${C.danger};background:#fdf2f1;border-radius:6px;padding:12px 16px;font-size:14px;line-height:1.6;color:${C.ink};">
+          If you don't recognize this activity, we recommend <strong>changing your password immediately</strong> and contacting our support team.
+        </td></tr></table>
+      ${p(`Thank you for using ${BRAND}.`)}`
+  }).replace(`<strong>${BRAND} Team</strong>`, `<strong>${BRAND} Security Team</strong>`);
+  return { subject, text, html };
+}
+
+module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, readAgent };
