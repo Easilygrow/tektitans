@@ -1304,3 +1304,15 @@ td .status { text-transform: capitalize; }
 .cp-fields--pw { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
 @media (max-width: 900px) { .cp-fields--pw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .cp-fields--pw { grid-template-columns: 1fr; } }
+
+/* ---------- skill tests: Practise with AI ---------- */
+.ai-practice { display: flex; flex-direction: column; gap: var(--space-4); border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft), var(--surface-raised) 140px); }
+.ai-practice .pw-h4 { display: flex; align-items: center; gap: var(--space-2); color: var(--accent); }
+.ai-practice__ask { display: flex; gap: var(--space-3); }
+.ai-practice__ask .input { flex: 1; }
+.ai-practice__topic { align-items: flex-start; }
+.ai-practice__topic .stack-1 { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 640px) {
+  .ai-practice__ask { flex-direction: column; }
+  .ai-practice .row-between .pw-btn { width: 100%; }
+}

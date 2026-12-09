@@ -3,8 +3,10 @@ const { hasResume } = require('../utils/resume');
 const mongoose = require('mongoose');
 const { Question, TestAttempt, Job, Application } = require('../models');
 const { ah, HttpError } = require('../utils/http');
-const { LEVELS, TESTABLE, IN_SKILL_TEST, findQuestions } = require('../utils/questions');
+const rateLimit = require('express-rate-limit');
+const { LEVELS, TESTABLE, IN_SKILL_TEST, findQuestions, clean, keyOf } = require('../utils/questions');
 const { getCatalog, findSubject, takeTest } = require('../utils/aiTests');
+const { suggestTopics } = require('../utils/ai');
 const { isExpired, cleanAnswers, finishAttempt, closeOverdue } = require('../utils/attempts');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
@@ -100,7 +102,40 @@ router.get('/topics', ah(async (req, res) => {
     .sort((a, b) => a._id.topic.localeCompare(b._id.topic) || LEVELS.indexOf(a._id.level) - LEVELS.indexOf(b._id.level))
     .map((g) => card(g._id.topic, g._id.level, g.count));
   if (total >= MIN_QUESTIONS) items.unshift(card(null, null, total));
-  res.json({ skill: name, items, inProgress: open });
+  // Topics the candidate chose through "Practise with AI": not on the subject's list, but they can see and retake them.
+  if (subject) {
+    const listed = new Set(subject.topics.map(keyOf));
+    const own = new Map();
+    for (const a of [...(open && !open.job && open.skill.toLowerCase() === name.toLowerCase() ? [open] : []), ...done]) {
+      if (a.topic && a.level && !listed.has(keyOf(a.topic))) own.set(`${a.topic}|${a.level}`, card(a.topic, a.level, QUESTIONS_PER_TEST));
+    }
+    items.splice(total >= MIN_QUESTIONS ? 1 : 0, 0, ...[...own.values()].map((c) => ({ ...c, own: true })));
+  }
+  res.json({ skill: name, items, inProgress: open, ai: !!subject });
+}));
+
+// POST /api/tests/suggest-topics { skill, goal } — the candidate says what they want to practise; AI suggests topics.
+const suggestLimit = process.env.NODE_ENV === 'test' ? (_req, _res, next) => next() : rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => String(req.user._id),
+  message: { error: 'You have asked for suggestions many times in the last hour. Pick a topic from the list, or try again later.' }
+});
+router.post('/suggest-topics', suggestLimit, ah(async (req, res) => {
+  const goal = clean(req.body && req.body.goal, 300);
+  if (goal.length < 3) throw new HttpError(400, 'Tell us what you want to practise');
+  const subject = findSubject(await getCatalog({ create: true }), String((req.body && req.body.skill) || ''));
+  if (!subject) throw new HttpError(404, 'Practice with AI is not available for this subject');
+  const seen = new Set();
+  const topics = (await suggestTopics({ skill: subject.name, goal, known: subject.topics }))
+    .map((t) => {
+      const name = clean(t.topic, 80);
+      const listed = subject.topics.find((x) => keyOf(x) === keyOf(name)); // keep the list's spelling
+      return { topic: listed || name, reason: clean(t.reason, 200) };
+    })
+    .filter((t) => t.topic && !seen.has(keyOf(t.topic)) && seen.add(keyOf(t.topic)))
+    .slice(0, 6);
+  if (!topics.length) throw new HttpError(422, 'We could not find topics for that. Try describing it differently.');
+  res.json({ skill: subject.name, topics });
 }));
 
 function publicAttempt(attempt, questions) {
@@ -157,12 +192,15 @@ router.post('/start', ah(async (req, res) => {
   let skill = String((req.body && req.body.skill) || '').trim();
   if (!skill) throw new HttpError(400, 'Choose a skill');
   // One topic at one level, or the full subject test (the only one that gives a verified score).
-  const topic = String(req.body.topic || '').trim() || null;
+  let topic = clean(req.body.topic, 80) || null;
   const level = topic ? String(req.body.level || '') : null;
   if (topic && !LEVELS.includes(level)) throw new HttpError(400, 'Choose a level');
-  // Only subjects and topics on AI's list are sent to AI; anything else can only come from the question bank.
+  // Subjects on AI's list are written by AI, for any topic the candidate picks (listed, or suggested by "Practise with AI").
+  // Other subjects can only come from the question bank.
   const subject = findSubject(await getCatalog({ create: true }), skill);
   if (subject) skill = subject.name;
+  const listedTopic = subject && topic && subject.topics.find((x) => keyOf(x) === keyOf(topic));
+  if (listedTopic) topic = listedTopic;
 
   const existing = await TestAttempt.findOne({ candidate: req.user._id, status: 'in_progress' });
   if (existing) {
@@ -181,7 +219,7 @@ router.post('/start', ah(async (req, res) => {
   }
 
   let pool = null;
-  const byAi = !!subject && (!topic || subject.topics.includes(topic));
+  const byAi = !!subject;
   if (byAi) {
     const r = await takeTest(req.user._id, subject, { topic, level }, { size: QUESTIONS_PER_TEST, min: MIN_QUESTIONS });
     if (r.preparing) return res.status(202).json({ preparing: true }); // the page asks again every few seconds
