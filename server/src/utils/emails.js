@@ -248,7 +248,7 @@ ${site}`;
           <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Apply Promo Code</a>
         </td></tr></table>
       ${p(`With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.${until ? ` This code can be applied until <strong>${esc(until)}</strong>.` : ''}`)}
-      ${muted(`Button not working? Copy this link into your browser:<br><a href="${esc(link)}" style="color:${C.accent};word-break:break-all;">${esc(link)}</a>`)}
+      ${muted(`Button not working? <a href="${esc(link)}" target="_blank" style="color:${C.accent};font-weight:700;">Login here</a> to apply your code.`)}
       ${muted(`After the ${len}, you can continue by choosing a paid plan.`)}
       ${p(`If you experience any issues, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`,
     team: `Team ${BRAND}`,
