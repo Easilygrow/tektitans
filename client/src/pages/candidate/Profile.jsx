@@ -7,12 +7,12 @@ import { needsPlan } from '../../components/Layouts';
 import { ErrorBox, Icon, Modal, Spinner, useToast, PasswordInput } from '../../components/ui';
 import { initials, resizeImage } from '../../utils';
 import ResumeUpload from '../../components/ResumeUpload';
-import { INDIA_CITIES as CITIES } from '../../data/indiaCities';
+import { INDIA_CITIES as CITIES, INDIA_STATES } from '../../data/indiaCities';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
 
 const EXPERIENCE = [[0, 'Fresher'], [1, '1 Year'], [2, '2 Years'], [3, '3 Years'], [4, '4 Years'], [5, '5+ Years']];
 const QUALIFICATIONS = ['B.Tech', 'B.E.', 'BCA', 'B.Sc', 'Diploma', 'M.Tech', 'MCA', 'M.Sc', 'MBA', 'Other'];
-const STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
+const STATES = INDIA_STATES;
 const ABOUT_MAX = 800;
 const blankEdu = () => ({ qualification: '', institution: '', specialization: '', passingYear: '' });
 

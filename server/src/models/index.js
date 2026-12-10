@@ -163,8 +163,14 @@ const companySchema = new Schema(
     industry: String,
     size: String,
     city: String,
+    state: String,
+    country: { type: String, default: 'India' },
+    pinCode: String,
+    address: String,
     about: String,
     type: { type: String, enum: ['startup', 'product', 'service', 'mnc', 'other'], default: 'other' },
+    // Business proof (GST certificate, incorporation certificate, etc.). The file is in CompanyDoc.
+    document: { name: String, mime: String, size: Number, kind: String, uploadedAt: Date },
     logo: { type: String, select: false }, // data:image/...;base64 — served by GET /api/meta/jobs/:id/logo
     verification: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
     verificationNote: String,
@@ -451,6 +457,19 @@ const resumeFileSchema = new Schema(
   { timestamps: true }
 );
 
+// ---------- Company business document ----------
+// One business proof file per company (PDF, JPG or PNG, up to 5 MB), seen only by the company and super admins.
+const companyDocSchema = new Schema(
+  {
+    company: { type: Schema.Types.ObjectId, ref: 'Company', required: true, unique: true },
+    name: String,
+    mime: String,
+    size: Number,
+    data: { type: Buffer, required: true }
+  },
+  { timestamps: true }
+);
+
 // ---------- Skill ----------
 // Skills the super admin has verified; only these are offered in skill dropdowns.
 const skillSchema = new Schema(
@@ -486,6 +505,7 @@ module.exports = {
   Skill: mongoose.model('Skill', skillSchema),
   Role: mongoose.model('Role', roleSchema),
   ResumeFile: mongoose.model('ResumeFile', resumeFileSchema),
+  CompanyDoc: mongoose.model('CompanyDoc', companyDocSchema),
   Plan: mongoose.model('Plan', planSchema),
   SubscriptionLog: mongoose.model('SubscriptionLog', subscriptionLogSchema),
   PromoCode: mongoose.model('PromoCode', promoCodeSchema),

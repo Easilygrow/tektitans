@@ -18,4 +18,23 @@ function readResume(file) {
   return { name, mime: type.mime, size: file.size, data: file.buffer };
 }
 
-module.exports = { hasResume, readResume };
+const DOC_TYPES = {
+  pdf: TYPES.pdf,
+  jpg: { mime: 'image/jpeg', magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  jpeg: { mime: 'image/jpeg', magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  png: { mime: 'image/png', magic: (b) => b.slice(0, 8).toString('hex') === '89504e470d0a1a0a' }
+};
+// The kinds of business proof a company can upload.
+const DOC_KINDS = ['GST certificate', 'Certificate of incorporation', 'Udyam / MSME certificate', 'Shop & establishment licence', 'Other registration proof'];
+
+// Checks an uploaded company business document (PDF, JPG or PNG) by extension and file signature.
+function readCompanyDoc(file) {
+  if (!file || !file.buffer || !file.buffer.length) throw new HttpError(400, 'Choose a document to upload');
+  const ext = String(file.originalname || '').toLowerCase().split('.').pop();
+  const type = DOC_TYPES[ext];
+  if (!type || !type.magic(file.buffer)) throw new HttpError(400, 'Upload the document as a PDF, JPG or PNG file');
+  const name = String(file.originalname).replace(/[^\w .()-]+/g, '_').slice(-120) || `document.${ext}`;
+  return { name, mime: type.mime, size: file.size, data: file.buffer };
+}
+
+module.exports = { hasResume, readResume, readCompanyDoc, DOC_KINDS };

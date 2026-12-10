@@ -1652,3 +1652,13 @@ td .status { text-transform: capitalize; }
 .pw-root--home[data-theme="dark"] .why2__panel--seeker .why2__grid li, .pw-root--home:not([data-theme="light"]) .why2__panel--seeker .why2__grid li { background: rgba(255, 255, 255, .05); }
 @media (max-width: 1000px) { .why2 { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .why2__panel { padding: var(--space-6); } .why2__grid { grid-template-columns: 1fr; } .why2__head { margin-bottom: var(--space-8); } }
+
+/* ---------- Company profile: business document ---------- */
+.co-doc { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-subtle); flex-wrap: wrap; width: 100%; text-align: left; font: inherit; color: inherit; }
+.co-doc__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.co-doc__text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.co-doc__text strong { overflow-wrap: anywhere; }
+.co-doc--empty { border-style: dashed; border-color: var(--accent); background: transparent; cursor: pointer; }
+.co-doc--empty:hover { background: var(--accent-soft); }
+.co-doc--empty.is-error { border-color: var(--danger); }
+#c-doc-section .field-error { font-size: 13px; color: var(--danger); }

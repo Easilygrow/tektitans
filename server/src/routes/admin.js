@@ -3,7 +3,7 @@ const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
 const mongoose = require('mongoose');
-const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, APP_STATUSES } = require('../models');
+const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, CompanyDoc, APP_STATUSES } = require('../models');
 const { listPlans, shape: planShape } = require('../utils/plans');
 const { LEVELS, keyOf: qKey, clean: qClean, ensureSubjectsSeeded, resolvePlacement, buildQuestion } = require('../utils/questions');
 const { addSkills, cleanSkill, skillKey, ensureSkillsSeeded } = require('../utils/skills');
@@ -257,10 +257,20 @@ router.get('/companies', ah(async (req, res) => {
       checks: {
         gst: !!c.gstNumber && /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(c.gstNumber),
         domainEmail: !!c.domainEmail && !FREE_MAIL.test(c.domainEmail),
-        website: !!c.website
+        website: !!c.website,
+        document: !!(c.document && c.document.name)
       }
     }))
   });
+}));
+
+// GET /api/admin/companies/:id/document — download a company's business document
+router.get('/companies/:id/document', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Document not found');
+  const doc = await CompanyDoc.findOne({ company: req.params.id });
+  if (!doc) throw new HttpError(404, 'This company has not uploaded a document');
+  res.set({ 'Content-Type': doc.mime, 'Content-Disposition': `attachment; filename="${doc.name.replace(/"/g, '')}"` });
+  res.send(doc.data);
 }));
 
 router.post('/companies/:id/verify', ah(async (req, res) => {
