@@ -85,3 +85,11 @@ test('accounts made before this feature (no emailVerified) still log in', async 
   delete rows[0].emailVerified;
   assert.equal((await login()).status, 200);
 });
+
+test('new sign-ups are marked to complete their profile first; older accounts are not', async () => {
+  await signUp();
+  const v = await request(app).post('/api/auth/verify-email').send({ token: linkToken() });
+  assert.equal(v.body.user.profilePending, true, 'first login opens the profile page');
+  delete rows[0].profilePending; // an account made before this feature
+  assert.equal((await login()).body.user.profilePending, undefined, 'goes straight to the dashboard');
+});

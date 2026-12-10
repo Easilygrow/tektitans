@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
+import { needsPlan } from '../../components/Layouts';
 import { ErrorBox, Icon, Modal, Spinner, useToast, PasswordInput } from '../../components/ui';
 import { initials, resizeImage } from '../../utils';
 import ResumeUpload from '../../components/ResumeUpload';
@@ -92,7 +93,7 @@ function WorkModal({ onSave, onClose }) {
 export default function Profile() {
   const { data, loading, error } = useApi('/candidate/profile');
   const { data: meta } = useApi('/meta/skills');
-  const { setUser } = useAuth();
+  const { user: authUser, setUser } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const fileRef = useRef(null);
@@ -193,11 +194,14 @@ export default function Profile() {
         education: f.education.map((x) => ({ ...x, passingYear: x.passingYear ? Number(x.passingYear) : undefined })),
         projectLink: f.projectLink.trim(), about: f.about
       };
+      if (mode === 'submit') body.complete = true;
+      const firstTime = !!authUser?.profilePending;
       const { user } = await api('/candidate/profile', { method: 'PUT', body });
       setUser(user);
       setCompletion(user.profileCompleteness || 0);
       toast(mode === 'submit' ? 'Profile submitted' : 'Draft saved');
-      if (mode === 'submit') nav('/candidate');
+      // First-time setup: next stop is choosing a plan if there is none yet, then the dashboard.
+      if (mode === 'submit') nav(firstTime && needsPlan(user) ? '/plans' : '/candidate', { replace: firstTime });
     } catch (e2) { setErr(e2); window.scrollTo({ top: 0, behavior: 'smooth' }); } finally { setBusy(''); }
   }
 
@@ -215,7 +219,7 @@ export default function Profile() {
         <div className="cp-top">
           <div className="cp-title">
             <button type="button" className="cp-back" onClick={() => nav(-1)} aria-label="Go back"><Icon name="arrowLeft" size={22} /></button>
-            <div><h1 className="cp-title__h">Candidate Profile</h1><p className="pw-support">Add or update your details to complete your profile.</p></div>
+            <div><h1 className="cp-title__h">Candidate Profile</h1><p className="pw-support">{authUser?.profilePending ? 'Welcome! Complete your profile first: fill in the required fields and press Submit.' : 'Add or update your details to complete your profile.'}</p></div>
           </div>
           <div className="cp-progress">
             <span className="cp-progress__label">Profile Completion</span>

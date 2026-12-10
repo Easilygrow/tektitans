@@ -5,7 +5,8 @@ import { useAuth } from '../../api/auth';
 import { Icon, Spinner, useToast } from '../../components/ui';
 import { ResendVerification } from '../../components/EmailVerify';
 
-// Opened from the sign-up email: activates the account, logs in, and continues to the plans page like a new sign-up.
+// Opened from the sign-up email: activates the account, then sends the person to log in. After that login, new
+// sign-ups land on their profile first (homeFor).
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token') || '';
@@ -19,7 +20,7 @@ export default function VerifyEmail() {
     if (started.current) return;
     started.current = true;
     verifyEmail(token)
-      .then(() => { toast('Email verified. Welcome to TekTitans!'); nav('/plans', { replace: true }); })
+      .then((u) => { toast('Email verified. Log in to continue.'); nav(`/login?role=${u.role === 'employer' ? 'employer' : 'candidate'}`, { replace: true, state: { email: u.email, verified: true } }); })
       .catch(setError);
   }, [token, verifyEmail, nav, toast]);
 

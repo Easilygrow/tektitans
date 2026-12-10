@@ -4,11 +4,15 @@ import { api } from '../../api/client';
 import { ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
 import { resizeImage } from '../../utils';
 import { useAuth } from '../../api/auth';
+import { useNavigate } from 'react-router-dom';
+import { needsPlan } from '../../components/Layouts';
 
 const FIELDS = ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'type', 'about'];
 
 export default function CompanyProfile() {
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
+  const nav = useNavigate();
+  const firstTime = !!user?.profilePending;
   const { data, loading, error } = useApi('/employer/company');
   const toast = useToast();
   const [f, setF] = useState(null);
@@ -32,14 +36,17 @@ export default function CompanyProfile() {
     try {
       const body = { ...f }; Object.keys(body).forEach((k) => body[k] === '' && delete body[k]);
       body.logo = logo; // '' removes it
-      await api('/employer/company', { method: 'PUT', body }); toast('Company profile saved'); refresh();
+      await api('/employer/company', { method: 'PUT', body }); toast('Company profile saved');
+      const u = await refresh();
+      // First-time setup: choose a plan if there is none yet, then the dashboard.
+      if (firstTime) nav(needsPlan(u) ? '/plans' : '/employer', { replace: true });
     }
     catch (e2) { setErr(e2); } finally { setBusy(false); }
   }
 
   return (
     <form className="stack-6" onSubmit={save} style={{ maxWidth: 880 }}>
-      <div className="page-head"><div><h1 className="pw-h2">Company profile</h1><p className="pw-support">Shown on your job posts. Verification: <Status value={data.company.verification} /></p></div></div>
+      <div className="page-head"><div><h1 className="pw-h2">Company profile</h1><p className="pw-support">{firstTime ? 'Welcome! Complete your company profile first, then save to continue. ' : 'Shown on your job posts. '}Verification: <Status value={data.company.verification} /></p></div></div>
       <ErrorBox error={err} />
       <section className="pw-card stack-6">
         <div className="co-logo">

@@ -31,10 +31,10 @@ export function AuthProvider({ children }) {
   }, []);
   // Sign-up does not log in: the account waits for the link in the verification email.
   const register = useCallback((data) => api('/auth/register', { method: 'POST', body: data }), []);
-  // The email link: activates the account and logs in.
+  // The email link: activates the account. The person then logs in themselves (the session the API returns is not kept).
   const verifyEmail = useCallback(async (token) => {
-    const { token: t, user: u } = await api('/auth/verify-email', { method: 'POST', body: { token } });
-    tokenStore.set(t); setUser(u); return u;
+    const { user: u } = await api('/auth/verify-email', { method: 'POST', body: { token } });
+    return u;
   }, []);
   const logout = useCallback(() => { tokenStore.set(null); setUser(null); }, []);
 
@@ -43,4 +43,10 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthCtx);
-export const homeFor = (u) => (!u ? '/' : u.role === 'superadmin' ? '/admin' : u.role === 'employer' ? '/employer' : '/candidate');
+// Where a user lands after login. New sign-ups go to their profile first (until they complete it), everyone else to the dashboard.
+export const homeFor = (u) => {
+  if (!u) return '/';
+  if (u.role === 'superadmin') return '/admin';
+  if (u.role === 'employer') return u.profilePending ? '/employer/company' : '/employer';
+  return u.profilePending ? '/candidate/profile' : '/candidate';
+};

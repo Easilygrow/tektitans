@@ -111,9 +111,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route element={<RequireRole roles={['candidate', 'employer']} planFree />}>
                 <Route path="/plans" element={<Plans />} />
               </Route>
+              {/* Profile opens before a plan is chosen: new sign-ups complete it first (see homeFor). */}
+              <Route element={<RequireRole roles={['candidate']} planFree />}>
+                <Route path="/candidate/profile" element={<CandidateProfile />} />
+              </Route>
               <Route element={<RequireRole roles={['candidate']} />}>
                 <Route path="/candidate" element={<CandidateDashboard />} />
-                <Route path="/candidate/profile" element={<CandidateProfile />} />
                 <Route path="/candidate/applications" element={<CandidateApplications />} />
                 <Route path="/candidate/tests" element={<Tests />} />
                 <Route path="/candidate/tests/topics" element={<TestTopics />} />
@@ -123,6 +126,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route element={<RequireRole roles={['candidate']} />}>
               <Route path="/candidate/tests/run" element={<TestRunner />} />
             </Route>
+            <Route element={<RequireRole roles={['employer']} planFree />}>
+              <Route element={<PanelLayout items={employerNav} title="Employer" />}>
+                <Route path="/employer/company" element={<CompanyProfile />} />
+              </Route>
+            </Route>
             <Route element={<RequireRole roles={['employer']} />}>
               <Route element={<PanelLayout items={employerNav} title="Employer" />}>
                 <Route path="/employer" element={<EmployerDashboard />} />
@@ -131,7 +139,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/employer/jobs/:id/edit" element={<JobForm />} />
                 <Route path="/employer/jobs/:id/applicants" element={<Applicants />} />
                 <Route path="/employer/candidates" element={<CandidateSearch />} />
-                <Route path="/employer/company" element={<CompanyProfile />} />
                 <Route path="/employer/users" element={<Team />} />
                 <Route path="/employer/subjects" element={<AdminSubjects mode="employer" />} />
                 <Route path="/employer/topics" element={<AdminTopics mode="employer" />} />
