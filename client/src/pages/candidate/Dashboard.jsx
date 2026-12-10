@@ -5,6 +5,7 @@ import { useAuth } from '../../api/auth';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner, Status, Steps, Switch, useToast } from '../../components/ui';
 import { date, jobPath } from '../../utils';
+import { testTitle } from './testLinks';
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; }
 
@@ -199,7 +200,7 @@ export default function CandidateDashboard() {
               <h2 id="cpr-h" className="db-title"><Icon name="play" size={20} />Continue Practising</h2>
               {data.recentAttempts.length ? data.recentAttempts.slice(0, 3).map((a) => (
                 <Link key={a._id} to={`/candidate/tests/result/${a._id}`} className="db-attempt">
-                  <div className="row-between"><strong>{a.skill} test</strong><span>{a.score}/100 · {date(a.submittedAt)}</span></div>
+                  <div className="row-between"><strong>{a.topic ? testTitle(a) : `${a.skill} test`}</strong><span>{a.score}/100 · {date(a.submittedAt)}</span></div>
                   <div className="bar" style={{ height: 6 }}><span style={{ width: `${a.score}%` }} /></div>
                 </Link>
               )) : <p className="db-muted">Your recent tests will show here.</p>}

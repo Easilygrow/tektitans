@@ -86,13 +86,12 @@ export default function Topics({ mode = 'admin' }) {
         </div>
 
         {!rows.length ? <Empty title="No topics found" text={q || subject || status ? 'Try a different search, subject or status.' : subjectList.length ? 'Add your first topic.' : 'Add a subject first, then add its topics.'} /> : (
-          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 960 }}>
-            <thead><tr><th>Topic</th><th>Subject</th><th>Added by</th><th>Severity</th><th>Questions</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 820 }}>
+            <thead><tr><th>Topic</th><th>Subject</th><th>Severity</th><th>Questions</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{paged.items.map((t) => (
               <tr key={t._id}>
                 <td style={{ maxWidth: 360 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{t.name}</strong>{t.description && <span>{t.description}</span>}</div></td>
                 <td>{t.subject?.name || '—'}</td>
-                <td className="muted">{isAdmin ? (t.company?.name || 'TekTitans') : (t.mine ? 'Your company' : 'TekTitans')}</td>
                 <td><SeverityTag value={t.severity} /></td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{t.questions}</td>
                 <td><ReviewTag value={t.status} note={t.reviewNote} />{t.status === 'rejected' && t.reviewNote && <span className="rv-note">{t.reviewNote}</span>}</td>

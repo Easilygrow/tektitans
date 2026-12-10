@@ -134,7 +134,7 @@ function ScoreCard({ job, user, onApplied, id }) {
       )}
       {mode === 'external' ? externalBtn : <>
         {mode === 'test' && job.testQuestions > 0 && (
-          <div className="callout jd-test-note"><Icon name="badge" size={18} /><span>This employer asks you to take a <strong>{job.testQuestions}-question test</strong> ({job.testMinutes || job.testQuestions} min, in full screen) before applying. Apply opens the test, and your application is sent when you submit it.</span></div>
+          <div className="callout jd-test-note"><Icon name="badge" size={18} /><span>This employer asks you to take a <strong>{job.testQuestions}-question test</strong> ({job.testMinutes || 20} min, in full screen) before applying. Apply opens the test, and your application is sent when you submit it.</span></div>
         )}
         {mode === 'test' && !job.testQuestions && untested.length > 0 && (
           <div className="callout jd-test-note"><Icon name="badge" size={18} /><span>This employer asks for a <strong>{untested.join(' and ')}</strong> {untested.length === 1 ? 'test' : 'tests'} before applying. Apply opens the test, and your application is sent when you submit it.</span></div>

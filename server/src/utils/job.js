@@ -140,3 +140,7 @@ function setStage(app, job, stage, by, { interviewAt, interviewNote } = {}) {
 
 module.exports.stepsOf = stepsOf;
 module.exports.setStage = setStage;
+
+// Rejection is final, for the company and the super admin alike: a rejected application keeps that status.
+module.exports.REJECTED_FINAL = 'This candidate has been rejected. A rejected application can’t be moved to another status.';
+module.exports.ALL_REJECTED = 'All the selected candidates are already rejected, and rejected applications can’t be changed.';

@@ -63,6 +63,11 @@ const userSchema = new Schema(
       type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
       select: false
     },
+    // "Log in with OTP" code. Kept apart from resetOtp so a login code cannot reset a password.
+    loginOtp: {
+      type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
+      select: false
+    },
     role: { type: String, enum: ROLES, required: true },
     phone: { type: String, trim: true },
     status: { type: String, enum: ['active', 'blocked'], default: 'active' },
@@ -126,6 +131,7 @@ userSchema.methods.toSafeJSON = function () {
   const o = this.toObject();
   delete o.password;
   delete o.resetOtp;
+  delete o.loginOtp;
   delete o.passwordChangedAt;
   o.profileCompleteness = this.profileCompleteness();
   // What the panel menus show. accessRole must be populated for a custom role to count.
@@ -256,6 +262,8 @@ const questionSchema = new Schema(
     explanation: String,
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     usage: { type: Number, default: 0 },
+    // Chosen by the super admin: false keeps the question out of candidate skill tests (job tests can still use it).
+    inSkillTest: { type: Boolean, default: true },
     // Set for a company's own questions: used only in that company's job tests, never in candidate skill tests.
     company: { type: Schema.Types.ObjectId, ref: 'Company' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
@@ -268,13 +276,16 @@ const testAttemptSchema = new Schema(
   {
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     skill: { type: String, required: true }, // for a job test: the job title
+    // Set for a practice test on one topic at one level; it does not change verified skill scores either.
+    topic: String,
+    level: { type: String, enum: ['easy', 'medium', 'hard'] },
     job: { type: Schema.Types.ObjectId, ref: 'Job' }, // set for a job's own test; it does not change verified skill scores
     questions: [{ type: Schema.Types.ObjectId, ref: 'Question' }],
     answers: [Number],
     correct: Number,
     score: Number,
     percentile: Number,
-    durationSec: { type: Number, default: 900 },
+    durationSec: { type: Number, default: 1200 },
     startedAt: { type: Date, default: Date.now },
     submittedAt: Date,
     tabSwitches: { type: Number, default: 0 },
@@ -399,6 +410,25 @@ const skillSchema = new Schema(
   { timestamps: true }
 );
 
+// ---------- AI skill tests ----------
+// The subjects and topics AI listed for skill tests (one document, _id 'skill-tests').
+const aiCatalogSchema = new Schema({ _id: String, subjects: [{ _id: false, name: String, topics: [String] }], refreshedAt: Date });
+// One test AI writes for one candidate: preparing > ready > used, or failed > reported.
+const aiTestSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    skill: { type: String, required: true },
+    topic: { type: String, default: null },
+    level: { type: String, default: null },
+    status: { type: String, enum: ['preparing', 'ready', 'used', 'failed', 'reported'], required: true },
+    questions: [{ type: Schema.Types.ObjectId, ref: 'AiQuestion' }],
+    free: Boolean // AI was not set up: does not count towards the daily limit
+  },
+  { timestamps: true }
+);
+aiTestSchema.index({ candidate: 1, createdAt: -1 });
+aiTestSchema.index({ candidate: 1 }, { name: 'one_preparing', unique: true, partialFilterExpression: { status: 'preparing' } });
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
@@ -414,5 +444,8 @@ module.exports = {
   Job: mongoose.model('Job', jobSchema),
   Application: mongoose.model('Application', applicationSchema, 'portal.applications'),
   Question: mongoose.model('Question', questionSchema),
+  AiQuestion: mongoose.model('AiQuestion', questionSchema.clone()), // written by AI for one test; kept out of the question bank
+  AiTest: mongoose.model('AiTest', aiTestSchema),
+  AiCatalog: mongoose.model('AiCatalog', aiCatalogSchema),
   TestAttempt: mongoose.model('TestAttempt', testAttemptSchema)
 };

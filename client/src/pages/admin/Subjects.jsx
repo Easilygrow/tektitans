@@ -107,12 +107,11 @@ export default function Subjects({ mode = 'admin' }) {
         </div>
 
         {!rows.length ? <Empty title="No subjects found" text={q || status ? 'Try a different search or status.' : 'Add your first subject.'} /> : (
-          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 820 }}>
-            <thead><tr><th>Subject</th><th>Added by</th><th>Topics</th><th>Questions</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 680 }}>
+            <thead><tr><th>Subject</th><th>Topics</th><th>Questions</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{paged.items.map((s) => (
               <tr key={s._id}>
                 <td style={{ maxWidth: 420 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{s.name}</strong>{s.description && <span>{s.description}</span>}</div></td>
-                <td className="muted">{isAdmin ? (s.company?.name || 'TekTitans') : (s.mine ? 'Your company' : 'TekTitans')}</td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{s.topics}</td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{s.questions}</td>
                 <td><ReviewTag value={s.status} note={s.reviewNote} />{s.status === 'rejected' && s.reviewNote && <span className="rv-note">{s.reviewNote}</span>}</td>

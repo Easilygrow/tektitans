@@ -11,6 +11,7 @@ import logoDark from '../images/Logo.png';
 import logoLight from '../images/tektitans-logo-horizontal-light.png';
 import UserForm from '../pages/admin/UserForm';
 import NotificationBell from './NotificationBell';
+import { BUSINESS, SOCIAL } from '../data/business';
 
 export const BRAND = 'TekTitans';
 
@@ -46,7 +47,9 @@ function useCloseOnRoute(setOpen) {
 }
 
 // Avatar + first name; opens a small menu (My profile, Log out). Closes on outside click, Esc, or a route change.
-function UserMenu({ user, onLogout }) {
+// onLeave (test page): called with the chosen action instead of running it, so the page can ask first.
+export function UserMenu({ user, onLogout, onLeave }) {
+  const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const loc = useLocation();
@@ -59,6 +62,7 @@ function UserMenu({ user, onLogout }) {
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
+  const guard = (to) => (onLeave ? (e) => { e.preventDefault(); setOpen(false); onLeave(() => nav(to)); } : undefined);
   return (
     <div className="user-menu" ref={ref}>
       <button type="button" className="user-menu__btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -69,9 +73,9 @@ function UserMenu({ user, onLogout }) {
       {open && (
         <div className="user-menu__list" role="menu">
           <div className="user-menu__who"><strong>{user.name}</strong><span>{user.email}</span></div>
-          <Link role="menuitem" className="user-menu__item" to="/candidate/profile"><Icon name="user" size={18} />My profile</Link>
-          <Link role="menuitem" className="user-menu__item" to="/plans"><Icon name="star" size={18} />My plan</Link>
-          <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
+          <Link role="menuitem" className="user-menu__item" to="/candidate/profile" onClick={guard('/candidate/profile')}><Icon name="user" size={18} />My profile</Link>
+          <Link role="menuitem" className="user-menu__item" to="/plans" onClick={guard('/plans')}><Icon name="star" size={18} />My plan</Link>
+          <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={onLeave ? () => { setOpen(false); onLeave(onLogout); } : onLogout}><Icon name="logout" size={18} />Log out</button>
         </div>
       )}
     </div>
@@ -115,7 +119,7 @@ function NavDropdown({ label, items, active }) {
   );
 }
 
-function ThemeToggle() {
+export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   const dark = theme === 'dark';
   return (
@@ -141,6 +145,7 @@ export function PublicLayout() {
   const { theme } = useTheme();
   const nav = useNavigate();
   const loc = useLocation();
+  const isHome = loc.pathname === '/';
   const [open, setOpen] = useState(false);
   const closeMenu = useCallback(() => setOpen(false), []);
   const meta = useApi('/meta/skills');
@@ -158,13 +163,15 @@ export function PublicLayout() {
     { to: '/#how', label: 'How it works', text: 'From practice to offer in four steps', icon: 'book' },
     { to: '/#paths', label: 'Learning paths', text: 'Frontend, Java, Data and QA', icon: 'layers' },
     { to: '/#jobs', label: 'Latest fresher jobs', text: 'Roles open right now', icon: 'briefcase' },
-    { to: '/forgot-password', label: 'Account help', text: 'Reset a forgotten password', icon: 'shield' }
+    { to: '/blog', label: 'Blog', text: 'Interview questions and career tips', icon: 'file' },
+    { to: '/pricing', label: 'Pricing', text: 'Free trial, then simple plans', icon: 'rupee' },
+    { to: '/faq', label: 'FAQ', text: 'Answers for candidates and companies', icon: 'info' }
   ];
   const candidateLinks = [['/candidate', 'Dashboard'], ['/jobs', 'Jobs'], ['/candidate/tests', 'Skill tests'], ['/candidate/applications', 'Applications']];
   const doLogout = () => { logout(); nav('/'); };
 
   return (
-    <div className="pw-root" data-theme={theme}>
+    <div className={`pw-root ${isHome ? 'pw-root--home' : ''}`} data-theme={theme}>
       <a href="#main" className="sr-only">Skip to content</a>
       <header className="pw-header">
         <div className="pw-container pw-header__inner">
@@ -176,12 +183,12 @@ export function PublicLayout() {
             </nav>
           ) : (
             <nav className="pw-nav pw-nav--pill" aria-label="Main">
-              <NavLink to="/" end>Home</NavLink>
+              {!isHome && <NavLink to="/" end>Home</NavLink>}
               <NavLink to="/jobs">Jobs</NavLink>
               <NavDropdown label="Practice" items={practiceItems} active={loc.pathname === '/practice'} />
               <NavLink to="/candidate/tests">Mock Tests</NavLink>
               <NavDropdown label="Resources" items={resourceItems} />
-              <NavLink to="/employers">For Employers</NavLink>
+              {!isHome && <NavLink to="/employers">For Companies</NavLink>}
             </nav>
           )}
           <div className="pw-header__actions">
@@ -191,7 +198,7 @@ export function PublicLayout() {
             {user && !isCandidate && <Link className="pw-btn pw-btn--primary pw-btn--sm" to={homeFor(user)}>Open dashboard</Link>}
             {isCandidate && <UserMenu user={user} onLogout={doLogout} />}
           </div>
-          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle /></div>
+          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle />{isHome && !user && <Link className="pw-btn pw-btn--sm hdr-login" to="/login">Login</Link>}</div>
         </div>
       </header>
       <MobileDrawer open={open} onClose={closeMenu} home={user ? homeFor(user) : '/'}
@@ -206,7 +213,7 @@ export function PublicLayout() {
             <button type="button" className="drawer__link" onClick={doLogout}><Icon name="logout" size={20} />Log out</button>
           </>} />
       <main id="main"><Outlet /></main>
-      <SiteFooter />
+      <SiteFooter compact={isCandidate} />
     </div>
   );
 }
@@ -216,7 +223,7 @@ const PUBLIC_LINKS = [
   { to: '/jobs', label: 'Jobs', icon: 'briefcase' },
   { to: '/practice', label: 'Practice', icon: 'code' },
   { to: '/candidate/tests', label: 'Mock Tests', icon: 'clock' },
-  { to: '/employers', label: 'For Employers', icon: 'building' }
+  { to: '/employers', label: 'For Companies', icon: 'building' }
 ];
 const CANDIDATE_ICONS = ['home', 'briefcase', 'badge', 'file'];
 
@@ -263,26 +270,28 @@ function MobileDrawer({ open, onClose, home, links, resources, footer }) {
   );
 }
 
-// Replace these with the TekTitans profile URLs. Paths are filled brand marks on a 24×24 grid.
+// TekTitans profiles. Paths are filled brand marks on a 24×24 grid.
 const SOCIAL_LINKS = [
-  ['Facebook', 'https://www.facebook.com/', 'M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.6c-.3 0-1.2-.1-2.4-.1-2.4 0-4 1.5-4 4.1v1.9H8v3.2h2.6V21h3.4v-9.3h2.6l.4-3.2H14z'],
-  ['Instagram', 'https://www.instagram.com/', 'M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.3-3.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z'],
-  ['LinkedIn', 'https://www.linkedin.com/', 'M6.9 8.8H3.6V20h3.3V8.8zM5.3 3.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zM20.5 13.6c0-3-1.6-5-4.3-5-1.5 0-2.5.8-3 1.6V8.8H10V20h3.3v-5.6c0-1.5.3-2.9 2.1-2.9s1.8 1.7 1.8 3V20h3.3v-6.4z'],
-  ['Twitter', 'https://twitter.com/', 'M22 5.9c-.7.3-1.5.5-2.4.6.9-.5 1.5-1.3 1.8-2.3-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.6 11.6 0 0 1 3.4 4.6a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5 0 2 1.4 3.7 3.3 4.1-.6.2-1.2.2-1.9.1.5 1.6 2 2.8 3.8 2.9A8.2 8.2 0 0 1 2 18.4a11.6 11.6 0 0 0 6.3 1.8c7.5 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2.1z']
+  ['Facebook', SOCIAL.Facebook, 'M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.6c-.3 0-1.2-.1-2.4-.1-2.4 0-4 1.5-4 4.1v1.9H8v3.2h2.6V21h3.4v-9.3h2.6l.4-3.2H14z'],
+  ['Instagram', SOCIAL.Instagram, 'M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.3-3.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z'],
+  ['LinkedIn', SOCIAL.LinkedIn, 'M6.9 8.8H3.6V20h3.3V8.8zM5.3 3.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zM20.5 13.6c0-3-1.6-5-4.3-5-1.5 0-2.5.8-3 1.6V8.8H10V20h3.3v-5.6c0-1.5.3-2.9 2.1-2.9s1.8 1.7 1.8 3V20h3.3v-6.4z'],
+  ['X', SOCIAL.X, 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z']
 ];
 
-function SiteFooter() {
+// compact: only the copyright line, for signed-in candidates.
+function SiteFooter({ compact = false }) {
   const cols = [
-    ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests']]],
-    ['For Employers', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#pricing', 'Pricing']]],
-    ['Account', [['/register', 'Create account'], ['/login', 'Log in'], ['/forgot-password', 'Reset password']]]
+    ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests'], ['/blog', 'Blog'], ['/faq', 'FAQ']]],
+    ['For Companies', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#why', 'Why Choose Us'], ['/pricing', 'Pricing'], ['/employers#demo', 'Book a Demo']]],
+    ['Company', [['/about', 'About us'], ['/contact', 'Contact us'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions'], ['/refund-policy', 'Refund Policy']]]
   ];
   return (
     <footer className="site-footer">
-      <div className="pw-container site-footer__grid">
+      {!compact && <div className="pw-container site-footer__grid">
         <div className="site-footer__brand">
           <span className="pw-logo"><BrandLogo /></span>
           <p>Learn. Practice. Get Hired.</p>
+          <p><a className="site-footer__mail" href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a></p>
           <div className="site-footer__social">
             {SOCIAL_LINKS.map(([label, href, d]) => (
               <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${BRAND} on ${label}`} title={label}>
@@ -297,7 +306,7 @@ function SiteFooter() {
             {links.map(([to, label]) => <Link key={label} to={to}>{label}</Link>)}
           </nav>
         ))}
-      </div>
+      </div>}
       <div className="site-footer__bottom"><div className="pw-container"><p>© {new Date().getFullYear()} {BRAND}. All rights reserved.</p></div></div>
     </footer>
   );

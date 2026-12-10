@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api, qs } from '../../api/client';
-import { Empty, ErrorBox, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
+import { Empty, ErrorBox, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
 import { ctcRange, date, jobPath } from '../../utils';
 
 export default function EmployerJobs() {
@@ -9,15 +10,17 @@ export default function EmployerJobs() {
   const status = params.get('status') || '';
   const { data, loading, error, reload } = useApi(`/employer/jobs${qs({ status })}`);
   const toast = useToast();
+  const [confirm, setConfirm] = useState(null); // { job, action: 'close' | 'delete' }
+  const [busy, setBusy] = useState(false);
   const paged = usePaged(data?.items, { resetKey: status });
 
-  async function act(job, action) {
-    const msg = action === 'close' ? `Close "${job.title}"? Candidates will no longer be able to apply.` : `Delete "${job.title}"? This cannot be undone.`;
-    if (!window.confirm(msg)) return;
+  async function doConfirm() {
+    const { job, action } = confirm;
+    setBusy(true);
     try {
       await api(action === 'close' ? `/employer/jobs/${job._id}/close` : `/employer/jobs/${job._id}`, { method: action === 'close' ? 'POST' : 'DELETE' });
-      toast(action === 'close' ? 'Job closed' : 'Job deleted'); reload();
-    } catch (e) { toast(e.message, 'error'); }
+      toast(action === 'close' ? 'Job closed' : 'Job deleted'); setConfirm(null); reload();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
 
   return (
@@ -40,14 +43,19 @@ export default function EmployerJobs() {
                   <Link className="pw-btn pw-btn--secondary pw-btn--sm" to={`/employer/jobs/${j._id}/applicants`}>Applicants</Link>
                   <Link className="pw-btn pw-btn--ghost pw-btn--sm" to={jobPath(j)}>Preview</Link>
                   {j.status !== 'closed' && <Link className="pw-btn pw-btn--ghost pw-btn--sm" to={`/employer/jobs/${j._id}/edit`}>Edit</Link>}
-                  {j.status !== 'closed' && <button className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => act(j, 'close')}>Close</button>}
-                  {!j.applicants && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => act(j, 'delete')}>Delete</button>}
+                  {j.status !== 'closed' && <button className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => setConfirm({ job: j, action: 'close' })}>Close</button>}
+                  {!j.applicants && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => setConfirm({ job: j, action: 'delete' })}>Delete</button>}
                 </div>
               </div>
             </article>
           ))}
           <Pager {...paged.pager} />
         </div>
+      )}
+      {confirm && (
+        <Modal title={confirm.action === 'close' ? 'Close job?' : 'Delete job?'} onClose={() => setConfirm(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setConfirm(null)}>No</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={doConfirm}>Yes</button></>}>
+          <p>{confirm.action === 'close' ? 'Close' : 'Delete'} <strong>{confirm.job.title}</strong>? {confirm.action === 'close' ? 'Candidates will no longer be able to apply.' : 'This cannot be undone.'}</p>
+        </Modal>
       )}
     </>
   );

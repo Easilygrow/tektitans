@@ -5,6 +5,7 @@ import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner } from '../../components/ui';
 import { date } from '../../utils';
 import { testRunUrl } from '../../components/useApply';
+import { testTitle, topicsUrl } from './testLinks';
 
 export default function TestResult() {
   const { id } = useParams();
@@ -24,7 +25,7 @@ export default function TestResult() {
   return (
     <div className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-20)' }}>
       <div className="stack-6">
-        <div className="page-head"><div><p className="pw-label">{isJobTest ? `Job test: ${a.skill}` : `${a.skill} test`} · {date(a.submittedAt)}</p><h1 className="pw-h2">Your result</h1></div><Link className="pw-btn pw-btn--secondary" to="/candidate/tests">Back to practice hub</Link></div>
+        <div className="page-head"><div><p className="pw-label">{isJobTest ? `Job test: ${a.skill}` : a.topic ? testTitle(a) : `${a.skill} test`} · {date(a.submittedAt)}</p><h1 className="pw-h2">Your result</h1></div><Link className="pw-btn pw-btn--secondary" to={isJobTest ? '/candidate/tests' : topicsUrl(a.skill)}>{isJobTest ? 'Back to practice hub' : `Back to ${a.skill} tests`}</Link></div>
         {applyState?.status === 'applied' && (
           <div className="callout apply-result"><Icon name="check" /><span><strong>Application sent.</strong> Your {isJobTest ? 'job test' : a.skill} score of {a.score} was shared with the employer.</span><Link className="pw-btn pw-btn--secondary pw-btn--sm" to={`/jobs/${applyState.jobId}`}>View job</Link></div>
         )}
@@ -58,7 +59,7 @@ export default function TestResult() {
                   </div>
                 );
               })}
-              {weakest && weakest.correct < weakest.total && <p className="pw-support">Improve next: <strong>{weakest.topic}</strong>. {isJobTest ? 'Practise it in the practice hub before your next job test.' : 'Review the explanations below, then retake to raise your verified score.'}</p>}
+              {weakest && weakest.correct < weakest.total && <p className="pw-support">Improve next: <strong>{weakest.topic}</strong>. {isJobTest ? 'Practise it in the practice hub before your next job test.' : a.topic ? 'Review the explanations below, then take the full test for your verified score.' : 'Review the explanations below, then retake to raise your verified score.'}</p>}
             </section>
             {isJobTest ? (
               <section className="pw-card stack-2">

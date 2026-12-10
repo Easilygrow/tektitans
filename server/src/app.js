@@ -14,6 +14,7 @@ function createApp() {
 
   if (process.env.NODE_ENV !== 'test') {
     app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: true, legacyHeaders: false }));
+    app.use('/api/contact', rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many messages. Please try again in an hour or email us directly.' } }));
   }
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }));
@@ -28,6 +29,7 @@ function createApp() {
   app.use('/api/notifications', require('./routes/notifications'));
   app.use('/api/resumes', require('./routes/resumes'));
   app.use('/api/subscription', require('./routes/subscription'));
+  app.use('/api/contact', require('./routes/contact'));
   app.use(require('./routes/seo')); // /sitemap.xml
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
@@ -42,7 +44,7 @@ function createApp() {
     if (err.code === 11000) { status = 409; message = 'This record already exists'; }
     if (err.name === 'MulterError') { status = 400; if (err.code === 'LIMIT_FILE_SIZE') message = 'The file is too large. Upload a file under 2 MB.'; }
     if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong on our side' : message, details: err.details });
+    res.status(status).json({ error: status >= 500 && !(err instanceof HttpError) ? 'Something went wrong on our side' : message, details: err.details });
   });
   return app;
 }

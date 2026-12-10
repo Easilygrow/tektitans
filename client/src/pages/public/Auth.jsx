@@ -1,8 +1,11 @@
 import Seo from '../../components/Seo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { api } from '../../api/client';
 import { homeFor, useAuth } from '../../api/auth';
-import { ErrorBox, Icon } from '../../components/ui';
+import { ErrorBox, Icon, useToast } from '../../components/ui';
+
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Auth({ mode }) {
   const isLogin = mode === 'login';
@@ -12,24 +15,55 @@ export default function Auth({ mode }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const { user, login, register } = useAuth();
+  // Log in with OTP: ask for the email, then for the code sent to it.
+  const [byOtp, setByOtp] = useState(false);
+  const [sentMsg, setSentMsg] = useState(''); // set once a code was requested
+  const [otp, setOtp] = useState('');
+  const [wait, setWait] = useState(0); // seconds until "Resend OTP" is allowed
+  const otpRef = useRef(null);
+  const toast = useToast();
+  const { user, login, loginWithOtp, register } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
 
   useEffect(() => { if (user) nav(homeFor(user), { replace: true }); }, [user, nav]);
+  useEffect(() => { if (sentMsg) otpRef.current?.focus(); }, [sentMsg]);
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  const otpMode = isLogin && byOtp;
+  const askCode = otpMode && !!sentMsg;
+  const switchMethod = () => { setByOtp(!byOtp); setSentMsg(''); setOtp(''); setWait(0); setError(null); };
+
+  async function sendOtp() {
+    setError(null);
+    if (!EMAIL_RX.test(f.email.trim())) { setError(new Error('Enter a valid email address')); return; }
+    setBusy(true);
+    try {
+      const r = await api('/auth/login-otp', { method: 'POST', body: { email: f.email.trim(), role } });
+      if (sentMsg) toast('A new OTP is on its way');
+      setSentMsg(r.message); setWait(r.resendIn || 60); setOtp('');
+    } catch (err) { setError(err); } finally { setBusy(false); }
+  }
+
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  const goIn = (u) => { const from = loc.state?.from; nav(from && u.role === 'candidate' ? from : homeFor(u), { replace: true }); };
+  // New accounts pick a plan first; the page then continues to where they were going.
+  const goPlans = (u) => { const from = loc.state?.from; nav('/plans', { replace: true, state: from && u.role === 'candidate' ? { from } : undefined }); };
+  const phone = f.phone ? `+91${f.phone.replace(/\D/g, '').slice(-10)}` : undefined;
 
   async function submit(e) {
     e.preventDefault();
+    if (otpMode && !askCode) { sendOtp(); return; }
     setBusy(true); setError(null);
     try {
       const u = isLogin
-        ? await login(f.email, f.password, role)
-        : await register({ ...f, phone: f.phone ? `+91${f.phone.replace(/\D/g, '').slice(-10)}` : undefined, role });
-      const from = loc.state?.from;
-      // New accounts pick a plan first; the page then continues to where they were going.
-      if (!isLogin) nav('/plans', { replace: true, state: from && u.role === 'candidate' ? { from } : undefined });
-      else nav(from && u.role === 'candidate' ? from : homeFor(u), { replace: true });
+        ? await (otpMode ? loginWithOtp(f.email.trim(), otp, role) : login(f.email, f.password, role))
+        : await register({ ...f, phone, role });
+      if (isLogin) goIn(u); else goPlans(u);
     } catch (err) { setError(err); } finally { setBusy(false); }
   }
 
@@ -56,18 +90,27 @@ export default function Auth({ mode }) {
               <div className="field"><label htmlFor="a-web">Company website</label><input id="a-web" className="input" placeholder="https://" value={f.companyWebsite} onChange={set('companyWebsite')} /></div>
             </>
           )}
-          <div className="field">
+          {!askCode && <div className="field">
             <label htmlFor="a-email">{role === 'employer' && !isLogin ? 'Work email' : 'Email'}</label>
             <input id="a-email" className="input" type="email" autoComplete="email" required value={f.email} onChange={set('email')} />
             {role === 'employer' && !isLogin && <span className="hint">Use your company domain email: it speeds up verification.</span>}
-          </div>
+          </div>}
           {!isLogin && (
             <div className="field">
               <label htmlFor="a-phone">Mobile number</label>
               <div className="input-group"><span className="prefix">+91</span><input id="a-phone" className="input" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={f.phone} onChange={set('phone')} /></div>
             </div>
           )}
-          <div className="field">
+          {askCode && (
+            <div className="field">
+              <p className="pw-support">{sentMsg} <span className="fp-email">{f.email.trim()}</span></p>
+              <label htmlFor="a-otp">6-digit OTP</label>
+              <input id="a-otp" ref={otpRef} className="input fp-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••"
+                value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-describedby="a-otp-hint" />
+              <span className="hint" id="a-otp-hint">Check your spam folder if you can’t find the email.</span>
+            </div>
+          )}
+          {!otpMode && <div className="field">
             {isLogin
               ? <div className="row-between"><label htmlFor="a-pass">Password</label><Link className="fp-forgot" to="/forgot-password" state={{ email: f.email }}>Forgot password?</Link></div>
               : <label htmlFor="a-pass">Password</label>}
@@ -76,13 +119,22 @@ export default function Auth({ mode }) {
               <button type="button" className="icon-btn" aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} onClick={() => setShowPw(!showPw)}><Icon name={showPw ? 'eyeOff' : 'eye'} size={18} /></button>
             </div>
             {!isLogin && <span className="hint">At least 8 characters.</span>}
-          </div>
-          <button className="pw-btn pw-btn--primary pw-btn--lg pw-btn--block" disabled={busy}>{busy ? 'Please wait…' : isLogin ? 'Log in' : 'Create account'}</button>
+          </div>}
+          <button className="pw-btn pw-btn--primary pw-btn--lg pw-btn--block" disabled={busy || (askCode && otp.length !== 6)}>{busy ? 'Please wait…' : !isLogin ? 'Create account' : otpMode && !askCode ? 'Send OTP' : 'Log in'}</button>
+          {askCode && (
+            <div className="row-between fp-links">
+              <button type="button" className="fp-link" onClick={() => { setSentMsg(''); setOtp(''); setWait(0); setError(null); }}>Use a different email</button>
+              <button type="button" className="fp-link" onClick={sendOtp} disabled={busy || wait > 0}>{wait > 0 ? `Resend OTP in ${wait}s` : 'Resend OTP'}</button>
+            </div>
+          )}
+          {isLogin && <div className="auth-or">or</div>}
+          {isLogin && (
+              <button type="button" className="pw-btn pw-btn--secondary pw-btn--lg pw-btn--block auth-alt" onClick={switchMethod} disabled={busy}><Icon name={byOtp ? 'shield' : 'mail'} size={18} />{byOtp ? 'Log in with password' : 'Log in with OTP'}</button>
+          )}
         </form>
         <p className="pw-support" style={{ textAlign: 'center' }}>
           {isLogin ? <>New here? <Link to={`/register${role === 'employer' ? '?role=employer' : ''}`}>Create an account</Link></> : <>Already have an account? <Link to="/login">Log in</Link></>}
         </p>
-        <p className="pw-label" style={{ fontWeight: 500, textAlign: 'center' }}>Google, LinkedIn and mobile OTP sign-in come in the next phase.</p>
       </div>
     </div>
   );

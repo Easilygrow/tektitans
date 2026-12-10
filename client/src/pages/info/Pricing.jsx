@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import Seo from '../../components/Seo';
+import FaqList from '../../components/FaqList';
+import { Icon, Spinner } from '../../components/ui';
+import { useApi } from '../../api/hooks';
+import { useAuth } from '../../api/auth';
+import { planLength, rupees } from '../../utils';
+import { FOUNDING_OFFER } from '../../data/business';
+
+const FEATURES = {
+  candidate: ['Unlimited skill tests and verified scores', 'Apply to jobs from verified companies', 'Job tests for the roles you apply to', 'Application tracking and status alerts'],
+  employer: ['Unlimited job posts', 'Job tests with your own questions', 'Applicant tracking, messages and CSV export', 'Search pre-assessed candidates', 'Invite your hiring team']
+};
+const FAQ = [
+  ['Do plans renew automatically?', 'No. Every plan runs for the period shown and then stops. Nothing is charged unless you choose a new plan.'],
+  ['Is there a free trial?', 'Yes. Every new candidate and company can start with a free trial. No payment details are needed.'],
+  ['Can I get a refund?', 'Yes, within 7 days of payment if you have not used the paid plan. See the refund policy for details.'],
+  ['Is the price per user?', 'No. A company plan covers the whole company: all jobs, all team members and all applicants.']
+];
+
+export default function Pricing() {
+  const { user } = useAuth();
+  const [who, setWho] = useState(user?.role === 'employer' ? 'employer' : 'candidate');
+  const { data, loading } = useApi('/subscription/plans');
+  const priceOf = (p) => (who === 'employer' ? p.employerPrice : p.candidatePrice);
+  const signup = who === 'employer' ? '/register?role=employer' : '/register';
+  return (
+    <>
+      <Seo title="Pricing" desc="Simple plans for candidates and companies. Start with a free trial, then 6 months or 1 year of full access. No auto-renewal, no per-candidate charges." />
+      <section className="pw-section pw-section--lg">
+        <div className="pw-container pw-section-inner">
+          <div className="pw-heading-group pw-heading-group--center">
+            <p className="pw-eyebrow">Pricing</p>
+            <h1 className="pw-h1">Simple plans, free to start</h1>
+            <p className="pw-lead">Start with a free trial. Pick a longer plan only when you need it. Plans never renew automatically.</p>
+            <div className="price-switch" role="tablist" aria-label="Show prices for">
+              {[['candidate', 'For candidates'], ['employer', 'For companies']].map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={who === k} className={who === k ? 'is-on' : ''} onClick={() => setWho(k)}>{l}</button>
+              ))}
+            </div>
+          </div>
+          {who === 'employer' && FOUNDING_OFFER && <p className="price-note"><Icon name="rocket" size={18} /> {FOUNDING_OFFER.title}: {FOUNDING_OFFER.text} <Link to="/employers#demo">Claim it</Link></p>}
+          {loading ? <Spinner /> : (
+            <div className="pw-grid pw-grid--3 pw-pricing-grid" role="tabpanel">
+              {(data?.items || []).map((p) => {
+                const feat = p.key === 'year';
+                return (
+                  <article key={p.key} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
+                    <div className="pw-plan__head"><div className="pw-plan__title-row"><h2 className="pw-h4">{p.name}</h2>{feat && <span className="pw-badge">Best value</span>}</div>{p.description && <p className="pw-support">{p.description}</p>}</div>
+                    <div className="pw-plan__price"><span className="pw-price">{rupees(priceOf(p))}</span><span className="pw-support">for {planLength(p.days)}</span></div>
+                    <ul className="pw-plan__features">{FEATURES[who].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
+                    <div className="pw-plan__cta"><Link className={`pw-btn ${feat ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} to={user ? '/plans' : signup}>{priceOf(p) ? `Choose ${planLength(p.days)}` : 'Start free trial'}</Link></div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <p className="pw-support" style={{ textAlign: 'center' }}>Prices in Indian Rupees. {who === 'employer' ? 'One plan covers your whole company.' : 'Practice and skill tests are included in every plan.'} See our <Link to="/refund-policy">refund policy</Link>.</p>
+        </div>
+      </section>
+      <section className="pw-section pw-section--subtle">
+        <div className="pw-container pw-section-inner">
+          <div className="pw-heading-group pw-heading-group--center"><h2 className="pw-h2">Pricing questions</h2></div>
+          <FaqList items={FAQ} />
+          <p className="pw-support" style={{ textAlign: 'center' }}>More answers on our <Link to="/faq">FAQ page</Link>.</p>
+        </div>
+      </section>
+    </>
+  );
+}

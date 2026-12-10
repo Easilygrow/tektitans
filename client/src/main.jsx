@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import './styles/tokens.css';
 import './styles/bundle.css';
@@ -21,6 +21,7 @@ import CandidateDashboard from './pages/candidate/Dashboard';
 import CandidateProfile from './pages/candidate/Profile';
 import CandidateApplications from './pages/candidate/Applications';
 import Tests from './pages/candidate/Tests';
+import TestTopics from './pages/candidate/TestTopics';
 import TestRunner from './pages/candidate/TestRunner';
 import TestResult from './pages/candidate/TestResult';
 
@@ -43,6 +44,17 @@ import AdminRoles from './pages/admin/Roles';
 import AdminPlans from './pages/admin/Plans';
 import Team from './pages/employer/Team';
 import Plans from './pages/public/Plans';
+import About from './pages/info/About';
+import Contact from './pages/info/Contact';
+import Privacy from './pages/info/Privacy';
+import Terms from './pages/info/Terms';
+import Refund from './pages/info/Refund';
+import NotFound from './pages/info/NotFound';
+import Faq from './pages/info/Faq';
+import Pricing from './pages/info/Pricing';
+import Blog from './pages/info/Blog';
+import BlogPost from './pages/info/BlogPost';
+import Analytics from './analytics';
 
 const employerNav = [
   { to: '/employer', label: 'Dashboard', icon: 'home', end: true, key: 'dashboard' },
@@ -72,6 +84,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <HelmetProvider>
     <BrowserRouter>
+      <Analytics />
       <AuthProvider>
         <ToastProvider>
           <Routes>
@@ -84,6 +97,15 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/jobs/:id" element={<JobDetail />} />
               <Route path="/practice" element={<Practice />} />
               <Route path="/employers" element={<Employers />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/refund-policy" element={<Refund />} />
+              <Route path="/faq" element={<Faq />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogPost />} />
               <Route element={<RequireRole roles={['candidate', 'employer']} planFree />}>
                 <Route path="/plans" element={<Plans />} />
               </Route>
@@ -92,6 +114,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/candidate/profile" element={<CandidateProfile />} />
                 <Route path="/candidate/applications" element={<CandidateApplications />} />
                 <Route path="/candidate/tests" element={<Tests />} />
+                <Route path="/candidate/tests/topics" element={<TestTopics />} />
                 <Route path="/candidate/tests/result/:id" element={<TestResult />} />
               </Route>
             </Route>
@@ -129,7 +152,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/admin/topics" element={<AdminTopics />} />
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
           </Routes>
         </ToastProvider>
       </AuthProvider>

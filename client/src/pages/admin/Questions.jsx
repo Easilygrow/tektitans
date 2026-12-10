@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, useToast } from '../../components/ui';
-import QuestionForm, { PlacementPicker, QUESTION_TYPES, QuestionMode, TYPE_LABEL, questionToForm, usePlacementData, useQuestionMode } from './QuestionForm';
+import QuestionForm, { PlacementPicker, QUESTION_TYPES, QuestionMode, SkillTestSelect, TYPE_LABEL, questionToForm, usePlacementData, useQuestionMode } from './QuestionForm';
 
 const baseOf = (mode) => (mode === 'admin' ? '/admin/questions' : '/bank/manage/questions');
 
@@ -12,10 +12,12 @@ const DISABLED_TABS = { ai: 'Coming soon' };
 // Subject, topic and severity are chosen here and applied to every row of the CSV.
 function BulkUpload({ onSaved }) {
   const toast = useToast();
-  const base = baseOf(useQuestionMode());
+  const mode = useQuestionMode();
+  const base = baseOf(mode);
   const { subjects, topics } = usePlacementData();
   const [place, setPlace] = useState({ subjectId: '', topicId: '', difficulty: '' });
   const [type, setType] = useState('');
+  const [inSkillTest, setInSkillTest] = useState(true);
   const [result, setResult] = useState(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,7 +29,7 @@ function BulkUpload({ onSaved }) {
     if (!file || !placed) return;
     const form = new FormData();
     form.append('file', file);
-    Object.entries({ ...place, type }).forEach(([k, v]) => form.append(k, v));
+    Object.entries({ ...place, type, ...(mode === 'admin' ? { inSkillTest } : {}) }).forEach(([k, v]) => form.append(k, v));
     setBusy(true);
     try { const r = await api(`${base}/bulk`, { method: 'POST', form }); setResult(r); toast(`${r.inserted} questions added`); onSaved(); }
     catch (e) { setResult({ error: e.message }); toast(e.message, 'error'); }
@@ -43,6 +45,7 @@ function BulkUpload({ onSaved }) {
           {QUESTION_TYPES.map(([v, l, d]) => <option key={v} value={v}>{l} — {d}</option>)}
         </select>
       </div>
+      {mode === 'admin' && <div className="qf-settings"><SkillTestSelect id="bu-skt" value={inSkillTest} type={type} onChange={setInSkillTest} /></div>}
       <ol className="pw-support" style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <li>Select the subject, topic, severity and question type above. They apply to every question in the file.</li>
         <li>Download the template for that type and fill one question per row. <em>correct</em> is {type === 'multiple' ? <>every correct letter, such as <code>A,C</code></> : <>one letter, such as <code>B</code></>}.</li>
@@ -78,7 +81,7 @@ export default function QuestionBank({ mode = 'admin' }) {
 function Bank({ mode }) {
   const isAdmin = mode === 'admin';
   const base = baseOf(mode);
-  const [filters, setFilters] = useState({ skill: '', type: '', difficulty: '', status: '', owner: '', page: 1, limit: 10 });
+  const [filters, setFilters] = useState({ skill: '', type: '', difficulty: '', status: '', page: 1, limit: 10 });
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const query = useMemo(() => qs({ ...filters, q }), [filters, q]);
@@ -87,19 +90,21 @@ function Bank({ mode }) {
   const [tab, setTab] = useState('single');
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState(null);
+  const [remove, setRemove] = useState(null);
+  const [busy, setBusy] = useState(false);
   const setFilter = (k, v) => setFilters({ ...filters, [k]: v, page: 1 });
   const skills = data?.skills || [];
 
-  async function remove(qn) {
-    if (!window.confirm('Delete this question? Questions already used in tests are deactivated instead.')) return;
-    try { const r = await api(`${base}/${qn._id}`, { method: 'DELETE' }); toast(r.deactivated ? 'Used in past tests, so it was deactivated' : 'Question deleted'); reload(); }
-    catch (e) { toast(e.message, 'error'); }
+  async function doRemove() {
+    setBusy(true);
+    try { const r = await api(`${base}/${remove._id}`, { method: 'DELETE' }); toast(r.deactivated ? 'Used in past tests, so it was deactivated' : 'Question deleted'); setRemove(null); reload(); }
+    catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
 
   return (
     <>
       <div className="page-head">
-        <div><h1 className="pw-h2">Question bank</h1><p className="pw-support">{isAdmin ? 'Tests use 10 random active single-answer questions per subject (minimum 5 to publish a test).' : 'Questions for your job tests. Questions you add are private to your company and can be used in your job tests straight away. TekTitans questions are read-only.'}{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
+        <div><h1 className="pw-h2">Question bank</h1><p className="pw-support">{isAdmin ? 'Skill tests use up to 10 random active single-answer questions per subject that are set to show in skill tests (minimum 5 to publish a test).' : 'Questions for your job tests. Questions you add are private to your company and can be used in your job tests straight away. TekTitans questions are read-only.'}{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.total}</strong> in total.</> : ''}</p></div>
       </div>
 
       {adding && (
@@ -134,21 +139,16 @@ function Bank({ mode }) {
             <select id="qb-d" className="select" style={{ width: 'auto' }} value={filters.difficulty} onChange={(e) => setFilter('difficulty', e.target.value)}><option value="">All levels</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
             <label className="sr-only" htmlFor="qb-st">Status</label>
             <select id="qb-st" className="select" style={{ width: 'auto' }} value={filters.status} onChange={(e) => setFilter('status', e.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
-            <label className="sr-only" htmlFor="qb-o">Added by</label>
-            <select id="qb-o" className="select" style={{ width: 'auto' }} value={filters.owner} onChange={(e) => setFilter('owner', e.target.value)}>
-              <option value="">Added by anyone</option>{isAdmin ? <><option value="tektitans">TekTitans</option><option value="company">Companies</option></> : <><option value="mine">Your company</option><option value="tektitans">TekTitans</option></>}
-            </select>
           </div>
           <button className="pw-btn pw-btn--primary" onClick={() => { setTab('single'); setAdding(true); }}><Icon name="plus" size={18} />Add new</button>
         </div>
         {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
         {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No questions found" text="Try a different search or filter." /> : (
-          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1160 }}>
-            <thead><tr><th>Question</th><th>Added by</th><th>Type</th><th>Topic</th><th>Level</th><th>Marks</th><th>Usage</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1020 }}>
+            <thead><tr><th>Question</th><th>Type</th><th>Topic</th><th>Level</th><th>Marks</th><th>Usage</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{data.items.map((qn) => (
               <tr key={qn._id}>
-                <td style={{ maxWidth: 420 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{qn.text}</strong><span>{qn.skill}</span></div></td>
-                <td className="muted">{isAdmin ? (qn.company?.name || 'TekTitans') : (qn.mine ? 'Your company' : 'TekTitans')}</td>
+                <td style={{ maxWidth: 420 }}><div className="cell-title"><strong style={{ fontWeight: 500 }}>{qn.text}</strong><span>{qn.skill}{isAdmin && !qn.company && qn.inSkillTest === false ? ' · Not in skill tests' : ''}</span></div></td>
                 <td><span className="pill">{TYPE_LABEL[qn.type] || 'Single'}</span></td>
                 <td className="muted">{qn.topic || '—'}</td>
                 <td style={{ textTransform: 'capitalize' }}>{qn.difficulty}</td>
@@ -158,7 +158,7 @@ function Bank({ mode }) {
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                   {isAdmin || qn.mine ? <>
                     <button className="icon-btn" title="Edit" aria-label="Edit question" onClick={() => setEdit(qn)}><Icon name="edit" size={18} /></button>
-                    <button className="icon-btn" title="Delete" aria-label="Delete question" style={{ color: 'var(--danger)' }} onClick={() => remove(qn)}><Icon name="trash" size={18} /></button>
+                    <button className="icon-btn" title="Delete" aria-label="Delete question" style={{ color: 'var(--danger)' }} onClick={() => setRemove(qn)}><Icon name="trash" size={18} /></button>
                   </> : <span className="muted" title="TekTitans questions are read-only">—</span>}
                 </div></td>
               </tr>
@@ -170,8 +170,13 @@ function Bank({ mode }) {
 
       {edit && (
         <Modal title={<ModalTitle icon="edit">Edit Question</ModalTitle>} width={1040} onClose={() => setEdit(null)}>
-          <QuestionForm idPrefix="edit" initial={questionToForm(edit)} submitLabel="Save changes" onCancel={() => setEdit(null)}
+          <QuestionForm idPrefix="edit" initial={questionToForm(edit)} companyOwned={!!edit.company} submitLabel="Save changes" onCancel={() => setEdit(null)}
             onSubmit={async (body) => { await api(`${base}/${edit._id}`, { method: 'PUT', body }); toast('Question updated'); setEdit(null); reload(); }} />
+        </Modal>
+      )}
+      {remove && (
+        <Modal title="Delete question?" onClose={() => setRemove(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setRemove(null)}>No</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={doRemove}>Yes</button></>}>
+          <p style={{ overflowWrap: 'anywhere' }}>Delete <strong>{remove.text}</strong> from {remove.skill}? A question already used in tests is deactivated instead.</p>
         </Modal>
       )}
     </>

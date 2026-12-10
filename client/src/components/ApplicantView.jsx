@@ -16,7 +16,8 @@ const duration = (from, to) => { const sec = Math.max(0, Math.round((new Date(to
 const toLocalInput = (d) => { if (!d) return ''; const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 
 // Candidate details plus the job's selection process, where the poster (or super admin) moves the candidate.
-export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
+// locked: a rejected candidate. Rejection is final, so the steps are read-only.
+export default function ApplicantView({ app, job, apiBase, locked = false, onClose, onSaved }) {
   const toast = useToast();
   const steps = stepsOf(job);
   const current = app.status === 'rejected' ? 'rejected' : app.stage || (app.status === 'applied' ? 'applied' : '');
@@ -47,7 +48,7 @@ export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
   return (
     <Modal title={c.name || 'Candidate'} onClose={onClose} wide footer={<>
       <button type="button" className="pw-btn pw-btn--secondary" onClick={onClose}>Close</button>
-      <button type="button" className="pw-btn pw-btn--primary" disabled={busy || !stage || (stage === current && !isInterview)} onClick={save}>{busy ? 'Saving…' : 'Update status'}</button>
+      {!locked && <button type="button" className="pw-btn pw-btn--primary" disabled={busy || !stage || (stage === current && !isInterview)} onClick={save}>{busy ? 'Saving…' : 'Update status'}</button>}
     </>}>
       <div className="av-head">
         <p className="pw-support">{[c.degree, c.college, c.graduationYear, c.city].filter(Boolean).join(' · ')}</p>
@@ -76,9 +77,10 @@ export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
       <section className="stack-4">
         <div className="stack-2">
           <h3 className="pw-h4" style={{ fontSize: 17 }}>Selection process</h3>
+          {locked && <p className="pw-support" role="note" style={{ fontSize: 14, color: 'var(--danger)' }}>This candidate has been rejected, so their status can’t be changed.</p>}
           <p className="pw-support" style={{ fontSize: 14 }}>{job.selectionSteps?.length ? 'The steps set when this job was posted. Choose where this candidate is now.' : 'This job has no selection steps, so a standard process is used.'}</p>
         </div>
-        <div className="av-steps" role="radiogroup" aria-label="Selection process">
+        <fieldset className="av-steps" role="radiogroup" aria-label="Selection process" disabled={locked} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <label className={`av-step ${stage === 'applied' ? 'is-active' : ''}`}>
             <input type="radio" name="av-stage" checked={stage === 'applied'} onChange={() => setStage('applied')} />
             <span className="av-step__num">0</span><span>Applied</span>
@@ -95,7 +97,7 @@ export default function ApplicantView({ app, job, apiBase, onClose, onSaved }) {
             <span className="av-step__num"><Icon name="close" size={14} /></span><span>Rejected</span>
           </label>
           )}
-        </div>
+        </fieldset>
         {isInterview && (
           <div className="form-grid">
             <div className="field"><label htmlFor="av-at">Interview date and time (optional)</label><input id="av-at" className="input" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></div>

@@ -30,6 +30,8 @@ export default function Applicants({ admin = false }) {
   const [selected, setSelected] = useState([]);
   const [schedule, setSchedule] = useState(null);
   const [view, setView] = useState(null);
+  const [reject, setReject] = useState(null); // ids of the applications being rejected
+  const [busy, setBusy] = useState(false);
   const [compose, setCompose] = useState(null); // applications being messaged
   const paged = usePaged(data?.items, { resetKey: `${id}${query}` });
 
@@ -38,7 +40,9 @@ export default function Applicants({ admin = false }) {
   const { job, items, funnel } = data;
   // Super admin: view only for other companies' jobs; they manage their own candidates.
   const canManage = !admin || data.canManage;
-  const allIds = paged.items.map((a) => a._id);
+  // Rejection is final, for the company and the super admin alike.
+  const isLocked = (a) => a.status === 'rejected';
+  const allIds = paged.items.filter((a) => !isLocked(a)).map((a) => a._id);
   const allOn = allIds.length > 0 && allIds.every((x) => selected.includes(x));
   const hasJobTest = (job.testBlocks || []).length > 0;
   const cutoff = job.testCutoff ?? 60;
@@ -46,9 +50,15 @@ export default function Applicants({ admin = false }) {
   async function update(ids, newStatus, extra = {}) {
     try {
       const r = await api(`${apiBase}/applications/bulk`, { method: 'POST', body: { ids, status: newStatus, ...extra } });
-      toast(`${r.updated} ${r.updated === 1 ? 'candidate' : 'candidates'} moved to ${newStatus}`);
+      toast(`${r.updated} ${r.updated === 1 ? 'candidate' : 'candidates'} moved to ${newStatus}${r.skipped ? ` · ${r.skipped} already rejected, not changed` : ''}`);
       setSelected([]); reload();
     } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async function doReject() {
+    setBusy(true);
+    await update(reject, 'rejected'); // shows its own error
+    setBusy(false); setReject(null);
   }
 
   return (
@@ -100,7 +110,7 @@ export default function Applicants({ admin = false }) {
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => update(selected, 'shortlisted')}>Shortlist</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setSchedule({ ids: selected, at: '', note: '' })}>Schedule interview</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setCompose(items.filter((a) => selected.includes(a._id)))}><Icon name="mail" size={16} />Message</button>
-            {data?.job?.rejectStep !== false && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => window.confirm(`Reject ${selected.length} candidates?`) && update(selected, 'rejected')}>Reject</button>}
+            {data?.job?.rejectStep !== false && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => setReject(selected)}>Reject</button>}
           </div>
         )}
 
@@ -117,7 +127,7 @@ export default function Applicants({ admin = false }) {
               const below = hasResult && t.score < cutoff;
               return (
               <tr key={a._id}>
-                {canManage && <td><input type="checkbox" aria-label={`Select ${a.candidate?.name}`} checked={selected.includes(a._id)} onChange={() => setSelected(selected.includes(a._id) ? selected.filter((x) => x !== a._id) : [...selected, a._id])} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} /></td>}
+                {canManage && <td><input type="checkbox" aria-label={`Select ${a.candidate?.name}`} disabled={isLocked(a)} title={isLocked(a) ? 'Rejected candidates can’t be changed' : undefined} checked={selected.includes(a._id)} onChange={() => setSelected(selected.includes(a._id) ? selected.filter((x) => x !== a._id) : [...selected, a._id])} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} /></td>}
                 <td><button className="cell-title" style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => setView(a)}><strong style={{ color: 'var(--accent)' }}>{a.candidate?.name}</strong><span>{[a.candidate?.degree, a.candidate?.college, a.candidate?.city].filter(Boolean).join(' · ')}</span></button></td>
                 <td>{hasResult ? (
                   <div className="ap-result" title={below ? `Below the ${cutoff}% pass mark` : 'Passed'}>
@@ -150,8 +160,13 @@ export default function Applicants({ admin = false }) {
           <div className="field"><label htmlFor="iv-note">Note for the candidate</label><input id="iv-note" className="input" value={schedule.note} onChange={(e) => setSchedule({ ...schedule, note: e.target.value })} placeholder="e.g. Online technical round, 45 minutes. Link will be emailed." /></div>
         </Modal>
       )}
+      {reject && (
+        <Modal title={reject.length === 1 ? 'Reject candidate?' : 'Reject candidates?'} onClose={() => setReject(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setReject(null)}>No</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={doReject}>Yes</button></>}>
+          <p>Reject <strong>{reject.length} {reject.length === 1 ? 'candidate' : 'candidates'}</strong> for {job.title}?</p>
+        </Modal>
+      )}
       {compose && <ComposeMessage apps={compose} apiBase={apiBase} jobTitle={job.title} fromName={admin ? 'TekTitans' : (data.company?.name || job.company?.name || 'Your company')} onClose={() => setCompose(null)} onSent={() => { setCompose(null); setSelected([]); }} />}
-      {view && <ApplicantView app={view} job={job} apiBase={apiBase} onClose={() => setView(null)} onSaved={() => { setView(null); reload(); }} />}
+      {view && <ApplicantView app={view} job={job} apiBase={apiBase} locked={isLocked(view)} onClose={() => setView(null)} onSaved={() => { setView(null); reload(); }} />}
       <p className="pw-label" style={{ fontWeight: 500 }}><Link to={pageBase}>← All jobs</Link></p>
     </>
   );

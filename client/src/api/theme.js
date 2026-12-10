@@ -2,12 +2,12 @@ import { useSyncExternalStore } from 'react';
 
 // Light/dark theme, remembered in this browser. Layouts put it on their .pw-root as data-theme,
 // which switches the colour tokens in tokens.css.
-const KEY = 'portal_theme_v2'; // renamed when dark became the default, so older saved "light" choices are ignored
+const KEY = 'portal_theme_v3'; // renamed when light became the default, so older saved choices are ignored (index.html reads it too)
 const listeners = new Set();
 
-// Dark is the default; light is used only when the visitor has switched to it.
+// Light is the default; dark is used only when the visitor has switched to it.
 function read() {
-  try { return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  try { return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
 }
 let current = read();
 

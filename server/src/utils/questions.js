@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { Subject, Topic, Question } = require('../models');
+const { Subject, Topic, Question, AiQuestion } = require('../models');
 const { HttpError } = require('./http');
 
 const LEVELS = ['easy', 'medium', 'hard'];
@@ -9,6 +9,8 @@ const TYPES = ['single', 'multiple'];
 const TESTABLE = { type: { $in: ['single', 'mcq', null] } };
 // TekTitans questions (no company): the only ones in candidate skill tests.
 const SHARED = { company: null };
+// Questions candidate skill tests may use. Questions saved before the option existed count as on.
+const IN_SKILL_TEST = { status: 'active', ...TESTABLE, ...SHARED, inSkillTest: { $ne: false } };
 // Questions a job poster may use: TekTitans ones plus, for a company, its own.
 const questionScope = (user) => (user && user.role === 'employer' && user.company ? { company: { $in: [null, user.company] } } : SHARED);
 
@@ -90,4 +92,10 @@ function buildQuestion(b, place) {
   return q;
 }
 
-module.exports = { SHARED, questionScope, LEVELS, TYPES, TESTABLE, keyOf, clean, ensureSubjectsSeeded, resolvePlacement, buildQuestion };
+// An attempt's questions, from the question bank or written by AI.
+async function findQuestions(ids, fields) {
+  const [a, b] = await Promise.all([Question, AiQuestion].map((M) => M.find({ _id: { $in: ids } }).select(fields || '').lean()));
+  return [...a, ...b];
+}
+
+module.exports = { findQuestions, SHARED, IN_SKILL_TEST, questionScope, LEVELS, TYPES, TESTABLE, keyOf, clean, ensureSubjectsSeeded, resolvePlacement, buildQuestion };

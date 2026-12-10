@@ -10,7 +10,7 @@ const request = require('supertest');
 // Capture outgoing mail instead of sending it.
 const mail = require('../src/utils/mail');
 const sent = [];
-mail.sendMail = async (m) => { sent.push(m); return {}; };
+mail.sendMail = async (m) => { if (!/Login Notification/.test(m.subject)) sent.push(m); return {}; }; // login alerts are not counted here
 
 const { createApp } = require('../src/app');
 const { User } = require('../src/models');
@@ -19,7 +19,7 @@ const bcrypt = require('bcryptjs');
 const uri = process.env.MONGO_RESET_TEST_URI || 'mongodb://127.0.0.1:27017/portal_test_reset';
 const email = 'reset-test@example.test';
 let app;
-const codeFromMail = () => sent.at(-1).text.match(/code is (\d{6})/)[1];
+const codeFromMail = () => sent.at(-1).text.match(/OTP\)? is: (\d{6})/)[1];
 
 before(async () => {
   await mongoose.connect(uri);

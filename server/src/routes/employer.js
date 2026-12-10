@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const { Job, Application, Company, User, Role, APP_STATUSES } = require('../models');
 const { ah, HttpError, pick, escapeRegex, isEmail } = require('../utils/http');
 const { isLimited } = require('../utils/access');
-const { readJobBody, requireJobBasics, checkJobTest, setStage } = require('../utils/job');
+const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { notifyStatus } = require('../utils/notify');
 const { guard, employerRules } = require('../utils/access');
@@ -190,11 +190,14 @@ router.get('/jobs/:id/applicants.csv', ah(async (req, res) => {
   res.send('﻿' + csv);
 }));
 
+// Returns { updated, skipped }: rejected applications are skipped.
 async function setStatus(req, ids, status, interviewAt, interviewNote) {
   if (!APP_STATUSES.includes(status)) throw new HttpError(400, 'Invalid status');
   if (status === 'interview' && interviewAt && Number.isNaN(new Date(interviewAt).getTime())) throw new HttpError(400, 'Invalid interview date');
   const valid = ids.filter((id) => mongoose.isValidObjectId(id));
-  const apps = await Application.find({ _id: { $in: valid }, company: req.user.company });
+  const found = await Application.find({ _id: { $in: valid }, company: req.user.company });
+  const apps = found.filter((a) => a.status !== 'rejected');
+  if (found.length && !apps.length) throw new HttpError(400, found.length === 1 ? REJECTED_FINAL : ALL_REJECTED);
   if (status === 'rejected' && await Job.exists({ _id: { $in: apps.map((x) => x.job) }, rejectStep: false })) throw new HttpError(400, 'Reject is not part of this job’s selection process. Edit the job and tick Reject to use it.');
   for (const a of apps) {
     const changed = a.status !== status || !!a.stage || (status === 'interview' && !!interviewAt);
@@ -208,14 +211,14 @@ async function setStatus(req, ids, status, interviewAt, interviewNote) {
     await a.save();
     if (changed) notifyStatus(a._id);
   }
-  return apps.length;
+  return { updated: apps.length, skipped: found.length - apps.length };
 }
 
 router.patch('/applications/:id', ah(async (req, res) => {
   const { status, interviewAt, interviewNote } = req.body || {};
-  const n = await setStatus(req, [req.params.id], status, interviewAt, interviewNote);
-  if (!n) throw new HttpError(404, 'Application not found');
-  res.json({ updated: n });
+  const r = await setStatus(req, [req.params.id], status, interviewAt, interviewNote);
+  if (!r.updated) throw new HttpError(404, 'Application not found');
+  res.json(r);
 }));
 
 // PATCH /api/employer/applications/:id/stage { stage: <selection step> | 'applied' | 'rejected', interviewAt?, interviewNote? }
@@ -223,6 +226,7 @@ router.patch('/applications/:id/stage', ah(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Application not found');
   const app = await Application.findOne({ _id: req.params.id, company: req.user.company });
   if (!app) throw new HttpError(404, 'Application not found');
+  if (app.status === 'rejected') throw new HttpError(400, REJECTED_FINAL);
   const job = await Job.findById(app.job);
   const b = req.body || {};
   const before = `${app.status}|${app.stage || ''}|${app.interviewAt ? app.interviewAt.getTime() : ''}`;
@@ -241,7 +245,7 @@ router.post('/applications/message', ah(async (req, res) => {
 router.post('/applications/bulk', ah(async (req, res) => {
   const { ids, status, interviewAt, interviewNote } = req.body || {};
   if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, 'Select at least one candidate');
-  res.json({ updated: await setStatus(req, ids.slice(0, 500), status, interviewAt, interviewNote) });
+  res.json(await setStatus(req, ids.slice(0, 500), status, interviewAt, interviewNote));
 }));
 
 // ---------- candidate search (pre-assessed talent) ----------
