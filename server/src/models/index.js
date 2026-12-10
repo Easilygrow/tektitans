@@ -393,11 +393,29 @@ const subscriptionLogSchema = new Schema(
     plan: String, name: String, price: Number, days: Number,
     startedAt: Date, endsAt: Date,
     payment: { type: String, enum: ['free', 'skipped', 'paid'], default: 'skipped' },
+    paymentRef: String, // Razorpay payment id
     promo: String // the promo code, when the plan came from one
   },
   { timestamps: true }
 );
 subscriptionLogSchema.index({ createdAt: -1 });
+
+// ---------- Payment order ----------
+// One Razorpay order per "Pay" click. Becomes 'paid' once the checkout signature is checked.
+const paymentOrderSchema = new Schema(
+  {
+    orderId: { type: String, required: true, unique: true }, // Razorpay order id
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    company: { type: Schema.Types.ObjectId, ref: 'Company' },
+    audience: { type: String, enum: ['candidate', 'employer'], required: true },
+    plan: String, name: String, days: Number,
+    amount: Number, // ₹ (Razorpay gets paise)
+    status: { type: String, enum: ['created', 'paid'], default: 'created' },
+    paymentId: String,
+    paidAt: Date
+  },
+  { timestamps: true }
+);
 
 // ---------- Promo code ----------
 // A code the super admin makes and emails to users. Applying it on the Plans page gives a free plan for `days`.
@@ -471,6 +489,7 @@ module.exports = {
   Plan: mongoose.model('Plan', planSchema),
   SubscriptionLog: mongoose.model('SubscriptionLog', subscriptionLogSchema),
   PromoCode: mongoose.model('PromoCode', promoCodeSchema),
+  PaymentOrder: mongoose.model('PaymentOrder', paymentOrderSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   Subject: mongoose.model('Subject', subjectSchema),
   Topic: mongoose.model('Topic', topicSchema),

@@ -124,7 +124,7 @@ export default function AdminPlans() {
   return (
     <>
       <div className="page-head">
-        <div><h1 className="pw-h2">Plans &amp; pricing</h1><p className="pw-support">Candidates and companies choose one of these plans after sign-up. Set a separate price for each. Price changes apply to plans chosen from now on. Online payment is not live yet, so plans start without payment. Value of plans chosen: <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{rupees(total)}</strong>.</p></div>
+        <div><h1 className="pw-h2">Plans &amp; pricing</h1><p className="pw-support">Candidates and companies choose one of these plans after sign-up. Set a separate price for each. Price changes apply to plans chosen from now on. Paid plans are paid online through Razorpay; the Payment column shows which were paid. Value of plans chosen: <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{rupees(total)}</strong>.</p></div>
       </div>
 
       <div className="sp-admin-grid">

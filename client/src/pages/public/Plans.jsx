@@ -44,8 +44,19 @@ const FEATURES = {
   employer: ['Post jobs that go live straight away', 'Job tests before applying (subject, topic, timer)', 'Applicant tracking, messages and CSV export']
 };
 
+// Razorpay's checkout script, loaded once when someone pays.
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = () => resolve(true); s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
+
 // Shown right after sign-up (and to any candidate or company without a plan). Also "My plan".
-// Online payment is added later: until then a plan starts as soon as it is chosen.
+// Paid plans open the Razorpay checkout; the plan starts once the server has checked the payment.
 export default function Plans() {
   const { user, refresh } = useAuth();
   const { data, loading, error, reload } = useApi('/subscription');
@@ -77,15 +88,41 @@ export default function Plans() {
     } catch (err) { toast(err.message, 'error'); } finally { setApplying(false); }
   }
 
+  const payments = !!data?.payments;
+  const done = async (msg) => {
+    const u = await refresh();
+    toast(msg);
+    const from = loc.state?.from;
+    nav(from && !from.startsWith('/plans') ? from : homeFor(u || user), { replace: true });
+  };
+
+  async function pay(p) {
+    const order = await api('/subscription/order', { method: 'POST', body: { plan: p.key } });
+    if (!(await loadCheckout())) throw new Error('Could not open the payment window. Check your internet connection and try again.');
+    await new Promise((resolve, reject) => {
+      const rzp = new window.Razorpay({
+        key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency,
+        name: 'TekTitans', description: `${order.plan} plan`, prefill: order.prefill, theme: { color: '#0f766e' },
+        handler: async (resp) => {
+          try { await api('/subscription/verify', { method: 'POST', body: resp }); resolve(); } catch (e) { reject(e); }
+        },
+        modal: { ondismiss: () => reject(Object.assign(new Error('Payment cancelled. Your plan has not changed.'), { quiet: true })) }
+      });
+      rzp.on('payment.failed', (r) => reject(new Error(r?.error?.description || 'Payment failed. No money was taken, or it will be refunded automatically.')));
+      rzp.open();
+    });
+    await done(`Payment received. ${p.name} is active.`);
+  }
+
   async function choose(p) {
     setBusy(p.key);
     try {
-      await api('/subscription', { method: 'POST', body: { plan: p.key } });
-      const u = await refresh();
-      toast(`${p.name} is active${priceOf(p) ? '. Payment will be collected once online payment is live.' : ''}`);
-      const from = loc.state?.from;
-      nav(from && from !== '/plans' ? from : homeFor(u || user), { replace: true });
-    } catch (e) { toast(e.message, 'error'); reload(); } finally { setBusy(''); }
+      if (priceOf(p) && payments) await pay(p);
+      else {
+        await api('/subscription', { method: 'POST', body: { plan: p.key } });
+        await done(`${p.name} is active${priceOf(p) ? '. Payment will be collected once online payment is live.' : ''}`);
+      }
+    } catch (e) { toast(e.message, e.quiet ? 'info' : 'error'); reload(); } finally { setBusy(''); }
   }
 
   if (loading && !data) return <Spinner />;
@@ -130,14 +167,16 @@ export default function Plans() {
                 <ul className="pw-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
                 <div className="pw-plan__cta">
                   <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
-                    {busy === p.key ? 'Activating…' : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : price ? `Choose ${planLength(p.days)}` : 'Start free trial'}
+                    {busy === p.key ? (price && payments ? 'Opening payment…' : 'Activating…') : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : price ? (payments ? `Pay ${rupees(price)}` : `Choose ${planLength(p.days)}`) : 'Start free trial'}
                   </button>
                 </div>
               </article>
             );
           })}
         </div>
-        <p className="pw-support" style={{ textAlign: 'center' }}><Icon name="info" size={16} /> Online payment is coming soon. Until then, any plan you choose starts right away at no charge.</p>
+        <p className="pw-support" style={{ textAlign: 'center' }}><Icon name="info" size={16} /> {payments
+          ? 'Secure payment by Razorpay: UPI, cards, net banking and wallets. Plans never renew automatically.'
+          : 'Online payment is coming soon. Until then, any plan you choose starts right away at no charge.'}</p>
       </div>
     </section>
   );

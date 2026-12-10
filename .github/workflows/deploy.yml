@@ -74,6 +74,19 @@ jobs:
           # Pinned host key of the Lightsail server (public, not a secret)
           echo "$HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIANuj/LtDb4gSH3Vjlmlbs2kS1p7+QDHg7GzpbtSogZL" > ~/.ssh/known_hosts
 
+      - name: Payment keys
+        # Razorpay keys live in GitHub secrets, never in the repo. When both are set, they are written into
+        # server/.env (replacing old values) before the API restarts. When not set, .env is left as it is.
+        env:
+          RZP_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RZP_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+        run: |
+          if [ -z "$RZP_ID" ] || [ -z "$RZP_SECRET" ]; then echo "Razorpay secrets not set; leaving server .env as it is"; exit 0; fi
+          case "$RZP_ID$RZP_SECRET" in *[!A-Za-z0-9_]*) echo "Razorpay secrets have unexpected characters"; exit 1;; esac
+          printf 'RAZORPAY_KEY_ID=%s\nRAZORPAY_KEY_SECRET=%s\n' "$RZP_ID" "$RZP_SECRET" | ssh -i ~/.ssh/deploy_key ubuntu@"$HOST" \
+            "cd /opt/tektitans/server && touch .env && sed -i '/^RAZORPAY_KEY_ID=/d;/^RAZORPAY_KEY_SECRET=/d' .env && cat >> .env && chmod 600 .env"
+          if [ "${RZP_ID#rzp_test_}" != "$RZP_ID" ]; then echo "Razorpay keys written (test mode)"; else echo "Razorpay keys written (live mode)"; fi
+
       - name: Update server code and restart API
         env:
           SHA: ${{ github.sha }}
