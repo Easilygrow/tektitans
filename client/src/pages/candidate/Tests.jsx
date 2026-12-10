@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
-import { Empty, ErrorBox, Icon, Spinner, Pager, usePaged } from '../../components/ui';
+import { Empty, ErrorBox, Icon, Spinner, usePaged } from '../../components/ui';
 import { date } from '../../utils';
 import { LEVEL_LABEL, runUrl, testTitle, topicsUrl } from './testLinks';
 import { useEffect, useState } from 'react';
@@ -19,10 +19,10 @@ export default function Tests() {
   const nav = useNavigate();
 
   const all = data?.items || [];
-  const mineSkills = all.filter((t) => t.source === 'skill');
-  const mineDomain = all.filter((t) => t.source === 'domain');
-  const others = all.filter((t) => !t.source).sort((a, b) => (b.skill.toLowerCase() === focus) - (a.skill.toLowerCase() === focus));
-  const subjects = usePaged(others, { initialLimit: CARDS_PER_PAGE, resetKey: focus });
+  const focusFirst = (a, b) => (b.skill.toLowerCase() === focus) - (a.skill.toLowerCase() === focus);
+  const mineSkills = all.filter((t) => t.source === 'skill').sort(focusFirst);
+  const mineDomain = all.filter((t) => t.source === 'domain').sort(focusFirst);
+  const [shown, setShown] = useState({ skill: CARDS_PER_PAGE, domain: CARDS_PER_PAGE });
   const preparing = data?.preparing || [];
   // New subjects from the profile are being prepared: look again shortly.
   useEffect(() => {
@@ -42,7 +42,23 @@ export default function Tests() {
       </button>
     </article>
   );
-  const missing = focus && data && !data.items.some((i) => i.skill.toLowerCase() === focus);
+  const missing = focus && data && ![...mineSkills, ...mineDomain].some((i) => i.skill.toLowerCase() === focus);
+  // Two rows of cards, then "View more" adds two rows at a time; "Show less" folds back.
+  const grid = (key, list) => {
+    const n = shown[key];
+    return (
+      <>
+        <div className="pw-grid pw-grid--3">{list.slice(0, n).map(card)}</div>
+        {list.length > CARDS_PER_PAGE && (
+          <div className="row" style={{ justifyContent: 'center' }}>
+            {n < list.length
+              ? <button type="button" className="pw-btn pw-btn--secondary" onClick={() => setShown({ ...shown, [key]: n + CARDS_PER_PAGE })}>View more ({list.length - n})<Icon name="chevronDown" size={18} /></button>
+              : <button type="button" className="pw-btn pw-btn--secondary" onClick={() => { setShown({ ...shown, [key]: CARDS_PER_PAGE }); document.getElementById(key === 'skill' ? 't-mine' : 't-domain')?.scrollIntoView({ behavior: 'smooth' }); }}>Show less<Icon name="chevronDown" size={18} style={{ transform: 'rotate(180deg)' }} /></button>}
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-20)' }}>
@@ -65,20 +81,15 @@ export default function Tests() {
               {preparing.length > 0 && <div className="callout"><Icon name="clock" /><span>Preparing tests for <strong>{preparing.join(', ')}</strong>. They will show here in about a minute.</span></div>}
               <section className="stack-4" aria-labelledby="t-mine">
                 <div className="row-between"><h2 id="t-mine" className="pw-h3">Tests for your skills</h2><Link to="/candidate/profile">Edit skills</Link></div>
-                {mineSkills.length ? <div className="pw-grid pw-grid--3">{mineSkills.map(card)}</div>
+                {mineSkills.length ? grid('skill', mineSkills)
                   : <div className="callout callout--muted"><span>{data?.skills?.length ? 'Tests for your skills are not ready yet.' : 'Add skills to your profile to get tests made for them.'} <Link to="/candidate/profile">Go to profile</Link></span></div>}
               </section>
               <section className="stack-4" aria-labelledby="t-domain">
                 <div className="row-between"><h2 id="t-domain" className="pw-h3">{data?.domain ? <>Tests for your domain: {data.domain}</> : 'Tests for your domain'}</h2>{data?.domain && <Link to="/candidate/profile">Change domain</Link>}</div>
                 {!data?.domain ? <div className="callout callout--muted"><span>Choose your domain in your profile to see tests for it. <Link to="/candidate/profile">Add domain</Link></span></div>
-                  : mineDomain.length ? <div className="pw-grid pw-grid--3">{mineDomain.map(card)}</div>
+                  : mineDomain.length ? grid('domain', mineDomain)
                   : <div className="callout callout--muted"><span>Your skills already cover this domain's tests.</span></div>}
               </section>
-              {others.length > 0 && <section className="stack-4" aria-labelledby="t-more">
-                <h2 id="t-more" className="pw-h3">More tests</h2>
-                <div className="pw-grid pw-grid--3">{subjects.items.map(card)}</div>
-                <Pager page={subjects.pager.page} total={subjects.pager.total} limit={subjects.pager.limit} onPage={(n) => { subjects.pager.onPage(n); document.getElementById('t-more')?.scrollIntoView({ behavior: 'smooth' }); }} />
-              </section>}
             </div>
           )}
         </>}
