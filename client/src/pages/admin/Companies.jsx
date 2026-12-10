@@ -4,6 +4,7 @@ import { useApi } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
 import { date } from '../../utils';
+import DocViewer from './DocViewer';
 import { INDIA_CITIES as CITIES, INDIA_STATES as STATES } from '../../data/indiaCities';
 
 const EDIT_FIELDS = ['name', 'website', 'gstNumber', 'type', 'typeOther', 'industry', 'size', 'domainEmail', 'country', 'state', 'city', 'pinCode', 'address', 'about'];
@@ -11,7 +12,7 @@ const TYPES = [['startup', 'Startup'], ['product', 'Product'], ['service', 'IT s
 const getDoc = (c, toast) => download(`/admin/companies/${c._id}/document`, c.document.name).catch((e) => toast(e.message, 'error'));
 
 // Super admin: edit a company's details.
-function EditCompany({ company, onClose, onSaved }) {
+function EditCompany({ company, onClose, onSaved, onView }) {
   const toast = useToast();
   const [f, setF] = useState(() => ({ ...Object.fromEntries(EDIT_FIELDS.map((k) => [k, company[k] ?? ''])), country: company.country || 'India' }));
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,7 @@ function EditCompany({ company, onClose, onSaved }) {
         {field('ce-about', 'About the company', <textarea id="ce-about" className="textarea" maxLength={1200} value={f.about} onChange={set('about')} />)}
         <div className="field"><span className="field-label">Business document</span>
           {company.document?.name
-            ? <div className="co-doc"><span className="co-doc__icon"><Icon name="file" size={22} /></span><div className="co-doc__text"><strong>{company.document.name}</strong><span className="hint">{company.document.kind} · uploaded {date(company.document.uploadedAt)}</span></div><button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => getDoc(company, toast)}><Icon name="download" size={16} />Download</button></div>
+            ? <div className="co-doc"><span className="co-doc__icon"><Icon name="file" size={22} /></span><div className="co-doc__text"><strong>{company.document.name}</strong><span className="hint">{company.document.kind} · uploaded {date(company.document.uploadedAt)}</span></div><div className="row" style={{ gap: 'var(--space-2)', flexWrap: 'nowrap' }}><button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => onView(company)}><Icon name="eye" size={16} />View</button><button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => getDoc(company, toast)}><Icon name="download" size={16} />Download</button></div></div>
             : <span className="hint">Not uploaded yet.</span>}
         </div>
       </form>
@@ -73,6 +74,7 @@ export default function AdminCompanies() {
   };
   const [reject, setReject] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [doc, setDoc] = useState(null); // company whose business document is open
 
   async function act(c, action, note) {
     try { await api(`/admin/companies/${c._id}/verify`, { method: 'POST', body: { action, note } }); toast(action === 'verify' ? `${c.name} verified` : `${c.name} rejected`); setReject(null); reload(); }
@@ -108,11 +110,12 @@ export default function AdminCompanies() {
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.name}</strong><span>{[c.city && [c.city, c.state, c.pinCode].filter(Boolean).join(', '), c.gstNumber && `GSTIN ${c.gstNumber}`].filter(Boolean).join(' · ')} · joined {date(c.createdAt)}</span>{c.address && <span style={{ fontSize: 13 }}>{c.address}</span>}{c.website && <a href={c.website} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>{c.website}</a>}</div></td>
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.owner?.name || '—'}</strong><span>{c.owner?.email}</span></div></td>
                 <td><div className="stack-2" style={{ gap: 4 }}><Check ok={c.checks.gst} label="GSTIN format" /><Check ok={c.checks.domainEmail} label="Domain email" /><Check ok={c.checks.website} label="Website" /><Check ok={c.checks.document} label="Document" />
-                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} onClick={() => getDoc(c, toast)}><Icon name="download" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
+                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} onClick={() => setDoc(c)}><Icon name="eye" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{c.jobs ? <Link className="co-jobs-link" to={`/admin/jobs?company=${c._id}&cname=${encodeURIComponent(c.name)}`} title={`See all jobs of ${c.name}`}>{c.jobs}</Link> : 0}</td>
                 <td><Status value={c.verification} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                   <button className="icon-btn" title="Edit details" aria-label={`Edit ${c.name}`} onClick={() => setEdit(c)}><Icon name="edit" size={18} /></button>
+                  {c.document?.name && <button className="icon-btn" title="View business document" aria-label={`View document of ${c.name}`} onClick={() => setDoc(c)}><Icon name="eye" size={18} /></button>}
                   {c.document?.name && <button className="icon-btn" title="Download business document" aria-label={`Download document of ${c.name}`} onClick={() => getDoc(c, toast)}><Icon name="download" size={18} /></button>}
                   {c.verification !== 'verified' && <button className="icon-btn" title="Verify" aria-label={`Verify ${c.name}`} style={{ color: 'var(--accent)' }} onClick={() => act(c, 'verify')}><Icon name="check" size={18} /></button>}
                   {c.verification !== 'rejected' && <button className="icon-btn" title="Reject" aria-label={`Reject ${c.name}`} style={{ color: 'var(--danger)' }} onClick={() => setReject({ c, note: '' })}><Icon name="close" size={18} /></button>}
@@ -123,7 +126,8 @@ export default function AdminCompanies() {
         )}
         <Pager {...paged.pager} />
       </section>
-      {edit && <EditCompany company={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
+      {edit && !doc && <EditCompany company={edit} onView={setDoc} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
+      {doc && <DocViewer company={doc} onClose={() => setDoc(null)} />}
       {reject && (
         <Modal title={`Reject ${reject.c.name}`} onClose={() => setReject(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setReject(null)}>Cancel</button><button className="pw-btn pw-btn--primary" onClick={() => act(reject.c, 'reject', reject.note)}>Reject</button></>}>
           <div className="field"><label htmlFor="rc-note">Reason (shown to the employer)</label><textarea id="rc-note" className="textarea" value={reject.note} onChange={(e) => setReject({ ...reject, note: e.target.value })} placeholder="e.g. GSTIN does not match the company name." /></div>
