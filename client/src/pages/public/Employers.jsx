@@ -13,7 +13,7 @@ import FaqList from '../../components/FaqList';
 import { PageBanner } from '../../components/SiteBanner';
 
 const PROBLEMS = [
-  ['file', 'Hundreds of look-alike resumes', 'Every fresher resume lists the same skills. Reading them all takes days and still tells you little.'],
+  ['file', 'Hundreds of look-alike resumes', 'Most resumes list the same skills. Reading them all takes days and still tells you little.'],
   ['alert', 'Skills nobody has checked', '“Java, SQL, React” on a resume is self-reported. You find out the truth only in the interview.'],
   ['clock', 'Interviews that go nowhere', 'Your team spends hours interviewing candidates who could have been filtered out by a 20-minute test.']
 ];
@@ -61,9 +61,9 @@ export default function Employers() {
   const postTo = user?.role === 'employer' ? '/employer/jobs/new' : '/register?role=employer';
   return (
     <>
-      <Seo title="Hire pre-assessed tech freshers" desc="Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Free to start. Faster, fairer hiring for startups and IT companies in India." jsonLd={FAQ_LD} />
+      <Seo title="Hire pre-assessed talent" desc="Post jobs for freshers or experienced roles and shortlist candidates who have already proved their skills in verified tests. Free to start. Faster, fairer hiring for startups and IT companies in India." jsonLd={FAQ_LD} />
 
-      <PageBanner eyebrow="For companies" title="Hire tech freshers on proven skills, not just resumes" icon="building"
+      <PageBanner eyebrow="For companies" title="Hire freshers and experienced talent on proven skills" icon="building"
         nodes={[['briefcase', 'Post a job'], ['badge', 'Skill test'], ['users', 'Shortlist']]}
         lead="Post a job, set the minimum skill scores you need, and review a shortlist of candidates who have already passed a verified test.">
         <div className="pw-actions">
@@ -87,7 +87,7 @@ export default function Employers() {
         </section>
       )}
 
-      <Section eyebrow="The problem" title="Fresher hiring is slow and full of guesswork">
+      <Section eyebrow="The problem" title="Hiring is slow and full of guesswork">
         <WhyGrid items={PROBLEMS} />
       </Section>
 
@@ -104,7 +104,7 @@ export default function Employers() {
         </ol>
       </Section>
 
-      <Section eyebrow="Features" title="Everything you need to hire freshers">
+      <Section eyebrow="Features" title="Everything you need to hire well">
         <WhyGrid items={FEATURES} />
       </Section>
 

@@ -151,7 +151,7 @@ export default function JobForm({ admin = false }) {
         <div className="main-col">
           <section className="pw-card stack-6">
             <h2 className="pw-h4">Job details</h2>
-            <div className="field"><label htmlFor="j-title">Job title</label><input id="j-title" className="input" required value={f.title} onChange={set('title')} placeholder="e.g. Java Developer — Fresher" /></div>
+            <div className="field"><label htmlFor="j-title">Job title</label><input id="j-title" className="input" required value={f.title} onChange={set('title')} placeholder="e.g. Java Developer" /></div>
             <div className="field">
               <label htmlFor="j-skill">Skills<span className="req" aria-hidden="true">*</span></label>
               <SkillPicker id="j-skill" value={f.skills} suggestions={skillSuggestions} max={15} onChange={(skills) => setF((p) => ({ ...p, skills }))}

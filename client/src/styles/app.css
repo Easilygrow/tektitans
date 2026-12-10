@@ -1617,3 +1617,38 @@ td .status { text-transform: capitalize; }
 @media (max-width: 560px) { .promo-box__input { max-width: none; } .promo-box .pw-btn { flex: 1 1 100%; } }
 .promo-table td { white-space: nowrap; }
 .promo-table .promo-code { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-weight: 700; letter-spacing: .04em; }
+
+/* ---------- Home: Why TekTitans (two panels: job seekers light, companies teal) ---------- */
+.why2__head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-3); max-width: 680px; margin: 0 auto var(--space-10); }
+.why2__head h2 { margin: 0; font-size: clamp(28px, 1.2vw + 20px, 36px); line-height: 1.15; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+.why2__head p:not(.home-eyebrow) { margin: 0; font-size: 17px; line-height: 1.55; color: var(--ink-muted); }
+.why2__head .home-eyebrow::before { content: ''; width: 28px; height: 2px; background: var(--accent); }
+.why2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.why2__panel { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-8); border-radius: 22px; border: 1px solid var(--line); background: var(--surface-raised); box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
+.why2__panel::after { content: ''; position: absolute; right: -80px; top: -80px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(45, 212, 191, .16), transparent 70%); pointer-events: none; }
+.why2__top { display: flex; align-items: center; gap: var(--space-4); }
+.why2__top h3 { margin: 0; font-size: 22px; font-weight: 700; color: var(--ink); }
+.why2__top span:not(.why2__badge) { font-size: 15px; color: var(--ink-muted); }
+.why2__badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--accent); color: var(--on-accent); }
+.why2__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.why2__grid li { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: 14px; background: var(--accent-soft); border: 1px solid transparent; transition: transform .15s, border-color .15s; }
+.why2__grid li:hover { transform: translateY(-2px); border-color: var(--accent); }
+.why2__grid strong { font-size: 16px; color: var(--ink); line-height: 1.3; }
+.why2__grid li > span:last-child { font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
+.why2__ic { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--surface-raised); color: var(--accent); box-shadow: var(--shadow-sm); }
+.why2__cta { align-self: flex-start; margin-top: auto; background: var(--accent); color: var(--on-accent); border: 0; }
+.why2__cta:hover { background: var(--accent-hover); color: var(--on-accent); }
+/* Companies: teal panel, like the hero's skill card */
+.why2__panel--company { border-color: #2b8f76; background: linear-gradient(150deg, #2f8f78, #0f5c4c); box-shadow: 0 18px 44px rgba(15, 92, 76, .28); }
+.why2__panel--company .why2__top h3, .why2__panel--company .why2__grid strong { color: #fff; }
+.why2__panel--company .why2__top span:not(.why2__badge), .why2__panel--company .why2__grid li > span:last-child { color: rgba(255, 255, 255, .82); }
+.why2__panel--company .why2__badge { background: #e7fff5; color: #0b5d4a; }
+.why2__panel--company .why2__grid li { background: rgba(255, 255, 255, .1); }
+.why2__panel--company .why2__grid li:hover { border-color: rgba(255, 255, 255, .45); }
+.why2__panel--company .why2__ic { background: rgba(255, 255, 255, .16); color: #e7fff5; box-shadow: none; }
+.why2__panel--company .why2__cta { background: #fff; color: #0b5d4a; }
+.why2__panel--company .why2__cta:hover { background: #e7fff5; color: #0b5d4a; }
+.pw-root--home[data-theme="dark"] .why2__panel--seeker, .pw-root--home:not([data-theme="light"]) .why2__panel--seeker { border-color: rgba(255, 255, 255, .14); background: linear-gradient(135deg, #2e323d 0%, #171a23 45%, #2c303b 100%); }
+.pw-root--home[data-theme="dark"] .why2__panel--seeker .why2__grid li, .pw-root--home:not([data-theme="light"]) .why2__panel--seeker .why2__grid li { background: rgba(255, 255, 255, .05); }
+@media (max-width: 1000px) { .why2 { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .why2__panel { padding: var(--space-6); } .why2__grid { grid-template-columns: 1fr; } .why2__head { margin-bottom: var(--space-8); } }

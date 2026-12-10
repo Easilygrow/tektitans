@@ -64,16 +64,16 @@ function HeroArt() {
   );
 }
 
-const HOME_DESC = 'Practise free skill tests, earn a verified score and get hired for fresher IT jobs in India. Employers post jobs and shortlist pre-assessed tech freshers.';
+const HOME_DESC = 'Practise free skill tests, earn a verified score and get hired, whether you are a fresher or experienced. Employers post jobs and shortlist pre-assessed candidates.';
 
 // Answers shown on the page and sent to Google as FAQPage data. Keep in step with the product,
 // and with HOME_DESC/FAQS in server/src/routes/prerender.js.
 const FAQS = [
-  ['What is TekTitans?', 'TekTitans is a career platform for tech freshers in India. You learn, practise topic-wise questions, take timed skill tests and apply to fresher jobs with a verified score that employers can see.'],
+  ['What is TekTitans?', 'TekTitans is a job and skill-test platform for everyone in India, from freshers to experienced professionals. You practise topic-wise questions, take timed skill tests and apply to jobs with a verified score that employers can see.'],
   ['Are the skill tests free?', 'Yes. Sign up free and start practising and taking skill tests in Java, JavaScript, Python, SQL and more with the free trial. Longer plans unlock job tests for 6 months or a year.'],
   ['What is a verified skill score?', 'It is the score you earn in a timed TekTitans skill test. It appears on your profile and applications, so recruiters can shortlist you on what you can actually do, not just your resume.'],
-  ['What kind of jobs are listed?', 'Fresher and early-career tech roles such as frontend and backend developer, data analyst, QA and testing, from companies hiring across India and remotely.'],
-  ['Can I apply with no work experience?', 'Yes. TekTitans is built for freshers. Many jobs need no experience, and a strong verified score helps you stand out.'],
+  ['What kind of jobs are listed?', 'Jobs for every experience level, from fresher roles to senior positions, in development, testing, data, sales, marketing and more, from companies hiring across India and remotely.'],
+  ['Is TekTitans only for freshers?', 'No. TekTitans is for everyone: freshers with no work experience and experienced professionals. Each job shows the experience it needs, and a strong verified score helps you stand out at any level.'],
   ['How do employers hire on TekTitans?', 'Employers post a job, choose the skills it needs and shortlist candidates who have already passed the relevant tests. Posting a job is free.']
 ];
 
@@ -106,7 +106,7 @@ export default function Landing() {
       <section className="home-hero">
         <div className="pw-container home-hero__grid">
           <div className="home-hero__text">
-            <h1><span>Skill Tests &amp; </span><span>IT Jobs for </span><span>Tech Freshers.</span></h1>
+            <h1><span>Skill Tests &amp; </span><span>Jobs for Every </span><span>Career Stage.</span></h1>
             <p>From practice to offer in 4 simple steps. Prove your skills, get noticed and land the job.</p>
             <div className="home-hero__actions">
               <Link className="pw-btn pw-btn--primary pw-btn--lg home-btn" to={isCandidate ? '/candidate/tests' : '/register'}>Start Learning<Icon name="arrowRight" size={18} /></Link>
@@ -165,9 +165,9 @@ export default function Landing() {
       <section className="home-sec" id="jobs">
         <div className="pw-container home-split">
           <div className="home-intro">
-            <p className="home-eyebrow">Jobs • Fresher</p>
-            <h2>Fresher roles open now</h2>
-            <p>Kickstart your career with top companies.</p>
+            <p className="home-eyebrow">Latest jobs</p>
+            <h2>Roles open now</h2>
+            <p>For freshers and experienced professionals.</p>
             <Link className="pw-btn home-btn home-btn--line" to="/jobs">View All Jobs<Icon name="arrowRight" size={18} /></Link>
           </div>
           <div>
@@ -181,20 +181,27 @@ export default function Landing() {
 
       {/* ---------- why choose us ---------- */}
       <section className="home-sec" id="why">
-        <div className="pw-container home-split">
-          <div className="home-intro">
+        <div className="pw-container">
+          <div className="why2__head">
             <p className="home-eyebrow">Why choose us</p>
             <h2>Why TekTitans</h2>
-            <p>Skills first, for both sides of hiring.</p>
+            <p>Skills first, for job seekers and companies alike. Freshers or experienced, everyone gets judged on what they can do.</p>
           </div>
-          <div className="home-why">
-            {[['user', 'For freshers', WHY_CANDIDATE, isCandidate ? '/candidate/tests' : '/register', 'Take a free test'],
-              ['building', 'For companies', WHY_COMPANY.slice(0, 4), '/employers', 'See how hiring works']].map(([icon, title, items, to, cta]) => (
-              <div key={title} className="home-why__col">
-                <h3><Icon name={icon} size={22} />{title}</h3>
-                <ul>{items.map(([, t, d]) => <li key={t}><Icon name="check" size={18} /><div><strong>{t}</strong><span>{d}</span></div></li>)}</ul>
-                <Link className="pw-btn pw-btn--secondary home-btn" to={to}>{cta}<Icon name="arrowRight" size={18} /></Link>
-              </div>
+          <div className="why2">
+            {[['seeker', 'user', 'For job seekers', 'Freshers and experienced professionals', WHY_CANDIDATE, isCandidate ? '/candidate/tests' : '/register', 'Take a free test'],
+              ['company', 'building', 'For companies', 'Hire at any level, on proven skills', WHY_COMPANY.slice(0, 4), '/employers', 'See how hiring works']].map(([key, icon, title, sub, items, to, cta]) => (
+              <article key={key} className={`why2__panel why2__panel--${key}`}>
+                <header className="why2__top">
+                  <span className="why2__badge"><Icon name={icon} size={24} /></span>
+                  <div><h3>{title}</h3><span>{sub}</span></div>
+                </header>
+                <ul className="why2__grid">
+                  {items.map(([ic, t, d]) => (
+                    <li key={t}><span className="why2__ic"><Icon name={ic} size={20} /></span><strong>{t}</strong><span>{d}</span></li>
+                  ))}
+                </ul>
+                <Link className="pw-btn why2__cta" to={to}>{cta}<Icon name="arrowRight" size={18} /></Link>
+              </article>
             ))}
           </div>
         </div>
@@ -206,7 +213,7 @@ export default function Landing() {
           <div className="home-cta">
             <Trophy />
             <div className="home-cta__text">
-              <h2>Shortlist freshers who have already proved their skills.</h2>
+              <h2>Shortlist candidates who have already proved their skills.</h2>
               <p>Get access to talent who has mastered the skills and is ready to contribute.</p>
             </div>
             <div className="home-cta__actions">

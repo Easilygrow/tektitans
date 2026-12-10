@@ -53,10 +53,10 @@ export default function JobSearch() {
     <section className="pw-section" style={{ paddingTop: 'var(--space-10)' }}>
       {/* Every search/filter combination points Google at /jobs, so they are not indexed as duplicates. */}
       <Seo path="/jobs"
-        title={p.q ? `${p.q} jobs for freshers` : 'Fresher tech jobs'}
-        desc={`${p.q ? `${p.q} jobs` : 'Latest tech jobs'} for freshers and 0–2 years experience${p.location ? ` in ${p.location}` : ' across India'}. Apply with a verified skill score on TekTitans.`} />
+        title={p.q ? `${p.q} jobs` : 'Jobs for freshers and experienced professionals'}
+        desc={`${p.q ? `${p.q} jobs` : 'Latest jobs'} for freshers and experienced professionals${p.location ? ` in ${p.location}` : ' across India'}. Apply with a verified skill score on TekTitans.`} />
       <div className="pw-container stack-6">
-        <div className="stack-2"><h1 className="pw-h2">Jobs for tech freshers</h1><p className="pw-support">{data ? `${data.total} ${data.total === 1 ? 'job' : 'jobs'} found` : 'Searching…'}</p></div>
+        <div className="stack-2"><h1 className="pw-h2">Find your next job</h1><p className="pw-support">{data ? `${data.total} ${data.total === 1 ? 'job' : 'jobs'} found` : 'Searching…'}</p></div>
         <div className="js-searchrow">
           <SearchBar key={`${p.q}|${p.location}|${p.experience}`} initial={p} locations={meta.data?.locations || []} onSearch={(s) => update(s)} />
           {/* Phones only: filters live in a bottom sheet opened by this button. */}

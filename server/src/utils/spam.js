@@ -8,7 +8,7 @@ const PATTERNS = [
 function spamCheck(job) {
   const text = [job.title, job.description, job.eligibility, job.hiringProcess].filter(Boolean).join(' ');
   if (PATTERNS.some((p) => p.test(text))) return true;
-  if (job.ctcMax && job.ctcMax > 5000000) return true; // > 50 LPA for a fresher role
+  if (job.ctcMax && job.ctcMax > 5000000) return true; // > 50 LPA: unusual, worth a review
   return false;
 }
 

@@ -8,9 +8,9 @@ export default function Blog() {
     <>
     <PageBanner eyebrow="Blog" title="Interview prep and career tips" icon="book"
       nodes={[['code', 'Interview Q&A'], ['rocket', 'Career plans'], ['building', 'Hiring guides']]}
-      lead="Practical guides for tech freshers, and hiring guides for companies." />
+      lead="Practical guides for job seekers, and hiring guides for companies." />
     <section className="pw-section">
-      <Seo title="Blog: interview questions and career tips for tech freshers" desc="Interview questions with answers, career plans for freshers and hiring guides for companies, from the TekTitans team."
+      <Seo title="Blog: interview questions and career tips" desc="Interview questions with answers, career plans for job seekers and hiring guides for companies, from the TekTitans team."
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Blog', name: 'TekTitans Blog', url: `${SITE_URL}/blog` }} />
       <div className="pw-container pw-section-inner">
         <div className="pw-grid pw-grid--2">

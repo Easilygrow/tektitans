@@ -72,12 +72,12 @@ export default function Auth({ mode }) {
 
   return (
     <div className="auth-wrap">
-      <Seo title={isLogin ? 'Log in' : 'Create your account'} desc={isLogin ? 'Log in to TekTitans.' : 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.'} noindex={isLogin} />
+      <Seo title={isLogin ? 'Log in' : 'Create your account'} desc={isLogin ? 'Log in to TekTitans.' : 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed candidates.'} noindex={isLogin} />
       <div className="pw-card auth-card" style={{ gap: 'var(--space-6)' }}>
         {pending ? <CheckYourEmail email={pending.email} message={pending.message} /> : <>
         <div className="stack-2">
           <h1 className="pw-h3">{isLogin ? 'Log in' : 'Create your account'}</h1>
-          <p className="pw-support">{isLogin ? 'Welcome back. Pick how you use the portal.' : role === 'candidate' ? 'Free for candidates. Get your verified skill score.' : 'Post jobs and shortlist pre-assessed freshers.'}</p>
+          <p className="pw-support">{isLogin ? 'Welcome back. Pick how you use the portal.' : role === 'candidate' ? 'Free for candidates. Get your verified skill score.' : 'Post jobs and shortlist pre-assessed candidates.'}</p>
         </div>
         <div className="segmented" role="group" aria-label="Account type">
           <button type="button" aria-pressed={role === 'candidate'} onClick={() => setRole('candidate')}>Candidate</button>

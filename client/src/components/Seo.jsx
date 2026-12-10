@@ -5,9 +5,9 @@ import { useLocation } from 'react-router-dom';
 // Set VITE_SITE_URL (e.g. https://tektitans.in) in client/.env for production; otherwise the current origin is used.
 export const SITE_NAME = 'TekTitans';
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
-const DEFAULT_DESC = 'TekTitans helps tech freshers practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates.';
+const DEFAULT_DESC = 'TekTitans helps freshers and experienced professionals practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates.';
 const DEFAULT_IMAGE = '/og-image.png';
-export const HOME_TITLE = `${SITE_NAME} – Skill Tests & IT Jobs for Freshers in India`;
+export const HOME_TITLE = `${SITE_NAME} – Skill Tests & Jobs for Freshers and Experienced Professionals`;
 
 /**
  * title     page title, shown as "<title> | TekTitans" (the home page passes none)

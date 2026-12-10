@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { track } from '../analytics';
 
 const TOPICS = [['company', 'I want to hire (company)'], ['candidate', 'I am a candidate'], ['billing', 'Payment or refund'], ['other', 'Something else']];
-const HIRING = ['1–2 freshers', '3–10 freshers', '11–50 freshers', '50+ freshers', 'Not sure yet'];
+const HIRING = ['1–2 people', '3–10 people', '11–50 people', '50+ people', 'Not sure yet'];
 
 /**
  * Sends to POST /api/contact.
@@ -52,7 +52,7 @@ export default function ContactForm({ lead = false, idPrefix = 'ct' }) {
         <div className="field"><label htmlFor={id('phone')}>Phone {!lead && <span className="hint">(optional)</span>}</label><input id={id('phone')} className="input" type="tel" autoComplete="tel" maxLength={20} required={lead} value={f.phone} onChange={set('phone')} /></div>
         {isCompany && <div className="field"><label htmlFor={id('company')}>Company</label><input id={id('company')} className="input" autoComplete="organization" maxLength={120} required={lead} value={f.company} onChange={set('company')} /></div>}
       </div>
-      {lead && <div className="field"><label htmlFor={id('hiring')}>How many freshers do you plan to hire in the next 6 months?</label>
+      {lead && <div className="field"><label htmlFor={id('hiring')}>How many people do you plan to hire in the next 6 months?</label>
         <select id={id('hiring')} className="select" value={f.hiring} onChange={set('hiring')}><option value="">Select</option>{HIRING.map((h) => <option key={h} value={h}>{h}</option>)}</select></div>}
       <div className="field"><label htmlFor={id('msg')}>{lead ? 'Roles you are hiring for' : 'Message'}</label><textarea id={id('msg')} className="textarea" rows={lead ? 3 : 5} maxLength={3000} required value={f.message} onChange={set('message')}
         placeholder={isCompany ? 'e.g. Java developer, QA tester, React developer' : 'How can we help?'} /></div>

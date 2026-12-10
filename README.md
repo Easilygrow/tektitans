@@ -1,6 +1,6 @@
 # TekTitans
 
-Skill tests, verified scores and fresher tech jobs. `client/` is the React app (Vite), `server/` is the Express + MongoDB API.
+Skill tests, verified scores and jobs for freshers and experienced professionals. `client/` is the React app (Vite), `server/` is the Express + MongoDB API.
 
 ## SEO pages
 
