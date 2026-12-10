@@ -98,21 +98,26 @@ function shuffleOptions(q) {
   return { ...q, options: order.map((i) => q.options[i]), correctIndex: order.indexOf(q.correctIndex) };
 }
 
+// Asks AI for questions on one skill, keeps those that pass the answer check, and saves them as AiQuestions.
+async function makeQuestions({ skill, topic = '', topics = [], level = 'mixed', size, min, existing = [], createdBy }) {
+  const drafts = await generateQuestions({ skill, topic, topics: topic ? [] : topics, difficulty: level, count: askFor(size), existing, effort: 'low' });
+  const usable = drafts.filter((q) => q.options.length === 4 && new Set(q.options.map(keyOf)).size === 4);
+  const good = usable.length ? (await checkAnswers(skill, usable)).slice(0, size) : [];
+  if (good.length < min) throw new HttpError(502, `only ${good.length} of ${drafts.length} questions passed the answer check`);
+  return AiQuestion.insertMany(good.map((q) => ({
+    ...shuffleOptions(q), skill, topic: topic || q.topic, difficulty: level === 'mixed' ? q.difficulty : level, type: 'single', createdBy
+  })));
+}
+
 // Writes the questions for one waiting test. Runs after the request has been answered, as it can take a minute.
 async function writeTest(test, subject, { size, min }) {
   try {
     const before = await AiTest.find({ candidate: test.candidate, skill: test.skill, _id: { $ne: test._id } }).sort({ createdAt: -1 }).limit(6).select('questions').lean();
     const seen = await AiQuestion.find({ _id: { $in: before.flatMap((t) => t.questions || []) } }).select('text').lean();
-    const drafts = await generateQuestions({
-      skill: test.skill, topic: test.topic || '', topics: test.topic ? [] : subject.topics, difficulty: test.level || 'mixed',
-      count: askFor(size), existing: seen.map((q) => q.text.slice(0, 200)), effort: 'low'
+    const docs = await makeQuestions({
+      skill: test.skill, topic: test.topic || '', topics: subject.topics, level: test.level || 'mixed',
+      size, min, existing: seen.map((q) => q.text.slice(0, 200)), createdBy: test.candidate
     });
-    const usable = drafts.filter((q) => q.options.length === 4 && new Set(q.options.map(keyOf)).size === 4);
-    const good = usable.length ? (await checkAnswers(test.skill, usable)).slice(0, size) : [];
-    if (good.length < min) throw new HttpError(502, `only ${good.length} of ${drafts.length} questions passed the answer check`);
-    const docs = await AiQuestion.insertMany(good.map((q) => ({
-      ...shuffleOptions(q), skill: test.skill, topic: test.topic || q.topic, difficulty: test.level || q.difficulty, type: 'single', createdBy: test.candidate
-    })));
     await AiTest.updateOne({ _id: test._id, status: 'preparing' }, { status: 'ready', questions: docs.map((d) => d._id) });
   } catch (e) {
     noteError(`${test.skill}${test.topic ? ` > ${test.topic}` : ''}`, e);
@@ -155,4 +160,4 @@ async function takeTest(candidate, subject, { topic = null, level = null }, limi
   return { preparing: true };
 }
 
-module.exports = { getCatalog, findSubject, mergeCatalog, shuffleOptions, takeTest, ensureSubjects, ensuringNow };
+module.exports = { getCatalog, findSubject, mergeCatalog, shuffleOptions, takeTest, ensureSubjects, ensuringNow, makeQuestions };

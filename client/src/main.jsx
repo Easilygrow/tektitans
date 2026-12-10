@@ -62,9 +62,6 @@ const employerNav = [
   { to: '/employer/jobs', label: 'Jobs', icon: 'briefcase', key: 'jobs' },
   { to: '/employer/jobs/new', label: 'Post a job', icon: 'plus', key: 'post', hidden: true },
   { to: '/employer/candidates', label: 'Candidate search', icon: 'search', key: 'candidates' },
-  { to: '/employer/subjects', label: 'Subjects', icon: 'book', key: 'subjects', group: 'Question Bank', groupIcon: 'list' },
-  { to: '/employer/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },
-  { to: '/employer/questions', label: 'Questions', icon: 'list', key: 'questions', group: 'Question Bank', groupIcon: 'list' },
   { to: '/employer/users', label: 'Manage Users', icon: 'users', key: 'users' },
   { to: '/employer/company', label: 'Company profile', icon: 'building', key: 'company', hidden: true } // opened from the top-right menu
 ];
@@ -72,10 +69,7 @@ const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: 'chart', end: true, key: 'dashboard' },
   { to: '/admin/jobs', label: 'Job approvals', icon: 'briefcase', key: 'jobs' },
   { to: '/admin/companies', label: 'Employer verification', icon: 'shield', key: 'companies' },
-  { to: '/admin/subjects', label: 'Subjects', icon: 'book', key: 'subjects', group: 'Question Bank', groupIcon: 'list' },
-  { to: '/admin/topics', label: 'Topics', icon: 'layers', key: 'topics', group: 'Question Bank', groupIcon: 'list' },
-  { to: '/admin/questions', label: 'Questions', icon: 'list', key: 'questions', group: 'Question Bank', groupIcon: 'list' },
-  { to: '/admin/skills', label: 'Verified skills', icon: 'badge', key: 'skills', group: 'Question Bank', groupIcon: 'list' },
+  { to: '/admin/skills', label: 'Verified skills', icon: 'badge', key: 'skills' },
   { to: '/admin/plans', label: 'Plans & pricing', icon: 'rupee', key: 'plans' },
   { to: '/admin/users', label: 'Manage Users', icon: 'users', key: 'users', group: 'Users' },
   { to: '/admin/roles', label: 'Roles', icon: 'key', key: 'roles', ownerOnly: true, group: 'Users' }

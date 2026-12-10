@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import { useApi } from '../../api/hooks';
 import JobCard from '../../components/JobCard';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
-import JobTestBuilder, { blockReady, blocksToBody, blocksToForm, emptyBlock } from '../../components/JobTestBuilder';
+import AiJobTest, { MAX_AI_SKILLS, emptyAiTest } from '../../components/AiJobTest';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
 import { DEFAULT_SELECTION, SELECTION_STEPS } from '../../utils';
 
@@ -15,7 +15,7 @@ import { isPlanActive, subscriptionOf } from '../../components/Layouts';
 
 const EMPTY = {
   title: '', description: '', skills: [], location: '', workMode: 'onsite', ctcMin: '', ctcMax: '', experienceMin: 0, experienceMax: 1,
-  openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', testBlocks: [], testCutoff: 60, testMinutes: 20, testAutoReject: false,
+  openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', aiTest: emptyAiTest(), testCutoff: 60, testMinutes: 20, testAutoReject: false,
   employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: DEFAULT_SELECTION, rejectStep: false
 };
 // These lists are edited as one-item-per-line text; the server splits them. The selection process is a checkbox list.
@@ -76,7 +76,9 @@ export default function JobForm({ admin = false }) {
         // Older jobs have no applyMode: a "screening test" meant test before applying.
         applyMode: j.applyMode || (j.screening === 'test' && j.minScores?.length ? 'test' : 'direct'),
         applyUrl: j.applyUrl || '',
-        testBlocks: j.testBlocks?.length ? blocksToForm(j.testBlocks) : (j.applyMode === 'test' ? [emptyBlock()] : []),
+        // Older jobs used questions picked from the bank; they switch to an AI test when edited.
+        aiTest: j.aiTest?.skills?.length ? { skills: j.aiTest.skills, level: j.aiTest.level || 'mixed', perSkill: j.aiTest.perSkill || 10 } : emptyAiTest(j.skills || []),
+        aiStatus: j.aiTest?.skills?.length ? j.aiTest.status : null,
         testCutoff: j.testCutoff ?? 60,
         testMinutes: j.testMinutes ?? 20,
         testAutoReject: !!j.testAutoReject
@@ -108,11 +110,8 @@ export default function JobForm({ admin = false }) {
     if (f.applyMode === 'test') {
       const mins = Number(f.testMinutes);
       if (!Number.isInteger(mins) || mins < 1 || mins > 180) { setError(new Error('Set the test time in whole minutes, from 1 to 180')); window.scrollTo(0, 0); return; }
-      const n = f.testBlocks.findIndex((b) => !blockReady(b) || !b.questions.length);
-      if (!f.testBlocks.length || n >= 0) {
-        const msg = !f.testBlocks.length ? 'Add at least one test' : !blockReady(f.testBlocks[n]) ? `Test ${n + 1}: choose a subject, topic and severity` : `Test ${n + 1}: add at least one question`;
-        setError(new Error(msg)); window.scrollTo(0, 0); return;
-      }
+      if (!f.aiTest.skills.length) { setError(new Error('Job test: choose at least one skill')); window.scrollTo(0, 0); return; }
+      if (f.aiTest.skills.length * f.aiTest.perSkill > 60) { setError(new Error('Job test: at most 60 questions in all. Choose fewer skills or fewer questions per skill.')); window.scrollTo(0, 0); return; }
     }
     setBusy(true);
     try {
@@ -122,7 +121,8 @@ export default function JobForm({ admin = false }) {
         ctcMin: fromLakh(f.ctcMin), ctcMax: fromLakh(f.ctcMax),
         minScores: f.applyMode !== 'direct' ? [] : f.minScores.filter((m) => m.skill).map((m) => ({ skill: m.skill, score: Number(m.score) })),
         applyUrl: f.applyMode === 'external' ? f.applyUrl.trim() : '',
-        testBlocks: isTestMode ? blocksToBody(f.testBlocks) : [],
+        aiTest: isTestMode ? f.aiTest : undefined,
+        testBlocks: undefined, aiStatus: undefined,
         testCutoff: isTestMode ? f.testCutoff : '',
         testMinutes: isTestMode ? Number(f.testMinutes) : '',
         testAutoReject: isTestMode && f.testAutoReject
@@ -232,7 +232,7 @@ export default function JobForm({ admin = false }) {
                 return (
                 <label key={v} className={`apply-method ${f.applyMode === v ? 'is-active' : ''} ${locked ? 'is-locked' : ''}`} data-tip={locked ? TEST_PLAN_TIP : undefined} tabIndex={locked ? 0 : undefined}>
                   <input type="radio" name="applyMode" value={v} checked={f.applyMode === v} disabled={locked} aria-describedby={locked ? 'test-plan-note' : undefined}
-                    onChange={() => setF({ ...f, applyMode: v, testBlocks: v === 'test' && !f.testBlocks.length ? [emptyBlock()] : f.testBlocks })} />
+                    onChange={() => setF({ ...f, applyMode: v, aiTest: v === 'test' && !f.aiTest.skills.length ? emptyAiTest(f.skills) : f.aiTest })} />
                   <span className="apply-method__icon"><Icon name={icon} size={20} /></span>
                   <strong>{l}{locked && <span className="plan-lock"><Icon name="star" size={13} />Plan needed</span>}</strong><span id={locked ? 'test-plan-note' : undefined}>{locked ? TEST_PLAN_TIP + '.' : d}</span>
                 </label>
@@ -250,9 +250,10 @@ export default function JobForm({ admin = false }) {
               <div className="stack-4">
                 <div className="stack-2">
                   <strong style={{ fontSize: 15 }}>Job test</strong>
-                  <p className="pw-support" style={{ fontSize: 14 }}>Choose a subject, topic and severity, then add questions from the question bank. Use “Add test” to add questions from another subject. Candidates take all of them as one timed test; the application is sent when they submit.</p>
+                  <p className="pw-support" style={{ fontSize: 14 }}>Choose up to {MAX_AI_SKILLS} skills. After you save, AI writes the questions, just like the candidate skill tests. Candidates take them as one timed test; the application is sent when they submit.</p>
                 </div>
-                <JobTestBuilder blocks={f.testBlocks} onChange={(testBlocks) => setF((p) => ({ ...p, testBlocks }))}
+                <AiJobTest value={f.aiTest} onChange={(aiTest) => setF((p) => ({ ...p, aiTest }))} status={f.aiStatus}
+                  suggestions={[...new Set([...f.skills, ...(meta.data?.testSkills || [])])]}
                   cutoff={f.testCutoff} onCutoff={(testCutoff) => setF((p) => ({ ...p, testCutoff }))}
                   minutes={f.testMinutes} onMinutes={(testMinutes) => setF((p) => ({ ...p, testMinutes }))}
                   autoReject={f.testAutoReject} onAutoReject={(testAutoReject) => setF((p) => ({ ...p, testAutoReject }))} />

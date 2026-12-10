@@ -2,6 +2,7 @@ const router = require('express').Router();
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
+const { nextAiTest, prepareJobTest } = require('../utils/jobAiTest');
 const mongoose = require('mongoose');
 const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, CompanyDoc, APP_STATUSES } = require('../models');
 const { listPlans, shape: planShape } = require('../utils/plans');
@@ -105,7 +106,9 @@ router.post('/jobs', ah(async (req, res) => {
   await checkJobTest(data);
   const company = await portalCompany();
   // Admin posts skip review and go live straight away.
+  if (data.aiTest) data.aiTest = nextAiTest(data.aiTest, null);
   const job = await Job.create({ ...data, company: company._id, postedBy: req.user._id, status: 'approved', spamFlag: false });
+  if (job.aiTest && job.aiTest.status === 'preparing') prepareJobTest(job._id).catch(() => {});
   res.status(201).json({ job });
 }));
 

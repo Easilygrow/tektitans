@@ -7,6 +7,7 @@ const { readCompanyDoc, DOC_KINDS } = require('../utils/resume');
 const { ah, HttpError, pick, escapeRegex, isEmail } = require('../utils/http');
 const { isLimited } = require('../utils/access');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
+const { nextAiTest, prepareJobTest } = require('../utils/jobAiTest');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { notifyStatus } = require('../utils/notify');
 const { guard, employerRules } = require('../utils/access');
@@ -134,7 +135,9 @@ router.post('/jobs', ah(async (req, res) => {
   await checkJobTest(data, questionScope(req.user));
   // Jobs go live immediately; only spam-flagged jobs wait for admin review.
   const spamFlag = spamCheck(data);
+  if (data.aiTest) data.aiTest = nextAiTest(data.aiTest, null);
   const job = await Job.create({ ...data, company: req.user.company, postedBy: req.user._id, status: spamFlag ? 'pending' : 'approved', spamFlag });
+  if (job.aiTest && job.aiTest.status === 'preparing') prepareJobTest(job._id).catch(() => {});
   res.status(201).json({ job });
 }));
 
@@ -145,12 +148,14 @@ router.put('/jobs/:id', ah(async (req, res) => {
   if (job.status === 'closed') throw new HttpError(400, 'Reopen is not supported: post a new job instead');
   const data = readJobBody(req.body, await jobOpts(req));
   await checkJobTest(data, questionScope(req.user));
+  if (data.aiTest) { const next = nextAiTest(data.aiTest, job.aiTest); if (next) data.aiTest = next; else delete data.aiTest; }
   Object.assign(job, data);
   // Edits stay live unless the spam check flags them; rejected jobs go back to admin review.
   job.spamFlag = spamCheck(job);
   job.status = job.spamFlag || job.status === 'rejected' ? 'pending' : 'approved';
   job.reviewNote = undefined;
   await job.save();
+  if (job.aiTest && job.aiTest.status === 'preparing') prepareJobTest(job._id).catch(() => {});
   res.json({ job });
 }));
 
