@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { needsPlan } from '../../components/Layouts';
 import { INDIA_CITIES as CITIES, INDIA_STATES as STATES } from '../../data/indiaCities';
 
-const FIELDS = ['name', 'website', 'gstNumber', 'industry', 'size', 'type', 'country', 'state', 'city', 'pinCode', 'address', 'about'];
+const FIELDS = ['name', 'website', 'gstNumber', 'industry', 'size', 'type', 'typeOther', 'country', 'state', 'city', 'pinCode', 'address', 'about'];
 // Keep in step with DOC_KINDS in server/src/utils/resume.js.
 const DOC_KINDS = ['GST certificate', 'Certificate of incorporation', 'Udyam / MSME certificate', 'Shop & establishment licence', 'Other registration proof'];
 const DOC_MAX = 5 * 1024 * 1024;
@@ -23,6 +23,7 @@ function check(f, hasDoc) {
   need('website', 'Enter the website');
   need('gstNumber', 'Enter the GSTIN');
   need('type', 'Select the company type');
+  if (f.type === 'other') need('typeOther', 'Type your company type');
   need('industry', 'Enter the industry');
   need('size', 'Select the team size');
   need('country', 'Select a country');
@@ -112,7 +113,8 @@ export default function CompanyProfile() {
     }
     setBusy(true);
     try {
-      const body = Object.fromEntries(FIELDS.map((k) => [k, String(f[k]).trim()]));
+      const body = Object.fromEntries(FIELDS.map((k) => [k, String(f[k] ?? '').trim()]));
+      if (body.type !== 'other') delete body.typeOther;
       body.gstNumber = body.gstNumber.toUpperCase();
       body.logo = logo; // '' removes it
       await api('/employer/company', { method: 'PUT', body }); toast('Company profile saved');
@@ -148,7 +150,8 @@ export default function CompanyProfile() {
           <Field id="c-name" label="Company name" error={errors.name}><input id="c-name" className="input" value={f.name} onChange={set('name')} {...errProps('c-name', errors.name)} /></Field>
           <Field id="c-web" label="Website" error={errors.website}><input id="c-web" className="input" type="url" value={f.website} onChange={set('website')} placeholder="https://" {...errProps('c-web', errors.website)} /></Field>
           <Field id="c-gst" label="GSTIN" error={errors.gstNumber} hint="Used only to verify your company."><input id="c-gst" className="input" maxLength={15} value={f.gstNumber} onChange={(e) => { setF({ ...f, gstNumber: e.target.value.toUpperCase().replace(/\s/g, '') }); setErrors({ ...errors, gstNumber: undefined }); }} placeholder="15-character GSTIN" {...errProps('c-gst', errors.gstNumber)} /></Field>
-          <Field id="c-type" label="Company type" error={errors.type}><select id="c-type" className="select" value={f.type} onChange={set('type')} {...errProps('c-type', errors.type)}><option value="">Select</option><option value="startup">Startup</option><option value="product">Product</option><option value="service">IT services</option><option value="mnc">MNC</option><option value="other">Other</option></select></Field>
+          <Field id="c-type" label="Company type" error={errors.type}><select id="c-type" className="select" value={f.type} onChange={set('type')} {...errProps('c-type', errors.type)}><option value="">Select</option><option value="startup">Startup</option><option value="product">Product</option><option value="service">IT services</option><option value="mnc">MNC</option><option value="other">Other</option></select>
+            {f.type === 'other' && <><input id="c-type-other" className="input" style={{ marginTop: 'var(--space-2)' }} aria-label="Type your company type" maxLength={60} value={f.typeOther} onChange={set('typeOther')} placeholder="e.g. NGO, Consultancy, Agency" autoFocus {...errProps('c-type-other', errors.typeOther)} />{errors.typeOther && <span className="field-error" id="c-type-other-err" role="alert">{errors.typeOther}</span>}</>}</Field>
           <Field id="c-ind" label="Industry" error={errors.industry}><input id="c-ind" className="input" value={f.industry} onChange={set('industry')} placeholder="e.g. IT services, Fintech, Retail" {...errProps('c-ind', errors.industry)} /></Field>
           <Field id="c-size" label="Team size" error={errors.size}><select id="c-size" className="select" value={f.size} onChange={set('size')} {...errProps('c-size', errors.size)}><option value="">Select</option>{['1-10', '11-50', '51-200', '201-1000', '1000+'].map((s) => <option key={s} value={s}>{s}</option>)}</select></Field>
         </div>

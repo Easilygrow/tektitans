@@ -45,8 +45,12 @@ test('with a document, PIN code must be 6 digits; then it saves', async () => {
   assert.equal(company.document.kind, 'GST certificate');
   assert.equal(docs.length, 1);
   assert.equal((await put({ ...FULL, pinCode: '4110' })).status, 400);
+  assert.equal((await put({ ...FULL, type: 'other' })).status, 400, '"Other" needs its text');
+  assert.equal((await put({ ...FULL, type: 'other', typeOther: 'NGO' })).status, 200);
+  assert.equal(company.typeOther, 'NGO');
   const ok = await put(FULL);
   assert.equal(ok.status, 200);
+  assert.equal(company.typeOther, undefined, 'cleared when another type is chosen');
   assert.equal(company.pinCode, '411001');
   assert.equal(company.address, '12 MG Road');
 });

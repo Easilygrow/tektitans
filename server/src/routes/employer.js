@@ -68,8 +68,8 @@ const COMPANY_REQUIRED = [['name', 'Company name'], ['website', 'Website'], ['gs
 
 router.put('/company', ah(async (req, res) => {
   const company = await myCompany(req);
-  const data = pick(req.body || {}, ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'state', 'country', 'pinCode', 'address', 'about', 'type', 'logo']);
-  for (const k of ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'state', 'country', 'pinCode', 'address', 'about', 'type']) if (data[k] !== undefined) data[k] = String(data[k]).trim();
+  const data = pick(req.body || {}, ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'state', 'country', 'pinCode', 'address', 'about', 'type', 'typeOther', 'logo']);
+  for (const k of ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'state', 'country', 'pinCode', 'address', 'about', 'type', 'typeOther']) if (data[k] !== undefined) data[k] = String(data[k]).trim();
   if (data.logo !== undefined) {
     data.logo = String(data.logo || '') || undefined; // empty string removes the logo
     if (data.logo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.logo) || data.logo.length > 300000)) throw new HttpError(400, 'Logo must be a JPEG, PNG or WEBP image under 200 KB');
@@ -77,6 +77,9 @@ router.put('/company', ah(async (req, res) => {
   const next = { ...company.toObject(), ...data };
   const missing = COMPANY_REQUIRED.filter(([k]) => !String(next[k] ?? '').trim()).map(([, label]) => label);
   if (missing.length) throw new HttpError(400, `Fill in: ${missing.join(', ')}`, { missing });
+  if (next.type === 'other' && !String(next.typeOther || '').trim()) throw new HttpError(400, 'Fill in: Company type (other)', { missing: ['Company type (other)'] });
+  if (data.type && data.type !== 'other') data.typeOther = undefined;
+  if (data.typeOther) data.typeOther = data.typeOther.slice(0, 60);
   if (!(company.document && company.document.name)) throw new HttpError(400, 'Upload a business document (for example your GST certificate)', { missing: ['Business document'] });
   if (data.gstNumber !== undefined) data.gstNumber = data.gstNumber.toUpperCase();
   if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(next.gstNumber).toUpperCase())) throw new HttpError(400, 'Enter a valid 15-character GSTIN');

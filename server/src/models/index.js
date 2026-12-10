@@ -169,6 +169,7 @@ const companySchema = new Schema(
     address: String,
     about: String,
     type: { type: String, enum: ['startup', 'product', 'service', 'mnc', 'other'], default: 'other' },
+    typeOther: String, // what "Other" means, typed by the company
     // Business proof (GST certificate, incorporation certificate, etc.). The file is in CompanyDoc.
     document: { name: String, mime: String, size: Number, kind: String, uploadedAt: Date },
     logo: { type: String, select: false }, // data:image/...;base64 — served by GET /api/meta/jobs/:id/logo
