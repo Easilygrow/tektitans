@@ -32,6 +32,9 @@ jobs:
         working-directory: client
         run: |
           echo "VITE_SITE_URL=https://tektitans.in" > .env.production
+          # Google Analytics 4 measurement ID (public, it is in every page). Property "TekTitans", stream "TekTitans Website".
+          # A repository variable GA_MEASUREMENT_ID overrides it.
+          echo "VITE_GA_ID=${{ vars.GA_MEASUREMENT_ID || 'G-JGFEQXS7KM' }}" >> .env.production
           npm ci
           npm run build
 

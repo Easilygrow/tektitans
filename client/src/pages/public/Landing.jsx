@@ -4,6 +4,7 @@ import { useApi } from '../../api/hooks';
 import { useAuth } from '../../api/auth';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner } from '../../components/ui';
+import { BUSINESS, SOCIAL } from '../../data/business';
 
 const STEPS = [
   ['book', 'Learn', 'Pick a skill for the role you want'],
@@ -74,7 +75,8 @@ function Trophy() {
 
 // Tells Google the site's name and logo (shown beside search results).
 const HOME_LD = [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo.png` },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo.png`, email: BUSINESS.email, sameAs: Object.values(SOCIAL),
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: BUSINESS.email, areaServed: 'IN', availableLanguage: ['en', 'hi'], ...(BUSINESS.phone && { telephone: BUSINESS.phone }) } },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL }
 ];
 

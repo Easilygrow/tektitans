@@ -15,6 +15,7 @@ already in the HTML (`server/src/routes/prerender.js`):
 | `/jobs` | Latest 50 live jobs with links |
 | `/jobs/<slug>-<id>` | Job title, company, details, `JobPosting` JSON-LD. Old `/jobs/<id>` links get a 301 to the keyword URL; missing jobs return 404 |
 | `/practice`, `/employers`, `/register` | Page copy |
+| `/about`, `/contact`, `/privacy`, `/terms`, `/refund-policy` | Short summary of the page (full text is in `client/src/pages/info`) |
 
 Job URLs look like `/jobs/react-developer-acme-noida-6b13cc84bfe74919800dba2d`.
 `jobPath()` in `client/src/utils.js` and `server/src/utils/seo.js` must build the same path.
@@ -35,6 +36,7 @@ location = /jobs      { proxy_pass http://127.0.0.1:5000; include /etc/nginx/sni
 location = /practice  { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location = /employers { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location = /register  { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
+location ~ ^/(about|contact|privacy|terms|refund-policy)$ { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location ~ ^/jobs/[^/]+$ { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location = /index.html { root /opt/tektitans/client/dist; }
 ```
@@ -63,3 +65,12 @@ curl -s https://tektitans.in/practice | grep -o '<title>.*</title>'
 1. Google Search Console: add `tektitans.in` (Domain property), submit `https://tektitans.in/sitemap.xml`, and use URL Inspection → Request indexing for `/`, `/jobs` and a few job pages.
 2. Test a job page in Google's Rich Results Test (should show "Job posting").
 3. Paste a job link into the LinkedIn Post Inspector to refresh its cached preview.
+
+## Business details, contact form and analytics
+
+- Phone, address, registered name and grievance officer for the About, Contact and legal pages live in
+  `client/src/data/business.js`. Empty values are not shown.
+- The Contact form posts to `/api/contact`, which emails `CONTACT_TO` (else `SUPPORT_EMAIL`, else info@tektitans.in), 5 messages an hour per visitor.
+- Google Analytics 4: the measurement ID is set in `.github/workflows/deploy.yml` (a repository variable `GA_MEASUREMENT_ID`
+  overrides it). Signed-in pages are not tracked. The GA stream has "page changes based on browser history" turned off
+  because the app sends its own page views.

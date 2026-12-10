@@ -10,7 +10,12 @@ const STATIC_PAGES = [
   ['/jobs', 'hourly', '0.9'],
   ['/practice', 'weekly', '0.8'],
   ['/employers', 'monthly', '0.7'],
-  ['/register', 'monthly', '0.5']
+  ['/register', 'monthly', '0.5'],
+  ['/about', 'monthly', '0.5'],
+  ['/contact', 'monthly', '0.5'],
+  ['/privacy', 'yearly', '0.3'],
+  ['/terms', 'yearly', '0.3'],
+  ['/refund-policy', 'yearly', '0.3']
 ];
 const xmlEscape = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 
