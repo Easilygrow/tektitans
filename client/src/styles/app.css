@@ -1710,3 +1710,21 @@ td .status { text-transform: capitalize; }
 .doc-view { display: flex; flex-direction: column; gap: var(--space-2); }
 .doc-view iframe { width: 100%; height: min(70vh, 720px); border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
 .doc-view img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-md); object-fit: contain; }
+
+/* Plans page: plan cards */
+.sp-plan { position: relative; padding: var(--space-8) var(--space-6) var(--space-6); border-radius: 20px; overflow: visible; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.sp-plan__ribbon { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 16px -8px var(--accent); }
+.sp-plan__ribbon .pw-badge { background: none; color: inherit; padding: 0; font: inherit; }
+.sp-plan__top { display: flex; align-items: flex-start; gap: var(--space-3); }
+.sp-plan__icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.sp-plan--featured .sp-plan__icon { background: var(--accent); color: var(--on-accent); }
+.sp-plan__name { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sp-plan__name .pw-support { font-size: 14px; }
+.sp-plan__price { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-5); padding: var(--space-4); border-radius: 14px; background: var(--surface-subtle); border: 1px solid var(--line); }
+.sp-plan--featured .sp-plan__price { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.sp-plan__per { flex-basis: 100%; font-size: 13px; font-weight: 600; color: var(--accent); }
+.sp-plan__features { margin-top: var(--space-5) !important; padding-top: 0 !important; border-top: 0 !important; }
+.sp-plan__tick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.sp-plan__tick svg { width: 14px !important; height: 14px !important; margin: 0 !important; }
+.sp-plan .pw-plan__cta { padding-top: var(--space-6); }
+@media (min-width: 1024px) { .sp-plan--featured { transform: translateY(-8px); } .pw-root--site .sp-plan--featured:hover { transform: translateY(-11px); } }

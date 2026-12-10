@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { homeFor, useAuth } from '../../api/auth';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
 import Seo from '../../components/Seo';
+import { PageBanner } from '../../components/SiteBanner';
 import { date, planLength, rupees } from '../../utils';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,6 +60,8 @@ function PlanCountdown({ sub }) {
     </div>
   );
 }
+
+const PLAN_ICON = { trial: 'zap', half: 'clock', year: 'rocket' };
 
 const FEATURES = {
   candidate: ['Apply to jobs from verified companies', 'Unlimited skill tests and verified scores', 'Application tracking and status alerts'],
@@ -152,20 +155,20 @@ export default function Plans() {
   if (error && !data) return <div className="pw-container" style={{ padding: 'var(--space-12) var(--gutter-mobile)' }}><ErrorBox error={error} onRetry={reload} /></div>;
   const items = data?.items || [];
 
+  const bannerTitle = due ? 'Payment pending' : expired ? 'Your plan has ended' : current ? (isEmployer ? 'Your company plan' : 'Your plan') : 'Choose a plan to get started';
+  const bannerLead = due
+    ? <>Your company's {current.plan === 'none' ? 'free access' : <strong>{current.name}</strong>} has ended. Buy a paid plan to keep posting jobs and reviewing applicants.</>
+    : expired ? <>Your <strong>{current.name}</strong> plan ended on <strong>{date(current.endsAt)}</strong>. Choose a plan to continue.</>
+    : current ? null
+    : isEmployer ? 'Pick a plan for your company. Every plan includes job tests.' : 'Start with a free trial or pick a longer plan.';
+
   return (
-    <section className="pw-section">
+    <>
       <Seo title="Choose your plan" noindex />
+      <PageBanner compact eyebrow={isEmployer ? 'Company plan' : 'My plan'} title={bannerTitle} lead={bannerLead} icon="rupee"
+        nodes={[['zap', 'Free trial'], ['clock', '6 months'], ['star', '1 year']]} />
+    <section className="pw-section">
       <div className="pw-container pw-section-inner">
-        <div className="pw-heading-group pw-heading-group--center">
-          <h1 className="pw-h2">{due ? 'Payment pending' : expired ? 'Your plan has ended' : current ? 'Your plan' : 'Choose a plan to get started'}</h1>
-          <p className="pw-lead">{due
-            ? <>Your company's {current.plan === 'none' ? 'free access' : <strong>{current.name}</strong>} has ended. Buy a paid plan to keep posting jobs and reviewing applicants.</>
-            : expired
-            ? <>Your <strong>{current.name}</strong> plan ended on <strong>{date(current.endsAt)}</strong>. Choose a plan to continue.</>
-            : current
-            ? <>You are on <strong>{current.name}</strong>{current.endsAt ? <>, valid until <strong>{date(current.endsAt)}</strong></> : ''}. {paidLock ? 'You can choose another plan after it ends.' : current.price ? 'You can choose another plan now.' : 'You can upgrade to a paid plan at any time.'}</>
-            : isEmployer ? 'Pick a plan for your company. Every plan includes job tests.' : 'Start with a free trial or pick a longer plan.'}</p>
-        </div>
         {current && !due && <PlanCountdown sub={current} />}
         {due && <div className="callout" role="status"><Icon name="alert" /><span>Free trial and promo codes are not available for your company now. Choose a paid plan below.</span></div>}
 
@@ -176,6 +179,7 @@ export default function Plans() {
           <button className="pw-btn pw-btn--primary" disabled={applying || !code.trim()}>{applying ? 'Applying…' : 'Apply code'}</button>
         </form>}
 
+        <div className="pw-heading-group pw-heading-group--center"><p className="pw-eyebrow">{current && !expired && !due ? 'Upgrade' : 'Plans'}</p><h2 className="pw-h2">{current && !expired && !due ? 'Get more time' : 'Pick your plan'}</h2></div>
         <div className="pw-grid pw-grid--3 pw-pricing-grid">
           {items.filter((p) => !due || priceOf(p) > 0).map((p) => {
             const price = priceOf(p);
@@ -184,13 +188,17 @@ export default function Plans() {
             const trialGone = p.key === 'trial' && data.trialUsed && !isCurrent;
             const locked = paidLock && !isCurrent;
             return (
-              <article key={p.key} className={`pw-card pw-plan ${featured ? 'pw-plan--featured' : ''} ${isCurrent ? 'sp-current' : ''}`}>
-                <div className="pw-plan__head">
-                  <div className="pw-plan__title-row"><h2 className="pw-h4">{p.name}</h2>{isCurrent ? <CurrentBadge endsAt={current.endsAt} /> : featured && <span className="pw-badge">Best value</span>}</div>
-                  {p.description && <p className="pw-support">{p.description}</p>}
+              <article key={p.key} className={`pw-card pw-plan sp-plan ${featured ? 'pw-plan--featured sp-plan--featured' : ''} ${isCurrent ? 'sp-current' : ''}`}>
+                {(isCurrent || featured) && <span className="sp-plan__ribbon">{isCurrent ? <CurrentBadge endsAt={current.endsAt} /> : <><Icon name="star" size={14} />Best value</>}</span>}
+                <div className="sp-plan__top">
+                  <span className="sp-plan__icon"><Icon name={PLAN_ICON[p.key] || 'star'} size={22} /></span>
+                  <div className="sp-plan__name"><h2 className="pw-h4">{p.name}</h2>{p.description && <p className="pw-support">{p.description}</p>}</div>
                 </div>
-                <div className="pw-plan__price"><span className="pw-price">{rupees(price)}</span><span className="pw-support">for {planLength(p.days)}</span></div>
-                <ul className="pw-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
+                <div className="sp-plan__price">
+                  <span className="pw-price">{rupees(price)}</span><span className="pw-support">for {planLength(p.days)}</span>
+                  <span className="sp-plan__per">{price ? `About ${rupees(Math.round(price / Math.max(1, p.days / 30)))} a month` : 'No payment needed'}</span>
+                </div>
+                <ul className="pw-plan__features sp-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><span className="sp-plan__tick"><Icon name="check" size={14} /></span>{t}</li>)}</ul>
                 <div className="pw-plan__cta">
                   <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
                     {busy === p.key ? (price && payments ? 'Opening payment…' : 'Activating…') : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : price ? (payments ? `Pay ${rupees(price)}` : `Choose ${planLength(p.days)}`) : 'Start free trial'}
@@ -205,5 +213,6 @@ export default function Plans() {
           : 'Online payment is coming soon. Until then, any plan you choose starts right away at no charge.'}</p>
       </div>
     </section>
+    </>
   );
 }
