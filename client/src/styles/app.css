@@ -1603,6 +1603,12 @@ td .status { text-transform: capitalize; }
 .verify-box__icon--danger { background: color-mix(in srgb, var(--danger) 12%, var(--surface-raised)); color: var(--danger); }
 .verify-box__steps { margin: 0; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-subtle); display: grid; gap: var(--space-2); font-size: 15px; color: var(--ink-muted); line-height: 1.5; }
 
+/* Active menu item on home and the info pages: same as the other pages (filled pill, light text in light theme,
+   dark text on mint in dark). The home rule that colours every link with --ink must not override it. */
+.pw-root--home .pw-nav--pill > a[aria-current="page"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pw-root--home .pw-nav--pill > a[aria-current="page"]:hover { background: var(--accent-hover); }
+.pw-root--home .nav-dd__btn.is-active { color: var(--accent); }
+
 /* ---------- Promo code box (Plans page) ---------- */
 .promo-box { display: flex; flex-direction: row; align-items: center; width: 100%; box-sizing: border-box; gap: var(--space-4); padding: var(--space-4) var(--space-6); max-width: 760px; margin: 0 auto; flex-wrap: wrap; border-style: dashed; border-color: var(--accent); }
 .promo-box__text { display: flex; align-items: center; gap: var(--space-3); flex: 1 1 220px; color: var(--accent); }
