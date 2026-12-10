@@ -11,7 +11,7 @@ import { DEFAULT_SELECTION, SELECTION_STEPS } from '../../utils';
 // Keeps ticked steps in the list's order (custom steps from older jobs go last).
 const orderSteps = (list) => [...list].sort((a, b) => (SELECTION_STEPS.indexOf(a) + 1 || 99) - (SELECTION_STEPS.indexOf(b) + 1 || 99));
 import { useAuth } from '../../api/auth';
-import { subscriptionOf } from '../../components/Layouts';
+import { isPlanActive, subscriptionOf } from '../../components/Layouts';
 
 const EMPTY = {
   title: '', description: '', skills: [], location: '', workMode: 'onsite', ctcMin: '', ctcMax: '', experienceMin: 0, experienceMax: 1,
@@ -40,7 +40,7 @@ const fromLakh = (v) => (v === '' ? '' : Math.round(Number(v) * 100000));
 export default function JobForm({ admin = false }) {
   const { user } = useAuth();
   // Any company plan (free trial included) unlocks the job test; the super admin can always use it.
-  const testAllowed = admin || !!subscriptionOf(user)?.plan;
+  const testAllowed = admin || isPlanActive(subscriptionOf(user));
   const { id } = useParams();
   const nav = useNavigate();
   const toast = useToast();

@@ -3,7 +3,7 @@ const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
 const mongoose = require('mongoose');
-const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, APP_STATUSES } = require('../models');
+const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, APP_STATUSES } = require('../models');
 const { listPlans, shape: planShape } = require('../utils/plans');
 const { LEVELS, keyOf: qKey, clean: qClean, ensureSubjectsSeeded, resolvePlacement, buildQuestion } = require('../utils/questions');
 const { addSkills, cleanSkill, skillKey, ensureSkillsSeeded } = require('../utils/skills');
@@ -14,6 +14,8 @@ const { MENUS, guard, adminRules, isFullAdmin } = require('../utils/access');
 const { sendApplicantMessage } = require('../utils/message');
 const { parseCSV, toCSV } = require('../utils/csv');
 const { generateQuestions } = require('../utils/ai');
+const { sendMail } = require('../utils/mail');
+const { promoEmail } = require('../utils/emails');
 
 router.use(requireAuth, requireRole('superadmin'), guard(adminRules));
 
@@ -837,6 +839,89 @@ router.patch('/plans/:key', ah(async (req, res) => {
   }
   await p.save();
   res.json({ plan: planShape(p) });
+}));
+
+// ---------- promo codes ----------
+const PROMO_CODE_RX = /^[A-Z0-9][A-Z0-9-]{3,29}$/;
+const SEND_GAP_MS = Number(process.env.PROMO_SEND_GAP_MS || 1200); // pause between emails, to stay inside SMTP limits
+const STALE_MS = 30 * 60 * 1000; // a send that has not finished in 30 minutes (server restart) may be started again
+const promoShape = (c) => ({ _id: c._id, code: c.code, days: c.days, audience: c.audience, expiresAt: c.expiresAt, active: c.active, redemptions: c.redemptions, emailedCount: c.emailedCount, lastEmailedAt: c.lastEmailedAt, sending: !!(c.sendingSince && Date.now() - c.sendingSince < STALE_MS), lastError: c.lastError, createdAt: c.createdAt });
+
+// Who a promo email goes to: active, verified candidates and/or employers who have not had this code's email yet.
+async function promoRecipients(promo) {
+  const roles = promo.audience === 'all' ? ['candidate', 'employer'] : [promo.audience];
+  const full = await PromoCode.findById(promo._id).select('+emailed').lean();
+  return User.find({ role: { $in: roles }, status: 'active', emailVerified: { $ne: false }, _id: { $nin: full.emailed || [] } }).select('name email role').lean();
+}
+
+async function sendPromoEmails(promo, users) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let failed = 0; let lastError = '';
+  for (const [i, u] of users.entries()) {
+    try {
+      await sendMail({ to: u.email, ...promoEmail({ name: u.name, code: promo.code, days: promo.days, role: u.role, expiresAt: promo.expiresAt }) });
+      await PromoCode.updateOne({ _id: promo._id }, { $addToSet: { emailed: u._id }, $inc: { emailedCount: 1 }, $set: { lastEmailedAt: new Date(), sendingSince: new Date() } });
+    } catch (e) { failed += 1; lastError = e.message; console.error('[promo-email]', u._id.toString(), e.message); }
+    if (i < users.length - 1) await sleep(SEND_GAP_MS);
+  }
+  await PromoCode.updateOne({ _id: promo._id }, { $unset: { sendingSince: 1 }, $set: { lastError: failed ? `${failed} email(s) failed: ${lastError}`.slice(0, 300) : '' } });
+}
+
+// GET /api/admin/promos — promo codes, newest first, with how many were emailed and applied
+router.get('/promos', ah(async (_req, res) => {
+  const items = await PromoCode.find().sort({ createdAt: -1 }).lean();
+  res.json({ items: items.map(promoShape) });
+}));
+
+// POST /api/admin/promos { code, days, audience, expiresAt }
+router.post('/promos', ah(async (req, res) => {
+  const b = req.body || {};
+  const code = String(b.code || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!PROMO_CODE_RX.test(code)) throw new HttpError(400, 'Code: 4 to 30 letters, numbers or dashes');
+  const days = Number(b.days ?? 90);
+  if (!Number.isInteger(days) || days < 1 || days > 730) throw new HttpError(400, 'Free days must be 1 to 730');
+  const audience = ['all', 'candidate', 'employer'].includes(b.audience) ? b.audience : 'all';
+  let expiresAt;
+  if (b.expiresAt) { expiresAt = new Date(b.expiresAt); if (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date()) throw new HttpError(400, 'The last date must be in the future'); }
+  if (await PromoCode.exists({ code })) throw new HttpError(400, 'This code already exists');
+  const promo = await PromoCode.create({ code, days, audience, expiresAt, createdBy: req.user._id });
+  res.status(201).json({ promo: promoShape(promo) });
+}));
+
+// PATCH /api/admin/promos/:id { active }
+router.patch('/promos/:id', ah(async (req, res) => {
+  const promo = await PromoCode.findById(req.params.id);
+  if (!promo) throw new HttpError(404, 'Promo code not found');
+  if ((req.body || {}).active !== undefined) promo.active = !!req.body.active;
+  await promo.save();
+  res.json({ promo: promoShape(promo) });
+}));
+
+// GET /api/admin/promos/:id/recipients — how many people the email would go to now
+router.get('/promos/:id/recipients', ah(async (req, res) => {
+  const promo = await PromoCode.findById(req.params.id).lean();
+  if (!promo) throw new HttpError(404, 'Promo code not found');
+  const users = await promoRecipients(promo);
+  res.json({ total: users.length, candidates: users.filter((u) => u.role === 'candidate').length, employers: users.filter((u) => u.role === 'employer').length });
+}));
+
+// POST /api/admin/promos/:id/email { confirm: true } — email the code to everyone who has not had it yet.
+// Runs in the background, one email at a time; the list shows progress.
+router.post('/promos/:id/email', ah(async (req, res) => {
+  if ((req.body || {}).confirm !== true) throw new HttpError(400, 'Confirm before sending');
+  const promo = await PromoCode.findById(req.params.id).lean();
+  if (!promo) throw new HttpError(404, 'Promo code not found');
+  if (!promo.active) throw new HttpError(400, 'Turn the code on before emailing it');
+  if (promo.expiresAt && promo.expiresAt <= new Date()) throw new HttpError(400, 'This code has expired');
+  const claimed = await PromoCode.findOneAndUpdate(
+    { _id: promo._id, $or: [{ sendingSince: null }, { sendingSince: { $lt: new Date(Date.now() - STALE_MS) } }] },
+    { $set: { sendingSince: new Date(), lastError: '' } }
+  );
+  if (!claimed) throw new HttpError(409, 'Emails for this code are already going out');
+  const users = await promoRecipients(promo);
+  if (!users.length) { await PromoCode.updateOne({ _id: promo._id }, { $unset: { sendingSince: 1 } }); return res.json({ queued: 0 }); }
+  sendPromoEmails(promo, users).catch((e) => console.error('[promo-email] run failed:', e.message));
+  res.json({ queued: users.length });
 }));
 
 // GET /api/admin/subscriptions?audience=&plan=&q= — who chose which plan, newest first

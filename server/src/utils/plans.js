@@ -32,7 +32,13 @@ async function subscriptionOf(user) {
   return null;
 }
 
-// Any plan (trial or paid) unlocks job tests. Expiry is not enforced until online payment is added.
-const unlocksJobTest = (sub) => !!(sub && sub.plan);
+// A plan counts until its end date. After that the candidate or company chooses (and pays for) a plan again.
+const isActive = (sub, now = new Date()) => !!(sub && sub.plan && (!sub.endsAt || new Date(sub.endsAt) > now));
 
-module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, unlocksJobTest };
+// Any running plan (trial, promo or paid) unlocks job tests.
+const unlocksJobTest = (sub) => isActive(sub);
+
+// "90 days" -> "3 months", for plan names.
+const lengthText = (days) => (days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`);
+
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, unlocksJobTest, lengthText };
