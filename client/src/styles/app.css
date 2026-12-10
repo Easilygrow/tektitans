@@ -1668,3 +1668,23 @@ td .status { text-transform: capitalize; }
 .co-jobs-link:hover { background: var(--accent); color: var(--on-accent); }
 .co-filter { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: 0 var(--space-6) var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--ink); }
 .co-filter > span { flex: 1 1 auto; }
+
+/* Admin: Manage users tabs and the user details window */
+.u-tabs { padding: 0 var(--space-6); }
+.u-tabs .tab .u-tabs__n { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-muted); font-size: 12px; }
+.u-tabs .tab[aria-selected="true"] .u-tabs__n { background: var(--accent-soft); color: var(--accent); }
+.avatar--lg { width: 56px; height: 56px; font-size: 22px; }
+.pill--accent { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.ud { display: flex; flex-direction: column; gap: var(--space-5); }
+.ud__head { display: flex; align-items: center; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.ud__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ud__who > strong { font-size: 18px; }
+.ud__who > span:not(.row) { color: var(--ink-muted); font-size: 14px; overflow-wrap: anywhere; }
+.ud__h { margin: 0 0 var(--space-3); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
+.ud__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-5); margin: 0; }
+.ud__row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ud__row dt { font-size: 12px; color: var(--ink-muted); }
+.ud__row dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.ud__sub { display: block; color: var(--ink-muted); font-size: 13px; }
+.ud__text { margin: 0; font-size: 14px; white-space: pre-line; }
+@media (max-width: 600px) { .ud__grid { grid-template-columns: 1fr; } }

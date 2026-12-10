@@ -306,8 +306,9 @@ router.post('/companies/:id/verify', ah(async (req, res) => {
 
 // ---------- users ----------
 // Search covers name, email, phone and organization (employer's company or candidate's college).
+// The main super admin (owner) is never listed here: that account is not managed from this page.
 async function userFilter(query) {
-  const filter = {};
+  const filter = { isOwner: { $ne: true } };
   if (query.role && String(query.role).startsWith('role:')) {
     const id = String(query.role).slice(5);
     filter.accessRole = mongoose.isValidObjectId(id) ? id : null;
@@ -325,11 +326,32 @@ async function userFilter(query) {
 router.get('/users', ah(async (req, res) => {
   const { p, l } = page(req);
   const filter = await userFilter(req.query);
-  const [items, total] = await Promise.all([
+  const notOwner = { isOwner: { $ne: true } };
+  const [items, total, candidate, employer, superadmin] = await Promise.all([
     User.find(filter).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).populate('company', 'name').populate('accessRole', 'name base'),
-    User.countDocuments(filter)
+    User.countDocuments(filter),
+    // Tab counts on Manage users (owner never counted).
+    ...['candidate', 'employer', 'superadmin'].map((role) => User.countDocuments({ ...notOwner, role }))
   ]);
-  res.json({ items, total, page: p, pages: Math.max(1, Math.ceil(total / l)) });
+  res.json({ items, total, page: p, pages: Math.max(1, Math.ceil(total / l)), counts: { candidate, employer, superadmin } });
+}));
+
+// GET /api/admin/users/:id/details — everything about one candidate or employer, for the View window
+router.get('/users/:id/details', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  const u = await User.findById(req.params.id).populate('company').populate('accessRole', 'name base');
+  if (!u || u.isOwner) throw new HttpError(404, 'User not found');
+  const user = u.toSafeJSON();
+  const extra = {};
+  if (u.role === 'candidate') {
+    const [applications, tests] = await Promise.all([Application.countDocuments({ candidate: u._id }), TestAttempt.countDocuments({ candidate: u._id, status: { $in: ['submitted', 'expired'] } })]);
+    Object.assign(extra, { applications, tests });
+  }
+  if (u.role === 'employer' && u.company) {
+    const [jobs, team] = await Promise.all([Job.countDocuments({ company: u.company._id }), User.countDocuments({ company: u.company._id })]);
+    Object.assign(extra, { jobs, team });
+  }
+  res.json({ user, ...extra });
 }));
 
 // GET /api/admin/users/export.csv — same filters as the list, every matching user
