@@ -7,6 +7,7 @@ import { ErrorBox, Icon, Spinner } from '../../components/ui';
 import { BUSINESS, SOCIAL } from '../../data/business';
 import { WHY_CANDIDATE, WHY_COMPANY } from '../../components/WhyUs';
 import { Trophy } from '../../components/SiteBanner';
+import FaqList from '../../components/FaqList';
 
 const STEPS = [
   ['book', 'Learn', 'Pick a skill for the role you want'],
@@ -222,15 +223,10 @@ export default function Landing() {
           <div className="home-intro">
             <p className="home-eyebrow">FAQ</p>
             <h2>Frequently asked questions</h2>
+            <p>Quick answers about tests, scores and jobs.</p>
+            <Link className="pw-btn pw-btn--lg home-btn home-btn--line" to="/faq">All questions<Icon name="arrowRight" size={18} /></Link>
           </div>
-          <div className="home-faq">
-            {FAQS.map(([q, a]) => (
-              <details key={q} className="home-faq__item">
-                <summary>{q}</summary>
-                <p>{a}</p>
-              </details>
-            ))}
-          </div>
+          <FaqList items={FAQS} />
         </div>
       </section>
     </div>
