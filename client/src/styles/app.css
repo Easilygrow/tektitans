@@ -1530,3 +1530,16 @@ td .status { text-transform: capitalize; }
 .pw-root--site[data-theme="light"] .faq-jump a { border-color: var(--line-strong); background: #fff; }
 .pw-root--site[data-theme="light"] .emp-offer { background: linear-gradient(120deg, #0f8a7c 0%, #07756f 45%, #087a70 70%, #12907c 100%); }
 .pw-root--site[data-theme="light"] .blog-cta { border-color: color-mix(in srgb, var(--accent) 25%, transparent); background: color-mix(in srgb, var(--accent) 7%, #fff); }
+
+/* Floating glass header on small laptops (1024–1240px): the full menu (Home … For Companies) has to fit inside the glass bar. */
+@media (max-width: 1240px) and (min-width: 1024px) {
+  .pw-root--home .pw-header__inner { gap: var(--space-3); }
+  .pw-root--home .pw-nav--pill { gap: 0; }
+  .pw-root--home .pw-nav--pill > a, .pw-root--home .nav-dd__btn { padding: 0 10px; font-size: 14px; }
+  .pw-root--home .pw-header__actions { gap: var(--space-2); }
+  .pw-root--home .pw-header__actions .pw-btn { padding-inline: var(--space-3); }
+  .pw-root--home .pw-header .pw-logo__img { height: 40px; }
+}
+/* Same Login button as on home (the site-page secondary button style must not override it). */
+.pw-root--site .pw-btn.hdr-login { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.pw-root--site .pw-btn.hdr-login:hover { border-color: var(--accent-hover); background: var(--accent-hover); }

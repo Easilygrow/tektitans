@@ -187,12 +187,12 @@ export function PublicLayout() {
             </nav>
           ) : (
             <nav className="pw-nav pw-nav--pill" aria-label="Main">
-              {!isHome && <NavLink to="/" end>Home</NavLink>}
+              <NavLink to="/" end>Home</NavLink>
               <NavLink to="/jobs">Jobs</NavLink>
               <NavDropdown label="Practice" items={practiceItems} active={loc.pathname === '/practice'} />
               <NavLink to="/candidate/tests">Mock Tests</NavLink>
               <NavDropdown label="Resources" items={resourceItems} />
-              {!isHome && <NavLink to="/employers">For Companies</NavLink>}
+              <NavLink to="/employers">For Companies</NavLink>
             </nav>
           )}
           <div className="pw-header__actions">
@@ -202,7 +202,7 @@ export function PublicLayout() {
             {user && !isCandidate && <Link className="pw-btn pw-btn--primary pw-btn--sm" to={homeFor(user)}>Open dashboard</Link>}
             {isCandidate && <UserMenu user={user} onLogout={doLogout} />}
           </div>
-          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle />{isHome && !user && <Link className="pw-btn pw-btn--sm hdr-login" to="/login">Login</Link>}</div>
+          <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle />{isSite && !user && <Link className="pw-btn pw-btn--sm hdr-login" to="/login">Login</Link>}</div>
         </div>
       </header>
       <MobileDrawer open={open} onClose={closeMenu} home={user ? homeFor(user) : '/'}
