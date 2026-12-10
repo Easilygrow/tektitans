@@ -61,6 +61,8 @@ function PlanCountdown({ sub }) {
   );
 }
 
+const PLAN_ICON = { trial: 'zap', half: 'clock', year: 'rocket' };
+
 const FEATURES = {
   candidate: ['Apply to jobs from verified companies', 'Unlimited skill tests and verified scores', 'Application tracking and status alerts'],
   employer: ['Post jobs that go live straight away', 'Job tests before applying (subject, topic, timer)', 'Applicant tracking, messages and CSV export']
@@ -186,13 +188,17 @@ export default function Plans() {
             const trialGone = p.key === 'trial' && data.trialUsed && !isCurrent;
             const locked = paidLock && !isCurrent;
             return (
-              <article key={p.key} className={`pw-card pw-plan ${featured ? 'pw-plan--featured' : ''} ${isCurrent ? 'sp-current' : ''}`}>
-                <div className="pw-plan__head">
-                  <div className="pw-plan__title-row"><h2 className="pw-h4">{p.name}</h2>{isCurrent ? <CurrentBadge endsAt={current.endsAt} /> : featured && <span className="pw-badge">Best value</span>}</div>
-                  {p.description && <p className="pw-support">{p.description}</p>}
+              <article key={p.key} className={`pw-card pw-plan sp-plan ${featured ? 'pw-plan--featured sp-plan--featured' : ''} ${isCurrent ? 'sp-current' : ''}`}>
+                {(isCurrent || featured) && <span className="sp-plan__ribbon">{isCurrent ? <CurrentBadge endsAt={current.endsAt} /> : <><Icon name="star" size={14} />Best value</>}</span>}
+                <div className="sp-plan__top">
+                  <span className="sp-plan__icon"><Icon name={PLAN_ICON[p.key] || 'star'} size={22} /></span>
+                  <div className="sp-plan__name"><h2 className="pw-h4">{p.name}</h2>{p.description && <p className="pw-support">{p.description}</p>}</div>
                 </div>
-                <div className="pw-plan__price"><span className="pw-price">{rupees(price)}</span><span className="pw-support">for {planLength(p.days)}</span></div>
-                <ul className="pw-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
+                <div className="sp-plan__price">
+                  <span className="pw-price">{rupees(price)}</span><span className="pw-support">for {planLength(p.days)}</span>
+                  <span className="sp-plan__per">{price ? `About ${rupees(Math.round(price / Math.max(1, p.days / 30)))} a month` : 'No payment needed'}</span>
+                </div>
+                <ul className="pw-plan__features sp-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><span className="sp-plan__tick"><Icon name="check" size={14} /></span>{t}</li>)}</ul>
                 <div className="pw-plan__cta">
                   <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
                     {busy === p.key ? (price && payments ? 'Opening payment…' : 'Activating…') : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : price ? (payments ? `Pay ${rupees(price)}` : `Choose ${planLength(p.days)}`) : 'Start free trial'}
