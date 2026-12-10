@@ -10,6 +10,7 @@ import { WhyGrid, CompareTable, WHY_COMPANY } from '../../components/WhyUs';
 import { BUSINESS, FOUNDING_OFFER } from '../../data/business';
 import { COMPANY_FAQ, faqLd } from '../../content';
 import FaqList from '../../components/FaqList';
+import { PageBanner } from '../../components/SiteBanner';
 
 const PROBLEMS = [
   ['file', 'Hundreds of look-alike resumes', 'Every fresher resume lists the same skills. Reading them all takes days and still tells you little.'],
@@ -62,24 +63,19 @@ export default function Employers() {
     <>
       <Seo title="Hire pre-assessed tech freshers" desc="Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Free to start. Faster, fairer hiring for startups and IT companies in India." jsonLd={FAQ_LD} />
 
-      <section className="pw-section pw-section--lg">
-        <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group">
-            <p className="pw-eyebrow">For companies</p>
-            <h1 className="pw-h1">Hire tech freshers on proven skills, not just resumes</h1>
-            <p className="pw-lead">Post a job, set the minimum skill scores you need, and review a shortlist of candidates who have already passed a verified test.</p>
-            <div className="pw-actions">
-              <Link className="pw-btn pw-btn--primary pw-btn--lg" to={postTo}>Post a job free</Link>
-              <a className="pw-btn pw-btn--secondary pw-btn--lg" href="#demo">Book a free demo</a>
-            </div>
-            <ul className="emp-trust">
-              <li><Icon name="check" size={16} /> Free to start</li>
-              <li><Icon name="check" size={16} /> No payment details needed</li>
-              <li><Icon name="check" size={16} /> Set up in 5 minutes</li>
-            </ul>
-          </div>
+      <PageBanner eyebrow="For companies" title="Hire tech freshers on proven skills, not just resumes" icon="building"
+        nodes={[['briefcase', 'Post a job'], ['badge', 'Skill test'], ['users', 'Shortlist']]}
+        lead="Post a job, set the minimum skill scores you need, and review a shortlist of candidates who have already passed a verified test.">
+        <div className="pw-actions">
+          <Link className="pw-btn pw-btn--primary pw-btn--lg" to={postTo}>Post a job free</Link>
+          <a className="pw-btn pw-btn--secondary pw-btn--lg" href="#demo">Book a free demo</a>
         </div>
-      </section>
+        <ul className="emp-trust">
+          <li><Icon name="check" size={16} /> Free to start</li>
+          <li><Icon name="check" size={16} /> No payment details needed</li>
+          <li><Icon name="check" size={16} /> Set up in 5 minutes</li>
+        </ul>
+      </PageBanner>
 
       {FOUNDING_OFFER && (
         <section className="pw-container">

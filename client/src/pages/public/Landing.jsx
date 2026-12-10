@@ -6,6 +6,7 @@ import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner } from '../../components/ui';
 import { BUSINESS, SOCIAL } from '../../data/business';
 import { WHY_CANDIDATE, WHY_COMPANY } from '../../components/WhyUs';
+import { Trophy } from '../../components/SiteBanner';
 
 const STEPS = [
   ['book', 'Learn', 'Pick a skill for the role you want'],
@@ -59,18 +60,6 @@ function HeroArt() {
       <span className="home-node home-node--apply"><Icon name="rocket" />Apply</span>
       <span className="home-node home-node--selected"><Icon name="badge" />Get Selected</span>
     </div>
-  );
-}
-
-function Trophy() {
-  return (
-    <svg className="home-trophy" viewBox="0 0 100 100" aria-hidden="true">
-      <path className="cup" d="M30 16h40v22c0 14-9 24-20 24S30 52 30 38z" />
-      <path className="handle" d="M30 22H18c0 14 6 20 14 22M70 22h12c0 14-6 20-14 22" />
-      <path className="cup" d="M44 60h12v12H44zM34 74h32v8H34z" />
-      <path className="star" d="m50 24 3.5 7 7.5 1-5.5 5.2 1.3 7.6L50 41.3l-6.8 3.5 1.3-7.6L39 32l7.5-1z" />
-      <path className="spark" d="M10 50l4 2M88 50l-4 2M16 70l4-2M84 70l-4-2" />
-    </svg>
   );
 }
 

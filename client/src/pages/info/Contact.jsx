@@ -3,17 +3,17 @@ import Seo from '../../components/Seo';
 import { Icon } from '../../components/ui';
 import ContactForm from '../../components/ContactForm';
 import { BUSINESS } from '../../data/business';
+import { PageBanner } from '../../components/SiteBanner';
 
 export default function Contact() {
   return (
-    <section className="pw-section pw-section--lg">
+    <>
+      <PageBanner eyebrow="Contact us" title="We’d love to hear from you" icon="message"
+        nodes={[['mail', 'Email us'], ['sms', 'Call us'], ['clock', '1-day reply']]}
+        lead="Hiring freshers, partnering with us or need help with your account? Send us a message and we’ll reply within one working day." />
+    <section className="pw-section">
       <Seo title="Contact us" desc={`Contact ${BUSINESS.brand} for hiring, partnerships, candidate help, payments or refunds. Email ${BUSINESS.email}. We reply within one working day.`} />
       <div className="pw-container pw-section-inner">
-        <div className="pw-heading-group">
-          <p className="pw-eyebrow">Contact us</p>
-          <h1 className="pw-h1">We’d love to hear from you</h1>
-          <p className="pw-lead">Hiring freshers, partnering with us or need help with your account? Send us a message and we’ll reply within one working day.</p>
-        </div>
         <div className="contact-grid">
           <div className="pw-card contact-info">
             <h2 className="pw-h4">Reach us directly</h2>
@@ -29,5 +29,6 @@ export default function Contact() {
         </div>
       </div>
     </section>
+    </>
   );
 }

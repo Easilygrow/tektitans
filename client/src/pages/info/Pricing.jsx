@@ -7,6 +7,7 @@ import { useApi } from '../../api/hooks';
 import { useAuth } from '../../api/auth';
 import { planLength, rupees } from '../../utils';
 import { FOUNDING_OFFER } from '../../data/business';
+import { PageBanner, CtaBanner } from '../../components/SiteBanner';
 
 const FEATURES = {
   candidate: ['Unlimited skill tests and verified scores', 'Apply to jobs from verified companies', 'Job tests for the roles you apply to', 'Application tracking and status alerts'],
@@ -28,18 +29,17 @@ export default function Pricing() {
   return (
     <>
       <Seo title="Pricing" desc="Simple plans for candidates and companies. Start with a free trial, then 6 months or 1 year of full access. No auto-renewal, no per-candidate charges." />
-      <section className="pw-section pw-section--lg">
+      <PageBanner eyebrow="Pricing" title="Simple plans, free to start" icon="rupee"
+        nodes={[['zap', 'Free trial'], ['clock', '6 months'], ['star', '1 year']]}
+        lead="Start with a free trial. Pick a longer plan only when you need it. Plans never renew automatically.">
+        <div className="price-switch" role="tablist" aria-label="Show prices for">
+          {[['candidate', 'For candidates'], ['employer', 'For companies']].map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={who === k} className={who === k ? 'is-on' : ''} onClick={() => setWho(k)}>{l}</button>
+          ))}
+        </div>
+      </PageBanner>
+      <section className="pw-section">
         <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group pw-heading-group--center">
-            <p className="pw-eyebrow">Pricing</p>
-            <h1 className="pw-h1">Simple plans, free to start</h1>
-            <p className="pw-lead">Start with a free trial. Pick a longer plan only when you need it. Plans never renew automatically.</p>
-            <div className="price-switch" role="tablist" aria-label="Show prices for">
-              {[['candidate', 'For candidates'], ['employer', 'For companies']].map(([k, l]) => (
-                <button key={k} role="tab" aria-selected={who === k} className={who === k ? 'is-on' : ''} onClick={() => setWho(k)}>{l}</button>
-              ))}
-            </div>
-          </div>
           {who === 'employer' && FOUNDING_OFFER && <p className="price-note"><Icon name="rocket" size={18} /> {FOUNDING_OFFER.title}: {FOUNDING_OFFER.text} <Link to="/employers#demo">Claim it</Link></p>}
           {loading ? <Spinner /> : (
             <div className="pw-grid pw-grid--3 pw-pricing-grid" role="tabpanel">
@@ -61,11 +61,14 @@ export default function Pricing() {
       </section>
       <section className="pw-section pw-section--subtle">
         <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group pw-heading-group--center"><h2 className="pw-h2">Pricing questions</h2></div>
+          <div className="pw-heading-group pw-heading-group--center"><p className="pw-eyebrow">FAQ</p><h2 className="pw-h2">Pricing questions</h2></div>
           <FaqList items={FAQ} />
           <p className="pw-support" style={{ textAlign: 'center' }}>More answers on our <Link to="/faq">FAQ page</Link>.</p>
         </div>
       </section>
+      <CtaBanner title={who === 'employer' ? 'Hire your first fresher this week.' : 'Prove your skills, get hired.'}
+        text={who === 'employer' ? 'Post a job free and shortlist candidates who already passed a skill test.' : 'Start with a free trial. No payment details needed.'}
+        primary={{ to: signup, label: 'Start free trial' }} secondary={{ to: '/contact', label: 'Talk to us' }} />
     </>
   );
 }

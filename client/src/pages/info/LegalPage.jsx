@@ -1,17 +1,17 @@
 import Seo from '../../components/Seo';
 import { Link } from 'react-router-dom';
 import { BUSINESS } from '../../data/business';
+import { PageBanner } from '../../components/SiteBanner';
 
 // Shared layout for Privacy, Terms and Refund. sections: [{ h, p: [string | JSX], list: [string | JSX] }]
 export default function LegalPage({ title, seoTitle, desc, intro, sections }) {
   return (
-    <section className="pw-section">
-      <Seo title={seoTitle || title} desc={desc} />
+    <>
+    <Seo title={seoTitle || title} desc={desc} />
+    <PageBanner eyebrow="Legal" title={title} lead={`Last updated: ${BUSINESS.policiesUpdated}`} center compact />
+    <section className="pw-section site-after-banner">
       <div className="pw-container">
-        <article className="legal">
-          <p className="pw-eyebrow">Legal</p>
-          <h1 className="pw-h2">{title}</h1>
-          <p className="pw-support">Last updated: {BUSINESS.policiesUpdated}</p>
+        <article className="legal pw-card">
           {intro && <p>{intro}</p>}
           <nav className="legal__toc" aria-label="On this page">
             <ol>{sections.map((s, i) => <li key={s.h}><a href={`#s${i + 1}`}>{s.h}</a></li>)}</ol>
@@ -27,6 +27,7 @@ export default function LegalPage({ title, seoTitle, desc, intro, sections }) {
         </article>
       </div>
     </section>
+    </>
   );
 }
 
