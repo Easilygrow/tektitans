@@ -48,8 +48,7 @@ function HeroArt() {
       </svg>
       <div className="home-card">
         <div className="home-card__top">Skill Card<Icon name="bookmark" /></div>
-        <div className="home-card__who"><span className="home-card__avatar">HS</span><span className="home-card__bars"><i /><i /></span></div>
-        <strong>Harshita Sinha</strong>
+        <div className="home-card__who"><span className="home-card__avatar"><Icon name="user" /></span><span className="home-card__user"><strong>@code_titan</strong><span className="home-card__bars"><i /></span></span></div>
         <span className="home-card__chip">Java Developer</span>
         <span className="home-card__chip">Python • SQL</span>
         <span className="home-card__chip">React • SQL</span>

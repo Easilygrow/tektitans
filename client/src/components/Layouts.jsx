@@ -192,7 +192,6 @@ export function PublicLayout() {
               <NavLink to="/" end>Home</NavLink>
               <NavLink to="/jobs">Jobs</NavLink>
               <NavDropdown label="Practice" items={practiceItems} active={loc.pathname === '/practice'} />
-              <NavLink to="/candidate/tests">Mock Tests</NavLink>
               <NavDropdown label="Resources" items={resourceItems} />
               <NavLink to="/employers">For Companies</NavLink>
             </nav>
@@ -228,7 +227,6 @@ const PUBLIC_LINKS = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/jobs', label: 'Jobs', icon: 'briefcase' },
   { to: '/practice', label: 'Practice', icon: 'code' },
-  { to: '/candidate/tests', label: 'Mock Tests', icon: 'clock' },
   { to: '/employers', label: 'For Companies', icon: 'building' }
 ];
 const CANDIDATE_ICONS = ['home', 'briefcase', 'badge', 'file'];

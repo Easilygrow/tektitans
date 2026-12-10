@@ -774,6 +774,9 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .home-card__top svg { width: 3.6cqi; height: 3.6cqi; }
 .home-card__who { display: flex; align-items: center; gap: 2cqi; width: 100%; }
 .home-card__avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 10cqi; height: 10cqi; border-radius: 50%; background: #e7fff5; color: #0b5d4a; font-size: 3.8cqi; font-weight: 700; }
+.home-card__avatar svg { width: 5cqi; height: 5cqi; }
+.home-card__user { flex: 1; min-width: 0; display: grid; gap: 1.2cqi; }
+.home-card__user strong { font-size: 3.2cqi; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-card__bars { flex: 1; display: grid; gap: 1.4cqi; }
 .home-card__bars i { height: 1.2cqi; border-radius: 1cqi; background: rgba(255, 255, 255, .35); }
 .home-card__bars i + i { width: 72%; }
