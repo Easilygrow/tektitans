@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api, qs } from '../../api/client';
-import { Empty, ErrorBox, Icon, Spinner } from '../../components/ui';
+import { Empty, ErrorBox, Icon, Pager, Spinner, usePaged } from '../../components/ui';
 import { date, dateTime } from '../../utils';
 import { LEVEL_LABEL, runUrl, testTitle } from './testLinks';
 
@@ -78,6 +78,7 @@ export default function TestTopics() {
   const ofLevel = (data?.items || []).filter((t) => !level || t.level === level);
   const items = ofLevel.filter((t) => !status || t.status === status);
   const open = data?.inProgress;
+  const cards = usePaged(items, { initialLimit: 6, resetKey: `${skill}|${status}|${level}` });
 
   return (
     <div className="pw-container" style={{ paddingBlock: 'var(--space-12) var(--space-20)' }}>
@@ -102,8 +103,8 @@ export default function TestTopics() {
             </div>
           </div>
           {!items.length ? <div className="pw-card"><Empty title="No tests here" text="Try a different status or level." /></div> : (
-            <div className="pw-grid pw-grid--3">
-              {items.map((t) => {
+            <div className="stack-6"><div className="pw-grid pw-grid--3">
+              {cards.items.map((t) => {
                 const running = t.status === 'in_progress';
                 const locked = !running && !!t.retakeAvailableAt;
                 return (
@@ -122,6 +123,7 @@ export default function TestTopics() {
                 );
               })}
             </div>
+            <Pager page={cards.pager.page} total={cards.pager.total} limit={cards.pager.limit} onPage={cards.pager.onPage} /></div>
           )}
         </>}
       </div>

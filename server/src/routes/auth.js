@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const { sendMail, isMailConfigured } = require('../utils/mail');
-const { loginOtpEmail, resetOtpEmail, loginAlertEmail } = require('../utils/emails');
+const { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, siteUrl } = require('../utils/emails');
 const { User, Company } = require('../models');
 const { ah, HttpError, isEmail } = require('../utils/http');
 const { signToken, requireAuth } = require('../middleware/auth');
@@ -33,9 +33,36 @@ router.post('/register', ah(async (req, res) => {
     });
     user.company = company._id;
   }
+  user.emailVerified = false; // no login until the link in the email is opened
   await user.save();
-  res.status(201).json({ token: signToken(user), user: user.toSafeJSON() });
+  const sent = await sendVerification(user);
+  res.status(201).json({
+    needsVerification: true, email: user.email, user: user.toSafeJSON(), emailSent: sent,
+    message: sent ? `We sent a verification link to ${user.email}. Open it to activate your account.` : 'Your account was created, but we could not send the verification email. Use "Resend link" to try again.'
+  });
 }));
+
+// ---------- email verification (sign-up link) ----------
+const VERIFY_HOURS = 24;
+const VERIFY_RESEND_SEC = 60;
+const tokenHash = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+
+// Makes a new link (the old one stops working) and emails it. Returns false when the email could not be sent.
+async function sendVerification(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const verifyToken = { hash: tokenHash(token), expiresAt: new Date(Date.now() + VERIFY_HOURS * 3600000), sentAt: new Date() };
+  await User.updateOne({ _id: user._id }, { $set: { verifyToken } });
+  const link = `${siteUrl()}/verify-email?token=${token}`;
+  try { await sendMail({ to: user.email, ...verifyEmail({ name: user.name, link, hours: VERIFY_HOURS }) }); return true; }
+  catch (e) { console.error('[verify-email] email failed:', e.message); return false; }
+}
+
+// Accounts made through sign-up can't log in before the email link is opened.
+function checkVerified(user) {
+  if (user.emailVerified === false) {
+    throw new HttpError(403, 'Please verify your email first. Open the link we sent to your inbox, or ask for a new one.', { needsVerification: true, email: user.email });
+  }
+}
 
 // The login page has a candidate/employer toggle; the super admin may log in from either.
 function checkRole(user, role) {
@@ -60,6 +87,7 @@ router.post('/login', ah(async (req, res) => {
   if (!user || !(await bcrypt.compare(String(password), user.password))) throw new HttpError(401, 'Incorrect email or password');
   if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
   checkRole(user, role);
+  checkVerified(user);
   await sendSession(res, user);
   sendLoginAlert(req, user);
 }));
@@ -146,6 +174,7 @@ router.post('/reset-password', limit(20), ah(async (req, res) => {
   user.resetOtp = undefined;
   user.loginOtp = undefined; // a login code sent before the reset stops working too
   user.passwordChangedAt = new Date();
+  if (user.emailVerified === false) { user.emailVerified = true; user.verifyToken = undefined; } // the emailed code proves the address too
   await user.save();
   res.json({ token: signToken(user), user: user.toSafeJSON() });
   sendLoginAlert(req, user);
@@ -165,6 +194,7 @@ router.post('/login-otp', limit(10), ah(async (req, res) => {
   if (!user) throw new HttpError(404, 'No account found with this email. Check the email or create an account.');
   if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
   checkRole(user, req.body.role);
+  checkVerified(user); // no code for an account that still has to open its sign-up link
   const recentlySent = user.loginOtp?.sentAt && Date.now() - user.loginOtp.sentAt.getTime() < OTP_RESEND_SEC * 1000;
   if (!recentlySent) {
     const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -194,10 +224,35 @@ router.post('/login-otp/verify', limit(20), ah(async (req, res) => {
   const hash = user && loginHash(user._id, otp);
   if (!user || !sameHash(hash, user.loginOtp.hash)) throw new HttpError(400, LOGIN_CODE_WRONG);
   checkRole(user, req.body?.role); // before the code is used up, so switching the toggle and retrying works
+  checkVerified(user);
   const used = await User.updateOne({ _id: user._id, 'loginOtp.hash': hash }, { $unset: { loginOtp: 1 } });
   if (!used.modifiedCount) throw new HttpError(400, LOGIN_CODE_WRONG);
   await sendSession(res, user);
   sendLoginAlert(req, user);
+}));
+
+// POST /api/auth/verify-email { token } — the link from the sign-up email. Activates the account and logs in.
+router.post('/verify-email', limit(20), ah(async (req, res) => {
+  const token = String(req.body?.token || '');
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new HttpError(400, 'This verification link is not valid. Ask for a new one from the login page.');
+  const user = await User.findOne({ 'verifyToken.hash': tokenHash(token) }).select('+verifyToken');
+  if (!user) throw new HttpError(400, 'This verification link is not valid or was already used. If you verified already, just log in.', { invalidLink: true });
+  if (!user.verifyToken.expiresAt || user.verifyToken.expiresAt < new Date()) throw new HttpError(400, 'This verification link has expired. Ask for a new one below.', { expired: true, email: user.email });
+  if (user.status !== 'active') throw new HttpError(403, 'This account has been blocked. Contact support.');
+  user.emailVerified = true;
+  user.verifyToken = undefined;
+  await user.save();
+  await sendSession(res, user);
+}));
+
+// POST /api/auth/resend-verification { email } — always answers the same way, so it cannot reveal who has an account.
+router.post('/resend-verification', limit(5), ah(async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!isEmail(email)) throw new HttpError(400, 'Enter a valid email address');
+  const user = await User.findOne({ email }).select('+verifyToken');
+  const recent = user?.verifyToken?.sentAt && Date.now() - user.verifyToken.sentAt.getTime() < VERIFY_RESEND_SEC * 1000;
+  if (user && user.emailVerified === false && user.status === 'active' && !recent) await sendVerification(user);
+  res.json({ ok: true, message: `If ${email} is waiting for verification, we sent a new link. It expires in ${VERIFY_HOURS} hours.`, resendIn: VERIFY_RESEND_SEC });
 }));
 
 module.exports = router;

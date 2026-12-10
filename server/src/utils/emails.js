@@ -15,8 +15,10 @@ const supportEmail = () => {
 const p = (html, extra = '') => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:${C.ink};${extra}">${html}</p>`;
 const muted = (html) => p(html, `color:${C.muted};font-size:14px;`);
 
-function layout({ preheader, body }) {
+// team: who signs the email. footerLink: the link under the name (the support address, unless given).
+function layout({ preheader, body, team = `${BRAND} Team`, footerLink }) {
   const email = supportEmail();
+  const under = footerLink || (email ? { href: `mailto:${email}`, label: email } : null);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${BRAND}</title></head>
 <body style="margin:0;padding:0;background:${C.page};">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</span>
@@ -30,7 +32,7 @@ function layout({ preheader, body }) {
       <tr><td style="height:4px;background:${C.accent};line-height:4px;font-size:0;">&nbsp;</td></tr>
       <tr><td style="padding:32px;font-family:${FONT};">
         ${body}
-        <p style="margin:24px 0 0;font-size:15px;line-height:1.6;color:${C.ink};">Best regards,<br><strong>${BRAND} Team</strong>${email ? `<br><a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}</p>
+        <p style="margin:24px 0 0;font-size:15px;line-height:1.6;color:${C.ink};">Best regards,<br><strong>${esc(team)}</strong>${under ? `<br><a href="${esc(under.href)}" style="color:${C.accent};text-decoration:none;">${esc(under.label)}</a>` : ''}</p>
       </td></tr>
       <tr><td style="padding:16px 32px;border-top:1px solid ${C.line};background:#fafbfc;font-size:12px;line-height:1.5;color:${C.muted};font-family:${FONT};">
         This is an automated message from ${BRAND}. Please do not reply to it.
@@ -151,9 +153,53 @@ ${supportEmail()}`;
         <td style="border-left:4px solid ${C.danger};background:#fdf2f1;border-radius:6px;padding:12px 16px;font-size:14px;line-height:1.6;color:${C.ink};">
           If you don't recognize this activity, we recommend <strong>changing your password immediately</strong> and contacting our support team.
         </td></tr></table>
-      ${p(`Thank you for using ${BRAND}.`)}`
-  }).replace(`<strong>${BRAND} Team</strong>`, `<strong>${BRAND} Security Team</strong>`);
+      ${p(`Thank you for using ${BRAND}.`)}`,
+    team: `${BRAND} Security Team`
+  });
   return { subject, text, html };
 }
 
-module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, readAgent };
+// The site's address, for links in emails: SITE_URL, else the first CLIENT_ORIGIN.
+const siteUrl = () => (process.env.SITE_URL || (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0]).trim().replace(/\/$/, '');
+
+function verifyEmail({ name, link, hours }) {
+  const subject = `Verify your email | ${BRAND}`;
+  const site = siteUrl();
+  const text = `Hello ${name},
+
+Thank you for signing up with ${BRAND}!
+
+To complete your registration and activate your account, please verify your email address by opening this link:
+${link}
+
+This verification link will expire in ${hours} hours.
+
+If you did not create an account with us, please ignore this email. No further action is required.
+
+If you experience any issues, please contact our support team at ${supportEmail()}.
+
+Best regards,
+Team ${BRAND}
+${site}`;
+  const email = supportEmail();
+  const html = layout({
+    preheader: `Verify your email to activate your ${BRAND} account. The link expires in ${hours} hours.`,
+    body: `${p(`Hello ${esc(name)},`)}
+      ${p(`Thank you for signing up with <strong>${BRAND}</strong>!`)}
+      ${p('To complete your registration and activate your account, please verify your email address by clicking the button below.')}
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
+        <td style="border-radius:10px;background:${C.accent};">
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Verify Email Address</a>
+        </td></tr></table>
+      ${p(`This verification link will expire in <strong>${hours} hours</strong>.`)}
+      ${muted(`Button not working? Copy this link into your browser:<br><a href="${esc(link)}" style="color:${C.accent};word-break:break-all;">${esc(link)}</a>`)}
+      ${muted('If you did not create an account with us, please ignore this email. No further action is required.')}
+      ${p(`If you experience any issues, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`
+  ,
+    team: `Team ${BRAND}`,
+    footerLink: { href: site, label: site.replace(/^https?:\/\//, '') }
+  });
+  return { subject, text, html };
+}
+
+module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, readAgent, siteUrl };

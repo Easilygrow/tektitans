@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { api } from '../../api/client';
 import { homeFor, useAuth } from '../../api/auth';
 import { ErrorBox, Icon, useToast } from '../../components/ui';
+import { CheckYourEmail, ResendVerification } from '../../components/EmailVerify';
 
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,6 +21,7 @@ export default function Auth({ mode }) {
   const [sentMsg, setSentMsg] = useState(''); // set once a code was requested
   const [otp, setOtp] = useState('');
   const [wait, setWait] = useState(0); // seconds until "Resend OTP" is allowed
+  const [pending, setPending] = useState(null); // after sign-up: { email, message } while the account waits for the email link
   const otpRef = useRef(null);
   const toast = useToast();
   const { user, login, loginWithOtp, register } = useAuth();
@@ -51,8 +53,6 @@ export default function Auth({ mode }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const goIn = (u) => { const from = loc.state?.from; nav(from && u.role === 'candidate' ? from : homeFor(u), { replace: true }); };
-  // New accounts pick a plan first; the page then continues to where they were going.
-  const goPlans = (u) => { const from = loc.state?.from; nav('/plans', { replace: true, state: from && u.role === 'candidate' ? { from } : undefined }); };
   const phone = f.phone ? `+91${f.phone.replace(/\D/g, '').slice(-10)}` : undefined;
 
   async function submit(e) {
@@ -60,10 +60,8 @@ export default function Auth({ mode }) {
     if (otpMode && !askCode) { sendOtp(); return; }
     setBusy(true); setError(null);
     try {
-      const u = isLogin
-        ? await (otpMode ? loginWithOtp(f.email.trim(), otp, role) : login(f.email, f.password, role))
-        : await register({ ...f, phone, role });
-      if (isLogin) goIn(u); else goPlans(u);
+      if (isLogin) goIn(await (otpMode ? loginWithOtp(f.email.trim(), otp, role) : login(f.email, f.password, role)));
+      else { const r = await register({ ...f, phone, role }); setPending({ email: r.email, message: r.message }); window.scrollTo(0, 0); }
     } catch (err) { setError(err); } finally { setBusy(false); }
   }
 
@@ -71,6 +69,7 @@ export default function Auth({ mode }) {
     <div className="auth-wrap">
       <Seo title={isLogin ? 'Log in' : 'Create your account'} desc={isLogin ? 'Log in to TekTitans.' : 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.'} noindex={isLogin} />
       <div className="pw-card auth-card" style={{ gap: 'var(--space-6)' }}>
+        {pending ? <CheckYourEmail email={pending.email} message={pending.message} /> : <>
         <div className="stack-2">
           <h1 className="pw-h3">{isLogin ? 'Log in' : 'Create your account'}</h1>
           <p className="pw-support">{isLogin ? 'Welcome back. Pick how you use the portal.' : role === 'candidate' ? 'Free for candidates. Get your verified skill score.' : 'Post jobs and shortlist pre-assessed freshers.'}</p>
@@ -80,6 +79,7 @@ export default function Auth({ mode }) {
           <button type="button" aria-pressed={role === 'employer'} onClick={() => setRole('employer')}>Employer</button>
         </div>
         <ErrorBox error={error} />
+        {error?.details?.needsVerification && <ResendVerification email={error.details.email} />}
         <form className="form-stack" onSubmit={submit} noValidate>
           {!isLogin && (
             <div className="field"><label htmlFor="a-name">Full name</label><input id="a-name" className="input" autoComplete="name" required value={f.name} onChange={set('name')} /></div>
@@ -135,6 +135,7 @@ export default function Auth({ mode }) {
         <p className="pw-support" style={{ textAlign: 'center' }}>
           {isLogin ? <>New here? <Link to={`/register${role === 'employer' ? '?role=employer' : ''}`}>Create an account</Link></> : <>Already have an account? <Link to="/login">Log in</Link></>}
         </p>
+        </>}
       </div>
     </div>
   );

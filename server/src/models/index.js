@@ -63,6 +63,14 @@ const userSchema = new Schema(
       type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
       select: false
     },
+    // false only for accounts made through sign-up that have not clicked the email link yet. Older accounts and
+    // accounts the super admin or a company creates have no value, and count as verified.
+    emailVerified: Boolean,
+    // Sign-up email link: only a hash of its token is stored.
+    verifyToken: {
+      type: new Schema({ hash: String, expiresAt: Date, sentAt: Date }, { _id: false }),
+      select: false
+    },
     // "Log in with OTP" code. Kept apart from resetOtp so a login code cannot reset a password.
     loginOtp: {
       type: new Schema({ hash: String, expiresAt: Date, attempts: { type: Number, default: 0 }, sentAt: Date }, { _id: false }),
@@ -132,6 +140,7 @@ userSchema.methods.toSafeJSON = function () {
   delete o.password;
   delete o.resetOtp;
   delete o.loginOtp;
+  delete o.verifyToken;
   delete o.passwordChangedAt;
   o.profileCompleteness = this.profileCompleteness();
   // What the panel menus show. accessRole must be populated for a custom role to count.

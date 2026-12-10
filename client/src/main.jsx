@@ -12,6 +12,7 @@ import { PanelLayout, PublicLayout, RequireRole } from './components/Layouts';
 import Landing from './pages/public/Landing';
 import Auth from './pages/public/Auth';
 import ForgotPassword from './pages/public/ForgotPassword';
+import VerifyEmail from './pages/public/VerifyEmail';
 import JobSearch from './pages/public/JobSearch';
 import JobDetail from './pages/public/JobDetail';
 import Practice from './pages/public/Practice';
@@ -93,6 +94,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/login" element={<Auth mode="login" />} />
               <Route path="/register" element={<Auth mode="register" />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/jobs" element={<JobSearch />} />
               <Route path="/jobs/:id" element={<JobDetail />} />
               <Route path="/practice" element={<Practice />} />

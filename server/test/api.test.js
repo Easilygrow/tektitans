@@ -9,7 +9,7 @@ const mongoose = require('mongoose');
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { seed } = require('../src/seed/seed');
-const { Question } = require('../src/models');
+const { Question, User } = require('../src/models');
 
 const uri = process.env.MONGO_TEST_URI || 'mongodb://127.0.0.1:27017/portal_test';
 let app;
@@ -44,7 +44,12 @@ test('candidate registers, cannot self-register as admin', async () => {
   const no = await request(app).post('/api/auth/register').send({ name: 'X', email: 'x@y.in', password: 'Password1', role: 'superadmin' });
   assert.equal(no.status, 400);
   const r = await request(app).post('/api/auth/register').send({ name: 'Priya Nair', email: 'priya@test.in', password: 'Password1', phone: '9811122233' });
-  assert.equal(r.status, 201); tok.cand = r.body.token;
+  assert.equal(r.status, 201);
+  assert.equal(r.body.needsVerification, true);
+  assert.equal(r.body.token, undefined, 'no session before the email link is opened');
+  assert.equal((await request(app).post('/api/auth/login').send({ email: 'priya@test.in', password: 'Password1' })).status, 403);
+  await User.updateOne({ email: 'priya@test.in' }, { emailVerified: true }); // as if the link was opened
+  tok.cand = (await request(app).post('/api/auth/login').send({ email: 'priya@test.in', password: 'Password1' })).body.token;
   const dup = await request(app).post('/api/auth/register').send({ name: 'Priya', email: 'priya@test.in', password: 'Password1' });
   assert.equal(dup.status, 409);
 });

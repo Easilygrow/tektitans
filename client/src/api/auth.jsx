@@ -29,13 +29,16 @@ export function AuthProvider({ children }) {
     const { token, user: u } = await api('/auth/login-otp/verify', { method: 'POST', body: { email, otp, role } });
     tokenStore.set(token); setUser(u); return u;
   }, []);
-  const register = useCallback(async (data) => {
-    const { token, user: u } = await api('/auth/register', { method: 'POST', body: data });
-    tokenStore.set(token); setUser(u); return u;
+  // Sign-up does not log in: the account waits for the link in the verification email.
+  const register = useCallback((data) => api('/auth/register', { method: 'POST', body: data }), []);
+  // The email link: activates the account and logs in.
+  const verifyEmail = useCallback(async (token) => {
+    const { token: t, user: u } = await api('/auth/verify-email', { method: 'POST', body: { token } });
+    tokenStore.set(t); setUser(u); return u;
   }, []);
   const logout = useCallback(() => { tokenStore.set(null); setUser(null); }, []);
 
-  const value = useMemo(() => ({ user, ready, login, loginWithOtp, register, logout, refresh, setUser }), [user, ready, login, loginWithOtp, register, logout, refresh]);
+  const value = useMemo(() => ({ user, ready, login, loginWithOtp, register, verifyEmail, logout, refresh, setUser }), [user, ready, login, loginWithOtp, register, verifyEmail, logout, refresh]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 

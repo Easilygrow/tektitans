@@ -5,6 +5,8 @@ import { date } from '../../utils';
 import { LEVEL_LABEL, runUrl, testTitle, topicsUrl } from './testLinks';
 import { useState } from 'react';
 
+const CARDS_PER_PAGE = 6;
+
 const timeTaken = (a) => { const s = Math.max(0, Math.round((new Date(a.submittedAt) - new Date(a.startedAt)) / 1000)); return a.submittedAt ? `${Math.floor(s / 60)}m ${s % 60}s` : '—'; };
 
 export default function Tests() {
@@ -17,6 +19,7 @@ export default function Tests() {
   const nav = useNavigate();
 
   const items = data ? [...data.items].sort((a, b) => (b.skill.toLowerCase() === focus) - (a.skill.toLowerCase() === focus)) : [];
+  const subjects = usePaged(items, { initialLimit: CARDS_PER_PAGE, resetKey: focus });
   const missing = focus && data && !data.items.some((i) => i.skill.toLowerCase() === focus);
 
   return (
@@ -36,8 +39,8 @@ export default function Tests() {
         {tab === 'topics' && <>
           <ErrorBox error={error} onRetry={reload} />
           {loading && !data ? <Spinner /> : (
-            <div className="pw-grid pw-grid--3">
-              {items.map((t) => (
+            <div className="stack-6"><div className="pw-grid pw-grid--3">
+              {subjects.items.map((t) => (
                   <article key={t.skill} className="pw-card" style={t.skill.toLowerCase() === focus ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : undefined}>
                     <div className="row-between"><h2 className="pw-h4">{t.skill}</h2>{t.score !== null && <span className="pw-badge"><Icon name="badge" size={14} />{t.score}/100</span>}</div>
                     <p className="pw-support">{t.questionCount} questions · {t.minutes} min{t.topics.length ? ` · ${t.topics.slice(0, 3).join(', ')}` : ''}</p>
@@ -49,6 +52,7 @@ export default function Tests() {
                   </article>
               ))}
             </div>
+            <Pager page={subjects.pager.page} total={subjects.pager.total} limit={subjects.pager.limit} onPage={(n) => { subjects.pager.onPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /></div>
           )}
         </>}
 
