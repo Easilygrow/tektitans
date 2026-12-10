@@ -20,7 +20,7 @@ const leftText = (t) => (!t ? '' : t.ms <= 0 ? 'Expired' : t.ms < DAY ? `${t.hou
 
 function CurrentBadge({ endsAt }) { const t = useTimeLeft(endsAt); return <span className="pw-badge">Current plan{t ? ` · ${leftText(t)}` : ''}</span>; }
 
-// Countdown card for the current plan: big number of days left and a bar of time used.
+// Countdown card for the current plan: a ring with the days left, the plan's dates and a bar of time used.
 function PlanCountdown({ sub }) {
   const t = useTimeLeft(sub.endsAt);
   if (!t) return null;
@@ -28,13 +28,34 @@ function PlanCountdown({ sub }) {
   const pct = Math.min(100, Math.max(0, (t.ms / total) * 100));
   const expired = t.ms <= 0;
   const soon = !expired && t.days <= 7;
+  const used = Math.min(sub.days || 0, Math.max(0, (sub.days || 0) - Math.max(0, t.days)));
+  const R = 52; const C = 2 * Math.PI * R;
+  const state = expired ? ['Expired', 'is-expired'] : soon ? ['Ending soon', 'is-soon'] : ['Active', ''];
   return (
-    <div className={`sp-countdown ${expired ? 'is-expired' : soon ? 'is-soon' : ''}`} role="status">
-      <div className="sp-countdown__num">
-        {expired ? <strong>Expired</strong> : t.ms < DAY ? <><strong>{t.hours}<small>h</small> {t.minutes}<small>m</small></strong><span>left</span></> : <><strong>{t.days}</strong><span>{t.days === 1 ? 'day left' : 'days left'}</span></>}
+    <div className={`sp-countdown ${state[1]}`} role="status">
+      <div className="sp-countdown__ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="132" height="132">
+          <circle cx="60" cy="60" r={R} className="sp-countdown__track" />
+          <circle cx="60" cy="60" r={R} className="sp-countdown__arc" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 60 60)" />
+        </svg>
+        <div className="sp-countdown__num">
+          {expired ? <strong className="is-word">0</strong> : t.ms < DAY ? <strong>{t.hours}<small>h</small></strong> : <strong>{t.days}</strong>}
+          <span>{expired ? 'days left' : t.ms < DAY ? `${t.minutes}m left` : t.days === 1 ? 'day left' : 'days left'}</span>
+        </div>
       </div>
-      <div className="sp-countdown__bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
-      <div className="sp-countdown__meta"><span>{sub.name}{sub.price ? '' : ' (free)'}</span><span>{expired ? 'Ended' : 'Ends'} {date(sub.endsAt)}</span></div>
+      <div className="sp-countdown__body">
+        <div className="sp-countdown__head">
+          <span className="sp-countdown__icon"><Icon name={sub.price ? 'star' : 'gift'} size={20} /></span>
+          <div className="sp-countdown__title"><span className="sp-countdown__label">Current plan</span><strong>{sub.name}{sub.price ? '' : ' (free)'}</strong></div>
+          <span className="sp-countdown__pill"><i />{state[0]}</span>
+        </div>
+        <div className="sp-countdown__bar" aria-hidden="true"><span style={{ width: `${100 - pct}%` }} /></div>
+        <div className="sp-countdown__stats">
+          <div><span>Started</span><strong>{sub.startedAt ? date(sub.startedAt) : '—'}</strong></div>
+          <div><span>{expired ? 'Ended' : 'Ends'}</span><strong>{date(sub.endsAt)}</strong></div>
+          <div><span>Used</span><strong>{used} of {sub.days} days</strong></div>
+        </div>
+      </div>
     </div>
   );
 }
