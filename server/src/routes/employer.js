@@ -11,7 +11,7 @@ const { guard, employerRules } = require('../utils/access');
 const { sendApplicantMessage } = require('../utils/message');
 const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
-const { subscriptionOf, unlocksJobTest } = require('../utils/plans');
+const { subscriptionOf, unlocksJobTest, isActive } = require('../utils/plans');
 const { questionScope } = require('../utils/questions');
 
 const jobOpts = async (req) => ({ canTest: unlocksJobTest(await subscriptionOf(req.user)) });
@@ -90,7 +90,7 @@ router.get('/jobs', ah(async (req, res) => {
 
 router.post('/jobs', ah(async (req, res) => {
   await myCompany(req);
-  if (!(await subscriptionOf(req.user))) throw new HttpError(403, 'Choose a plan for your company to post jobs', { needsPlan: true });
+  if (!isActive(await subscriptionOf(req.user))) throw new HttpError(403, 'Choose a plan for your company to post jobs', { needsPlan: true });
   const data = readJobBody(req.body, await jobOpts(req));
   requireJobBasics(data);
   await checkJobTest(data, questionScope(req.user));

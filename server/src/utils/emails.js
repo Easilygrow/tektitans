@@ -192,7 +192,6 @@ ${site}`;
           <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Verify Email Address</a>
         </td></tr></table>
       ${p(`This verification link will expire in <strong>${hours} hours</strong>.`)}
-      ${muted(`Button not working? Copy this link into your browser:<br><a href="${esc(link)}" style="color:${C.accent};word-break:break-all;">${esc(link)}</a>`)}
       ${muted('If you did not create an account with us, please ignore this email. No further action is required.')}
       ${p(`If you experience any issues, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`
   ,
@@ -202,4 +201,58 @@ ${site}`;
   return { subject, text, html };
 }
 
-module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, readAgent, siteUrl };
+// Promo code email, in the same look and wording style as the sign-up (verify) email:
+// greeting, the code in a box, a button to the Plans page with the code filled in, support line, signature.
+function promoEmail({ name, code, days, role, expiresAt }) {
+  const site = siteUrl();
+  const link = `${site}/plans?promo=${encodeURIComponent(code)}`;
+  const loginLink = `${site}/login?role=${role === 'employer' ? 'employer' : 'candidate'}`;
+  const len = days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`;
+  const forWho = role === 'employer' ? 'your company' : 'you';
+  const what = role === 'employer' ? 'post jobs, add job tests and track applicants' : 'apply to jobs, take skill tests and track your applications';
+  const until = expiresAt ? new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
+  const email = supportEmail();
+  const subject = `Your promo code: ${len} free | ${BRAND}`;
+  const text = `Hello ${name},
+
+Thank you for being part of ${BRAND}!
+
+Here is your promo code. It gives ${forWho} ${len} of ${BRAND} free:
+
+${code}
+
+Login here: ${loginLink}
+
+Then open this link to apply the code (it is filled in for you):
+${link}
+
+With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.${until ? `\n\nThis code can be applied until ${until}.` : ''}
+
+After the ${len}, you can continue by choosing a paid plan.
+
+If you experience any issues, please contact our support team at ${email}.
+
+Best regards,
+Team ${BRAND}
+${site}`;
+  const html = layout({
+    preheader: `Your promo code ${code} gives ${forWho} ${len} of ${BRAND} free.`,
+    body: `${p(`Hello ${esc(name)},`)}
+      ${p(`Thank you for being part of <strong>${BRAND}</strong>!`)}
+      ${p(`Here is your promo code. It gives ${forWho} <strong>${len} of ${BRAND} free</strong>.`)}
+      ${otpBox(code).replace('letter-spacing:10px', 'letter-spacing:4px')}
+      ${p(`To apply it, <a href="${esc(loginLink)}" target="_blank" style="color:${C.accent};font-weight:700;">Login here</a>, then click the button below. The code is filled in for you.`)}
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
+        <td style="border-radius:10px;background:${C.accent};">
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Apply Promo Code</a>
+        </td></tr></table>
+      ${p(`With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.${until ? ` This code can be applied until <strong>${esc(until)}</strong>.` : ''}`)}
+      ${muted(`After the ${len}, you can continue by choosing a paid plan.`)}
+      ${p(`If you experience any issues, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`,
+    team: `Team ${BRAND}`,
+    footerLink: { href: site, label: site.replace(/^https?:\/\//, '') }
+  });
+  return { subject, text, html };
+}
+
+module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, readAgent, siteUrl };

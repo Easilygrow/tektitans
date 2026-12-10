@@ -40,7 +40,7 @@ const educationSchema = new Schema(
 // so later price changes by the super admin do not change it.
 const subscriptionSchema = new Schema(
   {
-    plan: { type: String, required: true }, // trial | half | year
+    plan: { type: String, required: true }, // trial | half | year | promo
     name: String,
     price: Number, // ₹ at the time of choosing
     days: Number,
@@ -392,11 +392,33 @@ const subscriptionLogSchema = new Schema(
     audience: { type: String, enum: ['candidate', 'employer'], required: true },
     plan: String, name: String, price: Number, days: Number,
     startedAt: Date, endsAt: Date,
-    payment: { type: String, enum: ['free', 'skipped', 'paid'], default: 'skipped' }
+    payment: { type: String, enum: ['free', 'skipped', 'paid'], default: 'skipped' },
+    promo: String // the promo code, when the plan came from one
   },
   { timestamps: true }
 );
 subscriptionLogSchema.index({ createdAt: -1 });
+
+// ---------- Promo code ----------
+// A code the super admin makes and emails to users. Applying it on the Plans page gives a free plan for `days`.
+// Each candidate, and each company, can apply a code once.
+const promoCodeSchema = new Schema(
+  {
+    code: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    days: { type: Number, default: 90 },
+    audience: { type: String, enum: ['all', 'candidate', 'employer'], default: 'all' },
+    expiresAt: Date, // last moment the code can be applied (empty = no end)
+    active: { type: Boolean, default: true },
+    redemptions: { type: Number, default: 0 },
+    emailed: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], select: false }, // who already got the email
+    emailedCount: { type: Number, default: 0 },
+    lastEmailedAt: Date,
+    sendingSince: Date, // set while emails go out; cleared when done
+    lastError: String,
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
+  },
+  { timestamps: true }
+);
 
 // ---------- Resume file ----------
 // One uploaded resume per candidate (PDF or Word, up to 2 MB), kept in the database so it survives redeploys.
@@ -448,6 +470,7 @@ module.exports = {
   ResumeFile: mongoose.model('ResumeFile', resumeFileSchema),
   Plan: mongoose.model('Plan', planSchema),
   SubscriptionLog: mongoose.model('SubscriptionLog', subscriptionLogSchema),
+  PromoCode: mongoose.model('PromoCode', promoCodeSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   Subject: mongoose.model('Subject', subjectSchema),
   Topic: mongoose.model('Topic', topicSchema),

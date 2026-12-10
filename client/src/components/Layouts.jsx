@@ -27,8 +27,10 @@ export function BrandLogo() {
 
 // The plan that applies: a candidate's own, or an employer's company plan.
 export const subscriptionOf = (u) => (u?.role === 'candidate' ? u.subscription : u?.role === 'employer' && u.company && typeof u.company === 'object' ? u.company.subscription : null) || null;
-// Candidates and companies pick a plan after sign-up before using their area.
-export const needsPlan = (u) => (u?.role === 'candidate' || u?.role === 'employer') && !subscriptionOf(u)?.plan;
+// A plan counts until its end date; after that a new plan is needed.
+export const isPlanActive = (sub) => !!(sub?.plan && (!sub.endsAt || new Date(sub.endsAt) > new Date()));
+// Candidates and companies pick a plan after sign-up (and again when it ends) before using their area.
+export const needsPlan = (u) => (u?.role === 'candidate' || u?.role === 'employer') && !isPlanActive(subscriptionOf(u));
 
 export function RequireRole({ roles, planFree = false }) {
   const { user, ready } = useAuth();
