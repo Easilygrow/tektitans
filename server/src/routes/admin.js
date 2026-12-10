@@ -299,6 +299,30 @@ router.patch('/companies/:id', ah(async (req, res) => {
   res.json({ company: c });
 }));
 
+// POST /api/admin/companies/:id/status { status: 'active' | 'inactive' }
+// Inactive: the company's people cannot log in and its live jobs are closed. Active again: those jobs reopen.
+router.post('/companies/:id/status', ah(async (req, res) => {
+  const status = String((req.body || {}).status || '');
+  if (!['active', 'inactive'].includes(status)) throw new HttpError(400, 'Status must be active or inactive');
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Company not found');
+  const c = await Company.findByIdAndUpdate(req.params.id, { status }, { new: true });
+  if (!c) throw new HttpError(404, 'Company not found');
+  const r = status === 'inactive'
+    ? await Job.updateMany({ company: c._id, status: 'approved' }, { status: 'closed', pausedByAdmin: true })
+    : await Job.updateMany({ company: c._id, pausedByAdmin: true }, { status: 'approved', $unset: { pausedByAdmin: 1 } });
+  res.json({ company: c, jobs: r.modifiedCount || 0 });
+}));
+
+// POST /api/admin/companies/:id/payment-due { due: true | false }
+// Due: a free trial or promo plan stops counting; at their next login the company sees Pricing and must buy a paid plan.
+router.post('/companies/:id/payment-due', ah(async (req, res) => {
+  const due = !!(req.body || {}).due;
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Company not found');
+  const c = await Company.findByIdAndUpdate(req.params.id, due ? { paymentDue: true } : { $unset: { paymentDue: 1 } }, { new: true });
+  if (!c) throw new HttpError(404, 'Company not found');
+  res.json({ company: c });
+}));
+
 router.post('/companies/:id/verify', ah(async (req, res) => {
   const { action, note } = req.body || {};
   if (!['verify', 'reject'].includes(action)) throw new HttpError(400, 'Action must be verify or reject');

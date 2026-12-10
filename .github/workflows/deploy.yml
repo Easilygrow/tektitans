@@ -111,6 +111,11 @@ jobs:
           done
           echo "Health check failed"; exit 1
 
+      - name: Payment check (Razorpay order with the server's keys)
+        continue-on-error: true
+        run: |
+          ssh -i ~/.ssh/deploy_key ubuntu@"$HOST" "cd /opt/tektitans/server && timeout 60 node scripts/payment-check.js"
+
       - name: AI check (model in use + one test question)
         continue-on-error: true
         run: |

@@ -177,7 +177,11 @@ const companySchema = new Schema(
     verification: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
     verificationNote: String,
     owner: { type: Schema.Types.ObjectId, ref: 'User' },
-    subscription: subscriptionSchema
+    subscription: subscriptionSchema,
+    // Super admin controls: an inactive company cannot log in and its jobs are taken down;
+    // paymentDue ends a free trial or promo plan and makes the company buy a paid plan.
+    status: { type: String, enum: ['active', 'inactive'], default: 'active' },
+    paymentDue: Boolean
   },
   { timestamps: true }
 );
@@ -243,6 +247,7 @@ const jobSchema = new Schema(
     testAutoReject: { type: Boolean, default: false }, // applicants scoring below testCutoff are rejected on apply
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'closed'], default: 'pending' },
+    pausedByAdmin: Boolean, // closed because the super admin made the company inactive; reopened when it is active again
     reviewNote: String,
     spamFlag: { type: Boolean, default: false },
     views: { type: Number, default: 0 }

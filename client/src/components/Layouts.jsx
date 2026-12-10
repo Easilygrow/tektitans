@@ -26,9 +26,15 @@ export function BrandLogo() {
 }
 
 // The plan that applies: a candidate's own, or an employer's company plan.
-export const subscriptionOf = (u) => (u?.role === 'candidate' ? u.subscription : u?.role === 'employer' && u.company && typeof u.company === 'object' ? u.company.subscription : null) || null;
+// When the super admin marks a company's payment as due, its plan stops counting until it buys a paid plan.
+export const subscriptionOf = (u) => {
+  if (u?.role === 'candidate') return u.subscription || null;
+  if (u?.role !== 'employer' || !u.company || typeof u.company !== 'object') return null;
+  const sub = u.company.subscription || null;
+  return u.company.paymentDue ? { ...(sub || { plan: 'none', name: 'No plan' }), paymentDue: true } : sub;
+};
 // A plan counts until its end date; after that a new plan is needed.
-export const isPlanActive = (sub) => !!(sub?.plan && (!sub.endsAt || new Date(sub.endsAt) > new Date()));
+export const isPlanActive = (sub) => !!(sub?.plan && !sub.paymentDue && (!sub.endsAt || new Date(sub.endsAt) > new Date()));
 // Candidates and companies pick a plan after sign-up (and again when it ends) before using their area.
 export const needsPlan = (u) => (u?.role === 'candidate' || u?.role === 'employer') && !isPlanActive(subscriptionOf(u));
 
