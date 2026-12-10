@@ -74,11 +74,31 @@ function Trophy() {
   );
 }
 
-// Tells Google the site's name and logo (shown beside search results).
+const HOME_DESC = 'Practise free skill tests, earn a verified score and get hired for fresher IT jobs in India. Employers post jobs and shortlist pre-assessed tech freshers.';
+
+// Answers shown on the page and sent to Google as FAQPage data. Keep in step with the product,
+// and with HOME_DESC/FAQS in server/src/routes/prerender.js.
+const FAQS = [
+  ['What is TekTitans?', 'TekTitans is a career platform for tech freshers in India. You learn, practise topic-wise questions, take timed skill tests and apply to fresher jobs with a verified score that employers can see.'],
+  ['Are the skill tests free?', 'Yes. Sign up free and start practising and taking skill tests in Java, JavaScript, Python, SQL and more with the free trial. Longer plans unlock job tests for 6 months or a year.'],
+  ['What is a verified skill score?', 'It is the score you earn in a timed TekTitans skill test. It appears on your profile and applications, so recruiters can shortlist you on what you can actually do, not just your resume.'],
+  ['What kind of jobs are listed?', 'Fresher and early-career tech roles such as frontend and backend developer, data analyst, QA and testing, from companies hiring across India and remotely.'],
+  ['Can I apply with no work experience?', 'Yes. TekTitans is built for freshers. Many jobs need no experience, and a strong verified score helps you stand out.'],
+  ['How do employers hire on TekTitans?', 'Employers post a job, choose the skills it needs and shortlist candidates who have already passed the relevant tests. Posting a job is free.']
+];
+
+// Tells Google the site's name and logo (shown beside search results), the job search box and the FAQ.
 const HOME_LD = [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo.png`, email: BUSINESS.email, sameAs: Object.values(SOCIAL),
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/logo.png`, description: HOME_DESC, email: BUSINESS.email, sameAs: Object.values(SOCIAL),
     contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: BUSINESS.email, areaServed: 'IN', availableLanguage: ['en', 'hi'], ...(BUSINESS.phone && { telephone: BUSINESS.phone }) } },
-  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL }
+  {
+    '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL,
+    potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/jobs?q={search_term_string}`, 'query-input': 'required name=search_term_string' }
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: FAQS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } }))
+  }
 ];
 
 export default function Landing() {
@@ -91,13 +111,13 @@ export default function Landing() {
 
   return (
     <div className="home">
-      <Seo jsonLd={HOME_LD} />
+      <Seo desc={HOME_DESC} jsonLd={HOME_LD} />
       {/* ---------- hero ---------- */}
       <section className="home-hero">
         <div className="pw-container home-hero__grid">
           <div className="home-hero__text">
-            <h1><span>From Practice </span><span>to Offer, in 4 </span><span>Simple Steps.</span></h1>
-            <p>Skip the resume black hole. Prove your skills, get noticed, and land the job.</p>
+            <h1><span>Skill Tests &amp; </span><span>IT Jobs for </span><span>Tech Freshers.</span></h1>
+            <p>From practice to offer in 4 simple steps. Prove your skills, get noticed and land the job.</p>
             <div className="home-hero__actions">
               <Link className="pw-btn pw-btn--primary pw-btn--lg home-btn" to={isCandidate ? '/candidate/tests' : '/register'}>Start Learning<Icon name="arrowRight" size={18} /></Link>
               <a className="pw-btn pw-btn--lg home-btn home-btn--glass" href="#how"><span className="home-play"><Icon name="play" size={12} /></span>See How It Works</a>
@@ -203,6 +223,24 @@ export default function Landing() {
               <Link className="pw-btn pw-btn--lg home-cta__primary" to={isEmployer ? '/employer/jobs/new' : '/register?role=employer'}>Post a Job Free<Icon name="arrowRight" size={18} /></Link>
               <Link className="pw-btn pw-btn--lg home-cta__ghost" to="/jobs">Explore Jobs<Icon name="arrowRight" size={18} /></Link>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- FAQ ---------- */}
+      <section className="home-sec" id="faq">
+        <div className="pw-container home-split home-split--top">
+          <div className="home-intro">
+            <p className="home-eyebrow">FAQ</p>
+            <h2>Frequently asked questions</h2>
+          </div>
+          <div className="home-faq">
+            {FAQS.map(([q, a]) => (
+              <details key={q} className="home-faq__item">
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>

@@ -7,6 +7,7 @@ export const SITE_NAME = 'TekTitans';
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '');
 const DEFAULT_DESC = 'TekTitans helps tech freshers practise skill tests, earn verified scores and get hired. Employers post jobs and shortlist pre-assessed candidates.';
 const DEFAULT_IMAGE = '/og-image.png';
+export const HOME_TITLE = `${SITE_NAME} – Skill Tests & IT Jobs for Freshers in India`;
 
 /**
  * title     page title, shown as "<title> | TekTitans" (the home page passes none)
@@ -17,7 +18,7 @@ const DEFAULT_IMAGE = '/og-image.png';
  */
 export default function Seo({ title, desc = DEFAULT_DESC, path, image = DEFAULT_IMAGE, type = 'website', noindex = false, jsonLd }) {
   const loc = useLocation();
-  const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME}: Learn. Practice. Get Hired.`;
+  const fullTitle = title ? `${title} | ${SITE_NAME}` : HOME_TITLE;
   const url = SITE_URL + (path ?? loc.pathname);
   const img = /^https?:/.test(image) ? image : SITE_URL + image;
   const description = String(desc).replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -36,6 +37,7 @@ export default function Seo({ title, desc = DEFAULT_DESC, path, image = DEFAULT_
       <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content={`${SITE_NAME}: Learn. Practice. Get Hired.`} />
       {/* og-image.png is a 1200×630 banner, so link previews show it large. */}
+      <meta property="og:locale" content="en_IN" />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
