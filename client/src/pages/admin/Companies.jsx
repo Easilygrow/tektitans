@@ -74,6 +74,25 @@ export default function AdminCompanies() {
   };
   const [reject, setReject] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [confirm, setConfirm] = useState(null); // { c, kind: 'status' | 'payment' }
+  const [busy, setBusy] = useState(false);
+
+  // Make a company inactive/active, or ask it to pay (its free trial or promo plan stops counting).
+  async function control() {
+    const { c, kind } = confirm;
+    setBusy(true);
+    try {
+      if (kind === 'status') {
+        const next = c.status === 'inactive' ? 'active' : 'inactive';
+        const r = await api(`/admin/companies/${c._id}/status`, { method: 'POST', body: { status: next } });
+        toast(next === 'inactive' ? `${c.name} is inactive${r.jobs ? `. ${r.jobs} live ${r.jobs === 1 ? 'job' : 'jobs'} closed.` : ''}` : `${c.name} is active again${r.jobs ? `. ${r.jobs} ${r.jobs === 1 ? 'job' : 'jobs'} reopened.` : ''}`);
+      } else {
+        await api(`/admin/companies/${c._id}/payment-due`, { method: 'POST', body: { due: !c.paymentDue } });
+        toast(c.paymentDue ? `Payment request for ${c.name} removed` : `${c.name} must buy a paid plan at next login`);
+      }
+      setConfirm(null); reload();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
   const [doc, setDoc] = useState(null); // company whose business document is open
 
   async function act(c, action, note) {
@@ -103,20 +122,21 @@ export default function AdminCompanies() {
 
         {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
         {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No companies found" text={q || verification ? 'Try a different search or status.' : 'Nothing to review.'} /> : (
-          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1000 }}>
-            <thead><tr><th>Company</th><th>Owner</th><th>Checks</th><th>Jobs</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
+          <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 1060 }}>
+            <thead><tr><th>Company</th><th>Owner</th><th>Checks</th><th>Jobs</th><th>Plan</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{paged.items.map((c) => (
               <tr key={c._id}>
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.name}</strong><span>{[c.city && [c.city, c.state, c.pinCode].filter(Boolean).join(', '), c.gstNumber && `GSTIN ${c.gstNumber}`].filter(Boolean).join(' · ')} · joined {date(c.createdAt)}</span>{c.address && <span style={{ fontSize: 13 }}>{c.address}</span>}{c.website && <a href={c.website} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>{c.website}</a>}</div></td>
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.owner?.name || '—'}</strong><span>{c.owner?.email}</span></div></td>
                 <td><div className="stack-2" style={{ gap: 4 }}><Check ok={c.checks.gst} label="GSTIN format" /><Check ok={c.checks.domainEmail} label="Domain email" /><Check ok={c.checks.website} label="Website" /><Check ok={c.checks.document} label="Document" />
-                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} onClick={() => setDoc(c)}><Icon name="eye" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
+                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} title="View or download" aria-label={`View document of ${c.name}`} onClick={() => setDoc(c)}><Icon name="eye" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{c.jobs ? <Link className="co-jobs-link" to={`/admin/jobs?company=${c._id}&cname=${encodeURIComponent(c.name)}`} title={`See all jobs of ${c.name}`}>{c.jobs}</Link> : 0}</td>
-                <td><Status value={c.verification} /></td>
+                <td><div className="cell-title" style={{ minWidth: 120 }}>{c.subscription?.plan ? <><strong style={{ fontWeight: 500 }}>{c.subscription.name || c.subscription.plan}</strong><span>{c.subscription.price ? 'Paid' : 'Free'} · {new Date(c.subscription.endsAt) > new Date() ? `till ${date(c.subscription.endsAt)}` : 'ended'}</span></> : <span className="muted">No plan</span>}{c.paymentDue && <span className="status status--dot status--blocked" style={{ marginTop: 4, alignSelf: 'flex-start' }}>Payment pending</span>}</div></td>
+                <td><div className="stack-2" style={{ gap: 6 }}><Status value={c.verification} />{c.status === 'inactive' && <span className="status status--dot status--blocked">Inactive</span>}</div></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                   <button className="icon-btn" title="Edit details" aria-label={`Edit ${c.name}`} onClick={() => setEdit(c)}><Icon name="edit" size={18} /></button>
-                  {c.document?.name && <button className="icon-btn" title="View business document" aria-label={`View document of ${c.name}`} onClick={() => setDoc(c)}><Icon name="eye" size={18} /></button>}
-                  {c.document?.name && <button className="icon-btn" title="Download business document" aria-label={`Download document of ${c.name}`} onClick={() => getDoc(c, toast)}><Icon name="download" size={18} /></button>}
+                  <button className="icon-btn" title={c.paymentDue ? 'Remove payment request' : 'Ask for payment (paid plan needed)'} aria-label={`${c.paymentDue ? 'Remove payment request for' : 'Ask for payment from'} ${c.name}`} aria-pressed={!!c.paymentDue} style={{ color: c.paymentDue ? 'var(--danger)' : undefined }} onClick={() => setConfirm({ c, kind: 'payment' })}><Icon name="rupee" size={18} /></button>
+                  <button className="icon-btn" title={c.status === 'inactive' ? 'Make active' : 'Make inactive'} aria-label={`${c.status === 'inactive' ? 'Make active' : 'Make inactive'}: ${c.name}`} aria-pressed={c.status === 'inactive'} style={{ color: c.status === 'inactive' ? 'var(--danger)' : undefined }} onClick={() => setConfirm({ c, kind: 'status' })}><Icon name="power" size={18} /></button>
                   {c.verification !== 'verified' && <button className="icon-btn" title="Verify" aria-label={`Verify ${c.name}`} style={{ color: 'var(--accent)' }} onClick={() => act(c, 'verify')}><Icon name="check" size={18} /></button>}
                   {c.verification !== 'rejected' && <button className="icon-btn" title="Reject" aria-label={`Reject ${c.name}`} style={{ color: 'var(--danger)' }} onClick={() => setReject({ c, note: '' })}><Icon name="close" size={18} /></button>}
                 </div></td>
@@ -128,6 +148,19 @@ export default function AdminCompanies() {
       </section>
       {edit && !doc && <EditCompany company={edit} onView={setDoc} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
       {doc && <DocViewer company={doc} onClose={() => setDoc(null)} />}
+      {confirm && (() => {
+        const { c, kind } = confirm;
+        const off = kind === 'status' ? c.status !== 'inactive' : !c.paymentDue;
+        const title = kind === 'status' ? (off ? 'Make company inactive?' : 'Make company active?') : (off ? 'Ask for payment?' : 'Remove payment request?');
+        const text = kind === 'status'
+          ? (off ? <>People from <strong>{c.name}</strong> will not be able to log in, and its live jobs will be closed. You can make it active again later; those jobs then reopen.</> : <>People from <strong>{c.name}</strong> can log in again, and the jobs closed when it was made inactive reopen.</>)
+          : (off ? <><strong>{c.name}</strong>'s free trial or promo plan stops counting. At their next login they see the Pricing page and must buy a paid plan. Free trial and promo codes are not offered.</> : <><strong>{c.name}</strong> goes back to its current plan{c.subscription?.endsAt ? ` (till ${date(c.subscription.endsAt)})` : ''}.</>);
+        return (
+          <Modal title={title} onClose={() => setConfirm(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setConfirm(null)}>Cancel</button><button className="pw-btn pw-btn--primary" disabled={busy} onClick={control}>{busy ? 'Saving…' : 'Yes'}</button></>}>
+            <p>{text}</p>
+          </Modal>
+        );
+      })()}
       {reject && (
         <Modal title={`Reject ${reject.c.name}`} onClose={() => setReject(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setReject(null)}>Cancel</button><button className="pw-btn pw-btn--primary" onClick={() => act(reject.c, 'reject', reject.note)}>Reject</button></>}>
           <div className="field"><label htmlFor="rc-note">Reason (shown to the employer)</label><textarea id="rc-note" className="textarea" value={reject.note} onChange={(e) => setReject({ ...reject, note: e.target.value })} placeholder="e.g. GSTIN does not match the company name." /></div>

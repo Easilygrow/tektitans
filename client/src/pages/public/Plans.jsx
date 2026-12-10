@@ -68,8 +68,10 @@ export default function Plans() {
   const current = data?.subscription;
   const priceOf = (p) => (isEmployer ? p.employerPrice : p.candidatePrice);
   const expired = !!(current?.endsAt && new Date(current.endsAt) <= new Date());
+  // The super admin marked this company's payment as due: only paid plans, no trial or promo code.
+  const due = !!current?.paymentDue;
   // A paid or promo plan that is still running locks the other plans until it ends; a free trial can be upgraded.
-  const paidLock = !!(current && (current.price > 0 || current.plan === 'promo') && !expired);
+  const paidLock = !!(current && !due && (current.price > 0 || current.plan === 'promo') && !expired);
   // Promo code: from the email link (?promo=CODE), or kept from before login.
   const [code, setCode] = useState(() => new URLSearchParams(loc.search).get('promo') || sessionStorage.getItem('tt_promo') || '');
   const [applying, setApplying] = useState(false);
@@ -134,27 +136,30 @@ export default function Plans() {
       <Seo title="Choose your plan" noindex />
       <div className="pw-container pw-section-inner">
         <div className="pw-heading-group pw-heading-group--center">
-          <h1 className="pw-h2">{expired ? 'Your plan has ended' : current ? 'Your plan' : 'Choose a plan to get started'}</h1>
-          <p className="pw-lead">{expired
+          <h1 className="pw-h2">{due ? 'Payment pending' : expired ? 'Your plan has ended' : current ? 'Your plan' : 'Choose a plan to get started'}</h1>
+          <p className="pw-lead">{due
+            ? <>Your company's {current.plan === 'none' ? 'free access' : <strong>{current.name}</strong>} has ended. Buy a paid plan to keep posting jobs and reviewing applicants.</>
+            : expired
             ? <>Your <strong>{current.name}</strong> plan ended on <strong>{date(current.endsAt)}</strong>. Choose a plan to continue.</>
             : current
             ? <>You are on <strong>{current.name}</strong>{current.endsAt ? <>, valid until <strong>{date(current.endsAt)}</strong></> : ''}. {paidLock ? 'You can choose another plan after it ends.' : current.price ? 'You can choose another plan now.' : 'You can upgrade to a paid plan at any time.'}</>
             : isEmployer ? 'Pick a plan for your company. Every plan includes job tests.' : 'Start with a free trial or pick a longer plan.'}</p>
         </div>
-        {current && <PlanCountdown sub={current} />}
+        {current && !due && <PlanCountdown sub={current} />}
+        {due && <div className="callout" role="status"><Icon name="alert" /><span>Free trial and promo codes are not available for your company now. Choose a paid plan below.</span></div>}
 
-        <form className="pw-card promo-box" onSubmit={applyCode}>
+        {!due && <form className="pw-card promo-box" onSubmit={applyCode}>
           <div className="promo-box__text"><Icon name="gift" size={20} /><div><strong>Have a promo code?</strong><span className="pw-support">Apply it to get your free months.</span></div></div>
           <label className="sr-only" htmlFor="promo-code">Promo code</label>
           <input id="promo-code" className="input promo-box__input" placeholder="Enter code" autoComplete="off" maxLength={40} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
           <button className="pw-btn pw-btn--primary" disabled={applying || !code.trim()}>{applying ? 'Applying…' : 'Apply code'}</button>
-        </form>
+        </form>}
 
         <div className="pw-grid pw-grid--3 pw-pricing-grid">
-          {items.map((p) => {
+          {items.filter((p) => !due || priceOf(p) > 0).map((p) => {
             const price = priceOf(p);
             const featured = p.key === 'year';
-            const isCurrent = current?.plan === p.key && !expired;
+            const isCurrent = current?.plan === p.key && !expired && !due;
             const trialGone = p.key === 'trial' && data.trialUsed && !isCurrent;
             const locked = paidLock && !isCurrent;
             return (
