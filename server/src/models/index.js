@@ -231,6 +231,17 @@ const jobSchema = new Schema(
       difficulty: { type: String, enum: ['easy', 'medium', 'hard'] },
       questions: [{ type: Schema.Types.ObjectId, ref: 'Question' }]
     }],
+    // Job test written by AI from the chosen skills (like skill tests). Made once when the job is saved; same questions for every applicant.
+    aiTest: {
+      skills: [String],
+      level: { type: String, enum: ['mixed', 'easy', 'medium', 'hard'] },
+      perSkill: Number,
+      key: String, // skills + level + count: a change makes a new set of questions
+      status: { type: String, enum: ['preparing', 'ready', 'failed'] },
+      questions: [{ type: Schema.Types.ObjectId, ref: 'AiQuestion' }],
+      preparedAt: Date,
+      error: String
+    },
     testCutoff: { type: Number, min: 0, max: 100 }, // pass mark (%) for the job test; below it is highlighted
     testMinutes: { type: Number, min: 1, max: 180 }, // countdown for the job test, set by the poster
     testAutoReject: { type: Boolean, default: false }, // applicants scoring below testCutoff are rejected on apply

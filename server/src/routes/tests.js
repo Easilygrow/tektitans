@@ -7,6 +7,7 @@ const rateLimit = require('express-rate-limit');
 const { LEVELS, TESTABLE, IN_SKILL_TEST, findQuestions, clean, keyOf } = require('../utils/questions');
 const { getCatalog, findSubject, takeTest, ensureSubjects, ensuringNow } = require('../utils/aiTests');
 const { personalSkills } = require('../utils/domains');
+const { hasJobTest, jobTestIds, nudgeJobTest } = require('../utils/jobAiTest');
 const { suggestTopics } = require('../utils/ai');
 const { isExpired, cleanAnswers, finishAttempt, closeOverdue } = require('../utils/attempts');
 const { requireAuth, requireRole } = require('../middleware/auth');
@@ -176,7 +177,7 @@ function publicAttempt(attempt, questions) {
 async function startJobTest(req, res, jobId) {
   if (!mongoose.isValidObjectId(jobId)) throw new HttpError(404, 'Job not found');
   const job = await Job.findOne({ _id: jobId, status: 'approved' });
-  if (!job || !(job.testBlocks || []).length) throw new HttpError(404, 'This job has no test');
+  if (!job || !hasJobTest(job)) throw new HttpError(404, 'This job has no test');
   if (await Application.exists({ job: job._id, candidate: req.user._id })) throw new HttpError(409, 'You have already applied to this job');
   if (await TestAttempt.exists({ candidate: req.user._id, job: job._id, status: { $ne: 'in_progress' } })) throw new HttpError(409, 'You have already taken this job’s test');
   if (!hasResume(req.user)) throw new HttpError(403, 'Upload your resume before taking this job’s test', { needsResume: true });
@@ -184,15 +185,21 @@ async function startJobTest(req, res, jobId) {
   const existing = await TestAttempt.findOne({ candidate: req.user._id, status: 'in_progress' });
   if (existing) {
     if (String(existing.job) === String(job._id)) {
-      const qs = await Question.find({ _id: { $in: existing.questions } });
+      const qs = await findQuestions(existing.questions);
       const ordered = existing.questions.map((id) => qs.find((q) => String(q._id) === String(id))).filter(Boolean);
       return res.json({ attempt: publicAttempt(existing, ordered), resumed: true });
     }
     throw new HttpError(409, `Finish your ${testName(existing)} test first`);
   }
 
-  const ids = [...new Set(job.testBlocks.flatMap((b) => b.questions.map(String)))];
-  const pool = await Question.find({ _id: { $in: ids }, status: 'active', ...TESTABLE });
+  if (job.aiTest && job.aiTest.key && job.aiTest.status !== 'ready') {
+    nudgeJobTest(job);
+    throw new HttpError(409, 'This job’s test is still being prepared. Please try again in a few minutes.', { preparing: true });
+  }
+  const ids = jobTestIds(job);
+  const pool = job.aiTest && job.aiTest.key
+    ? await findQuestions(ids)
+    : await Question.find({ _id: { $in: ids }, status: 'active', ...TESTABLE });
   if (!pool.length) throw new HttpError(400, 'This job’s test is not available right now');
   // Shuffle the order for each candidate.
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }

@@ -7,6 +7,7 @@ const { computeMatch, applyModeOf } = require('../utils/match');
 const { notifyStatus } = require('../utils/notify');
 const { closeOverdue } = require('../utils/attempts');
 const { isActive } = require('../utils/plans');
+const { hasJobTest, expectedQuestions } = require('../utils/jobAiTest');
 
 const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -23,7 +24,8 @@ function shapeJob(job, user, extra = {}) {
     applyMode: applyModeOf(o),
     // The job test's picked questions stay private; candidates only see how many there are.
     testBlocks: undefined,
-    testQuestions: new Set((o.testBlocks || []).flatMap((b) => (b.questions || []).map(String))).size,
+    aiTest: undefined,
+    testQuestions: expectedQuestions(o),
     ...extra
   };
 }
@@ -151,12 +153,12 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
   if (!isActive(req.user.subscription)) throw new HttpError(403, req.user.subscription && req.user.subscription.plan ? 'Your plan has ended. Choose a plan to keep applying for jobs' : 'Choose a plan to apply for jobs', { needsPlan: true });
   if (!hasResume(req.user)) throw new HttpError(403, 'Upload your resume to apply for jobs', { needsResume: true });
   let jobTest;
-  if (mode === 'test' && (job.testBlocks || []).length) {
+  if (mode === 'test' && hasJobTest(job)) {
     // The job's own test: one taken attempt is needed (any score). Scores below the cutoff still apply; they are highlighted.
     await closeOverdue(req.user._id);
     const attempt = await TestAttempt.findOne({ candidate: req.user._id, job: job._id, status: { $in: ['submitted', 'expired'] } }).sort({ submittedAt: -1 });
     if (!attempt) {
-      const questions = new Set(job.testBlocks.flatMap((b) => b.questions.map(String))).size;
+      const questions = expectedQuestions(job);
       throw new HttpError(403, 'Take this job’s test to apply', { needsJobTest: true, questions });
     }
     jobTest = { attempt: attempt._id, score: attempt.score, passed: attempt.score >= (job.testCutoff ?? 60), endReason: attempt.endReason };

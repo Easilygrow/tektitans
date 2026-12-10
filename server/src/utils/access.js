@@ -3,11 +3,11 @@ const { HttpError } = require('./http');
 
 const ADMIN_MENUS = [
   ['dashboard', 'Dashboard'], ['jobs', 'Job approvals'], ['companies', 'Employer verification'], ['users', 'Users'],
-  ['subjects', 'Subjects'], ['topics', 'Topics'], ['questions', 'Question bank'], ['skills', 'Verified skills'], ['plans', 'Plans & pricing']
+  ['skills', 'Verified skills'], ['plans', 'Plans & pricing']
 ];
 const EMPLOYER_MENUS = [
   ['dashboard', 'Dashboard'], ['jobs', 'Jobs & applicants'], ['post', 'Post a job'], ['candidates', 'Candidate search'],
-  ['subjects', 'Subjects'], ['topics', 'Topics'], ['questions', 'Question bank'], ['users', 'Manage users'], ['company', 'Company profile']
+  ['users', 'Manage users'], ['company', 'Company profile']
 ];
 const MENUS = { admin: ADMIN_MENUS, employer: EMPLOYER_MENUS };
 

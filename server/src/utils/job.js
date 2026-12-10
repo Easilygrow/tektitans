@@ -42,7 +42,9 @@ function readJobBody(body, { canTest = true } = {}) {
       if (!canTest) throw new HttpError(403, 'Choose a plan to use the job test', { needsPlan: true });
       // The job's own test replaces the old "tested skill + cutoff" rows.
       data.minScores = [];
-      data.testBlocks = readTestBlocks(body.testBlocks);
+      // New jobs: AI writes the test from the chosen skills. Older jobs may still send questions picked from the bank.
+      if (body.aiTest) { data.aiTest = require('./jobAiTest').readAiTest(body.aiTest); data.testBlocks = []; }
+      else { data.testBlocks = readTestBlocks(body.testBlocks); data.aiTest = undefined; }
       const cutoff = body.testCutoff === undefined || body.testCutoff === '' ? 60 : Number(body.testCutoff);
       if (!Number.isFinite(cutoff) || cutoff < 0 || cutoff > 100) throw new HttpError(400, 'The pass cutoff must be between 0 and 100');
       data.testCutoff = Math.round(cutoff);
@@ -52,6 +54,7 @@ function readJobBody(body, { canTest = true } = {}) {
       data.testAutoReject = body.testAutoReject === true || body.testAutoReject === 'true';
     } else {
       data.testBlocks = [];
+      data.aiTest = undefined;
       data.testCutoff = undefined;
       data.testMinutes = undefined;
       data.testAutoReject = false;
