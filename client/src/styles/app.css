@@ -1543,3 +1543,24 @@ td .status { text-transform: capitalize; }
 /* Same Login button as on home (the site-page secondary button style must not override it). */
 .pw-root--site .pw-btn.hdr-login { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .pw-root--site .pw-btn.hdr-login:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+
+/* Legal pages (Privacy, Terms, Refund): full width like the home sections, contents list on the left, text on the right */
+.legal-layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+.legal-side { position: sticky; top: 100px; display: flex; flex-direction: column; gap: var(--space-4); }
+.legal-layout .legal { max-width: none; margin: 0; }
+.legal-layout .legal__toc { padding: var(--space-6); gap: var(--space-3); }
+.legal-layout .legal__toc ol { columns: 1; margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--space-2); font-size: 15px; }
+.legal-layout .legal__toc a { color: var(--ink-muted); }
+.legal-layout .legal__toc a:hover { color: var(--accent); }
+.legal-help { padding: var(--space-6); gap: var(--space-2); }
+.legal-help p { margin: 0; }
+.legal__intro { font-size: 17px; color: var(--ink-muted); }
+.legal-layout .legal section + section { padding-top: var(--space-4); border-top: 1px solid rgba(255, 255, 255, .08); }
+.pw-root--site[data-theme="light"] .legal-layout .legal section + section { border-top-color: var(--line); }
+@media (max-width: 1000px) {
+  .legal-layout { grid-template-columns: minmax(0, 1fr); }
+  .legal-side { position: static; }
+  .legal-help { display: none; }
+  .legal-layout .legal__toc ol { columns: 2; display: block; }
+}
+@media (max-width: 640px) { .legal-layout .legal__toc ol { columns: 1; } }

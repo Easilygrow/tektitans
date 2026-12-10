@@ -8,14 +8,22 @@ export default function LegalPage({ title, seoTitle, desc, intro, sections }) {
   return (
     <>
     <Seo title={seoTitle || title} desc={desc} />
-    <PageBanner eyebrow="Legal" title={title} lead={`Last updated: ${BUSINESS.policiesUpdated}`} center compact />
+    <PageBanner eyebrow="Legal" title={title} lead={`Last updated: ${BUSINESS.policiesUpdated}`} icon="shield"
+      nodes={[['file', 'Clear rules'], ['shield', 'Your data safe'], ['mail', 'Ask us']]} />
     <section className="pw-section site-after-banner">
-      <div className="pw-container">
-        <article className="legal pw-card">
-          {intro && <p>{intro}</p>}
-          <nav className="legal__toc" aria-label="On this page">
+      <div className="pw-container legal-layout">
+        <aside className="legal-side">
+          <nav className="pw-card legal__toc" aria-label="On this page">
+            <p className="home-eyebrow">On this page</p>
             <ol>{sections.map((s, i) => <li key={s.h}><a href={`#s${i + 1}`}>{s.h}</a></li>)}</ol>
           </nav>
+          <div className="pw-card legal-help">
+            <strong>Questions?</strong>
+            <p className="pw-support">Write to <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a> or use our <Link to="/contact">contact form</Link>.</p>
+          </div>
+        </aside>
+        <article className="legal pw-card">
+          {intro && <p className="legal__intro">{intro}</p>}
           {sections.map((s, i) => (
             <section key={s.h} id={`s${i + 1}`}>
               <h2 className="pw-h4">{i + 1}. {s.h}</h2>
