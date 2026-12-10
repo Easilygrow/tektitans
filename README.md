@@ -71,5 +71,6 @@ curl -s https://tektitans.in/practice | grep -o '<title>.*</title>'
 - Phone, address, registered name and grievance officer for the About, Contact and legal pages live in
   `client/src/data/business.js`. Empty values are not shown.
 - The Contact form posts to `/api/contact`, which emails `CONTACT_TO` (else `SUPPORT_EMAIL`, else info@tektitans.in), 5 messages an hour per visitor.
-- Google Analytics 4: add a repository variable `GA_MEASUREMENT_ID` (Settings → Secrets and variables → Actions → Variables)
-  with the `G-...` ID; the next deploy turns it on. Signed-in pages are not tracked.
+- Google Analytics 4: the measurement ID is set in `.github/workflows/deploy.yml` (a repository variable `GA_MEASUREMENT_ID`
+  overrides it). Signed-in pages are not tracked. The GA stream has "page changes based on browser history" turned off
+  because the app sends its own page views.
