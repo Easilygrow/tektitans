@@ -66,7 +66,7 @@ export default function Pricing() {
           <p className="pw-support" style={{ textAlign: 'center' }}>More answers on our <Link to="/faq">FAQ page</Link>.</p>
         </div>
       </section>
-      <CtaBanner title={who === 'employer' ? 'Hire your first fresher this week.' : 'Prove your skills, get hired.'}
+      <CtaBanner title={who === 'employer' ? 'Make your next hire this week.' : 'Prove your skills, get hired.'}
         text={who === 'employer' ? 'Post a job free and shortlist candidates who already passed a skill test.' : 'Start with a free trial. No payment details needed.'}
         primary={{ to: signup, label: 'Start free trial' }} secondary={{ to: '/contact', label: 'Talk to us' }} />
     </>

@@ -168,7 +168,7 @@ export function PublicLayout() {
   const resourceItems = [
     { to: '/#how', label: 'How it works', text: 'From practice to offer in four steps', icon: 'book' },
     { to: '/#paths', label: 'Learning paths', text: 'Frontend, Java, Data and QA', icon: 'layers' },
-    { to: '/#jobs', label: 'Latest fresher jobs', text: 'Roles open right now', icon: 'briefcase' },
+    { to: '/#jobs', label: 'Latest jobs', text: 'Roles open right now', icon: 'briefcase' },
     { to: '/blog', label: 'Blog', text: 'Interview questions and career tips', icon: 'file' },
     { to: '/pricing', label: 'Pricing', text: 'Free trial, then simple plans', icon: 'rupee' },
     { to: '/faq', label: 'FAQ', text: 'Answers for candidates and companies', icon: 'info' }
@@ -288,7 +288,7 @@ const SOCIAL_LINKS = [
 function SiteFooter({ compact = false }) {
   const cols = [
     ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests'], ['/blog', 'Blog'], ['/faq', 'FAQ']]],
-    ['For Companies', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#why', 'Why Choose Us'], ['/pricing', 'Pricing'], ['/employers#demo', 'Book a Demo']]],
+    ['For Companies', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Talent'], ['/employers#why', 'Why Choose Us'], ['/pricing', 'Pricing'], ['/employers#demo', 'Book a Demo']]],
     ['Company', [['/about', 'About us'], ['/contact', 'Contact us'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions'], ['/refund-policy', 'Refund Policy']]]
   ];
   return (

@@ -36,7 +36,7 @@ export default function BlogPost() {
           ))}
           <div className="blog-cta">
             {isCompany
-              ? <><strong>Hire freshers who have already proved their skills.</strong><div className="pw-actions"><Link className="pw-btn pw-btn--primary" to="/register?role=employer">Post a job free</Link><Link className="pw-btn pw-btn--secondary" to="/employers#demo">Book a free demo</Link></div></>
+              ? <><strong>Hire candidates who have already proved their skills.</strong><div className="pw-actions"><Link className="pw-btn pw-btn--primary" to="/register?role=employer">Post a job free</Link><Link className="pw-btn pw-btn--secondary" to="/employers#demo">Book a free demo</Link></div></>
               : <><strong>{post.skill ? `Ready to test your ${post.skill}?` : 'Ready to prove your skills?'}</strong><span>Take a free, timed test and add a verified score to your profile.</span><div className="pw-actions"><Link className="pw-btn pw-btn--primary" to={post.skill ? `/candidate/tests?skill=${encodeURIComponent(post.skill)}` : '/practice'}>{post.skill ? `Take the ${post.skill} test` : 'Browse skill tests'}</Link></div></>}
           </div>
           {more.length > 0 && <nav className="blog-more" aria-label="More articles"><h2 className="pw-h4">Read next</h2>{more.map((p) => <Link key={p.slug} to={`/blog/${p.slug}`}>{p.title}</Link>)}</nav>}

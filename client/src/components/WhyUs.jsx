@@ -2,9 +2,9 @@ import { Icon } from './ui';
 
 // "Why choose TekTitans" points, for companies and for candidates.
 export const WHY_COMPANY = [
-  ['badge', 'Scores, not keyword resumes', 'Every score comes from a timed, proctored test on our platform, so you know what a fresher can actually do before you call them.'],
+  ['badge', 'Scores, not keyword resumes', 'Every score comes from a timed, proctored test on our platform, so you know what a candidate can actually do before you call them.'],
   ['clock', 'Shortlist in hours, not weeks', 'Set minimum scores per skill and the applicants who meet them rise to the top. No more reading 500 resumes to find 10 good ones.'],
-  ['graduation', 'Built only for freshers', 'We focus on 0–2 years tech talent, so every candidate is looking for exactly the roles you hire for.'],
+  ['users', 'For every experience level', 'Hire freshers or experienced professionals. Filter by experience and skill score to find the right level for each role.'],
   ['code', 'Your own test questions', 'Add your company’s questions and topics to a job test, on top of our ready-made question bank.'],
   ['rupee', 'Free to start, fair pricing', 'Post your first job free. Plans are priced for Indian startups, with no per-candidate or per-unlock charges.'],
   ['shield', 'Verified, spam-free jobs', 'Every job post is screened automatically, and posts that ask candidates for fees are held back for review, so serious candidates trust the platform.']
@@ -22,7 +22,7 @@ export const COMPARE = [
   ['Applications per job', 'Hundreds, mostly unfit', 'Only those who meet your minimum scores'],
   ['Screening tests', 'Separate tool, extra cost', 'Built in, with your own questions'],
   ['Pricing', 'Per job post or per resume unlock', 'One simple plan, free to start'],
-  ['Focus', 'Every role and level', 'Tech freshers (0–2 years)']
+  ['Experience levels', 'Mixed results you sort by hand', 'Freshers to experienced, filtered by score']
 ];
 
 export function WhyGrid({ items, cols = 3 }) {
