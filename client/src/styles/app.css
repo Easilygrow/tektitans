@@ -1323,7 +1323,6 @@ td .status { text-transform: capitalize; }
   .ai-practice .row-between .pw-btn { width: 100%; }
 }
 
-<<<<<<< Updated upstream
 /* About, Contact and legal pages (pages/info) */
 .legal { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-4); font-size: 16px; line-height: 1.7; color: var(--ink); }
 .legal h1 { margin: 0; }
@@ -1598,10 +1597,8 @@ td .status { text-transform: capitalize; }
 .faq-intro__icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border: 1.5px solid var(--accent); border-radius: var(--radius-full); color: var(--accent); box-shadow: 0 0 16px rgba(79, 247, 184, .35); }
 .pw-root[data-theme="light"] .faq-intro__icon { background: var(--accent-soft); box-shadow: none; }
 @media (max-width: 1000px) { .faq-intro { position: static; } }
-=======
 /* ---------- sign-up email verification ---------- */
 .verify-box { align-items: stretch; }
 .verify-box__icon { align-self: center; display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-full); background: var(--accent-soft); color: var(--accent); }
 .verify-box__icon--danger { background: color-mix(in srgb, var(--danger) 12%, var(--surface-raised)); color: var(--danger); }
 .verify-box__steps { margin: 0; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-subtle); display: grid; gap: var(--space-2); font-size: 15px; color: var(--ink-muted); line-height: 1.5; }
->>>>>>> Stashed changes
