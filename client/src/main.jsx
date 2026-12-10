@@ -50,6 +50,10 @@ import Privacy from './pages/info/Privacy';
 import Terms from './pages/info/Terms';
 import Refund from './pages/info/Refund';
 import NotFound from './pages/info/NotFound';
+import Faq from './pages/info/Faq';
+import Pricing from './pages/info/Pricing';
+import Blog from './pages/info/Blog';
+import BlogPost from './pages/info/BlogPost';
 import Analytics from './analytics';
 
 const employerNav = [
@@ -98,6 +102,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/refund-policy" element={<Refund />} />
+              <Route path="/faq" element={<Faq />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogPost />} />
               <Route element={<RequireRole roles={['candidate', 'employer']} planFree />}>
                 <Route path="/plans" element={<Plans />} />
               </Route>

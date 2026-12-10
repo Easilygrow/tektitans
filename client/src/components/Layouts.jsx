@@ -163,7 +163,9 @@ export function PublicLayout() {
     { to: '/#how', label: 'How it works', text: 'From practice to offer in four steps', icon: 'book' },
     { to: '/#paths', label: 'Learning paths', text: 'Frontend, Java, Data and QA', icon: 'layers' },
     { to: '/#jobs', label: 'Latest fresher jobs', text: 'Roles open right now', icon: 'briefcase' },
-    { to: '/forgot-password', label: 'Account help', text: 'Reset a forgotten password', icon: 'shield' }
+    { to: '/blog', label: 'Blog', text: 'Interview questions and career tips', icon: 'file' },
+    { to: '/pricing', label: 'Pricing', text: 'Free trial, then simple plans', icon: 'rupee' },
+    { to: '/faq', label: 'FAQ', text: 'Answers for candidates and companies', icon: 'info' }
   ];
   const candidateLinks = [['/candidate', 'Dashboard'], ['/jobs', 'Jobs'], ['/candidate/tests', 'Skill tests'], ['/candidate/applications', 'Applications']];
   const doLogout = () => { logout(); nav('/'); };
@@ -279,8 +281,8 @@ const SOCIAL_LINKS = [
 // compact: only the copyright line, for signed-in candidates.
 function SiteFooter({ compact = false }) {
   const cols = [
-    ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests']]],
-    ['For Companies', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#why', 'Why Choose Us'], ['/employers#pricing', 'Pricing'], ['/employers#demo', 'Book a Demo']]],
+    ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests'], ['/blog', 'Blog'], ['/faq', 'FAQ']]],
+    ['For Companies', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#why', 'Why Choose Us'], ['/pricing', 'Pricing'], ['/employers#demo', 'Book a Demo']]],
     ['Company', [['/about', 'About us'], ['/contact', 'Contact us'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions'], ['/refund-policy', 'Refund Policy']]]
   ];
   return (

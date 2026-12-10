@@ -2,14 +2,14 @@
 # One-time (idempotent) server setup for the SEO pages, run by .github/workflows/deploy.yml.
 # 1. Adds SITE_URL to server/.env if missing.
 # 2. Sends /, /jobs, /jobs/<slug>, /practice, /employers, /register and the info pages
-#    (/about, /contact, /privacy, /terms, /refund-policy) from nginx to the API
+#    (/about, /contact, /privacy, /terms, /refund-policy, /faq, /pricing, /blog, /blog/<slug>) from nginx to the API
 #    (server/src/routes/prerender.js). Backs up the site config, checks it with `nginx -t`
 #    and restores the backup if the check fails. Never fails the deploy.
 set -u
 APP_DIR=/opt/tektitans
 MARK="# tektitans-seo"
 # Bump when the list of locations changes: an older block is replaced with the new one.
-VERSION="v2"
+VERSION="v3"
 
 # --- SITE_URL ---------------------------------------------------------------
 ENV_FILE="$APP_DIR/server/.env"
@@ -59,7 +59,7 @@ ind = loc.group(1)
 inc = 'include /etc/nginx/snippets/tektitans-seo.conf;'
 lines = [f'{mark} {version}: public pages get their SEO tags from the API (server/src/routes/prerender.js)']
 for l in ['location = /', 'location = /jobs', 'location = /practice', 'location = /employers', 'location = /register',
-          'location ~ ^/(about|contact|privacy|terms|refund-policy)$', 'location ~ ^/jobs/[^/]+$']:
+          'location ~ ^/(about|contact|privacy|terms|refund-policy|faq|pricing|blog)$', 'location ~ ^/(jobs|blog)/[^/]+$']:
     lines.append(f'{l} {{ proxy_pass {upstream}; {inc} }}')
 block = ''.join(f'{ind}{l}\n' for l in lines) + f'{ind}# end tektitans-seo\n\n'
 open(path, 'w').write(s[:loc.start()] + block + s[loc.start():])

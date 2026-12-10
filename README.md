@@ -16,6 +16,8 @@ already in the HTML (`server/src/routes/prerender.js`):
 | `/jobs/<slug>-<id>` | Job title, company, details, `JobPosting` JSON-LD. Old `/jobs/<id>` links get a 301 to the keyword URL; missing jobs return 404 |
 | `/practice`, `/employers`, `/register` | Page copy |
 | `/about`, `/contact`, `/privacy`, `/terms`, `/refund-policy` | Short summary of the page (full text is in `client/src/pages/info`) |
+| `/faq`, `/blog`, `/blog/<slug>` | Full FAQ and article text from `content/` (shared with the React app), FAQPage / BlogPosting JSON-LD |
+| `/pricing` | Plans and prices from the database |
 
 Job URLs look like `/jobs/react-developer-acme-noida-6b13cc84bfe74919800dba2d`.
 `jobPath()` in `client/src/utils.js` and `server/src/utils/seo.js` must build the same path.
@@ -36,8 +38,8 @@ location = /jobs      { proxy_pass http://127.0.0.1:5000; include /etc/nginx/sni
 location = /practice  { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location = /employers { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location = /register  { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
-location ~ ^/(about|contact|privacy|terms|refund-policy)$ { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
-location ~ ^/jobs/[^/]+$ { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
+location ~ ^/(about|contact|privacy|terms|refund-policy|faq|pricing|blog)$ { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
+location ~ ^/(jobs|blog)/[^/]+$ { proxy_pass http://127.0.0.1:5000; include /etc/nginx/snippets/tektitans-seo.conf; }
 location = /index.html { root /opt/tektitans/client/dist; }
 ```
 
@@ -74,3 +76,10 @@ curl -s https://tektitans.in/practice | grep -o '<title>.*</title>'
 - Google Analytics 4: the measurement ID is set in `.github/workflows/deploy.yml` (a repository variable `GA_MEASUREMENT_ID`
   overrides it). Signed-in pages are not tracked. The GA stream has "page changes based on browser history" turned off
   because the app sends its own page views.
+
+## FAQ and blog
+
+FAQ answers are in `content/faq.json`; blog posts are in `content/blog.json` (newest date first). A post's `body` is a list of
+lines: `## ` heading, `### ` subheading, `- ` list item, anything else a paragraph. `skill` picks the test the post links to.
+Both the React app and the API read these files, so a change shows on the site and to crawlers after the next deploy.
+New posts are added to sitemap.xml automatically.
