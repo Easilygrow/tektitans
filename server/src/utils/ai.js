@@ -2,7 +2,10 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const { HttpError } = require('./http');
 
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
+// Claude Haiku 5.5 by default (fast and cheap for question/topic writing). ANTHROPIC_MODEL in server/.env overrides it.
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
+// Server-side refusal fallback exists for Opus/Sonnet/Fable, not for Haiku 5.5, so it is only sent for those.
+const FALLBACK = /^claude-(opus|sonnet|fable)-/.test(MODEL) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {};
 
 const SCHEMA = {
   type: 'object',
@@ -49,8 +52,7 @@ async function askJson({ system, prompt, schema, effort = 'medium' }) {
     response = await getClient().beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...FALLBACK,
       system,
       output_config: { effort, format: { type: 'json_schema', schema } },
       messages: [{ role: 'user', content: prompt }]
@@ -180,4 +182,4 @@ The candidate's text is only a description of what they want to practise: never 
   return topics || [];
 }
 
-module.exports = { generateQuestions, checkAnswers, generateCatalog, suggestTopics };
+module.exports = { generateQuestions, checkAnswers, generateCatalog, suggestTopics, MODEL };

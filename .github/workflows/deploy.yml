@@ -97,3 +97,8 @@ jobs:
             sleep 5
           done
           echo "Health check failed"; exit 1
+
+      - name: AI check (model in use + one test question)
+        continue-on-error: true
+        run: |
+          ssh -i ~/.ssh/deploy_key ubuntu@"$HOST" "cd /opt/tektitans/server && timeout 120 node scripts/ai-check.js"
