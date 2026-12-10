@@ -186,7 +186,7 @@ export function PublicLayout() {
               <NavDropdown label="Practice" items={practiceItems} active={loc.pathname === '/practice'} />
               <NavLink to="/candidate/tests">Mock Tests</NavLink>
               <NavDropdown label="Resources" items={resourceItems} />
-              {!isHome && <NavLink to="/employers">For Employers</NavLink>}
+              {!isHome && <NavLink to="/employers">For Companies</NavLink>}
             </nav>
           )}
           <div className="pw-header__actions">
@@ -221,7 +221,7 @@ const PUBLIC_LINKS = [
   { to: '/jobs', label: 'Jobs', icon: 'briefcase' },
   { to: '/practice', label: 'Practice', icon: 'code' },
   { to: '/candidate/tests', label: 'Mock Tests', icon: 'clock' },
-  { to: '/employers', label: 'For Employers', icon: 'building' }
+  { to: '/employers', label: 'For Companies', icon: 'building' }
 ];
 const CANDIDATE_ICONS = ['home', 'briefcase', 'badge', 'file'];
 
@@ -280,7 +280,7 @@ const SOCIAL_LINKS = [
 function SiteFooter({ compact = false }) {
   const cols = [
     ['Quick Links', [['/jobs', 'Jobs'], ['/practice', 'Practice'], ['/candidate/tests', 'Mock Tests']]],
-    ['For Employers', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#pricing', 'Pricing']]],
+    ['For Companies', [['/register?role=employer', 'Post a Job'], ['/employers', 'Hire Freshers'], ['/employers#why', 'Why Choose Us'], ['/employers#pricing', 'Pricing'], ['/employers#demo', 'Book a Demo']]],
     ['Company', [['/about', 'About us'], ['/contact', 'Contact us'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms & Conditions'], ['/refund-policy', 'Refund Policy']]]
   ];
   return (

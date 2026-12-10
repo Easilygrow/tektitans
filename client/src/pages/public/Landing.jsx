@@ -5,6 +5,7 @@ import { useAuth } from '../../api/auth';
 import JobCard from '../../components/JobCard';
 import { ErrorBox, Icon, Spinner } from '../../components/ui';
 import { BUSINESS, SOCIAL } from '../../data/business';
+import { WHY_CANDIDATE, WHY_COMPANY } from '../../components/WhyUs';
 
 const STEPS = [
   ['book', 'Learn', 'Pick a skill for the role you want'],
@@ -164,6 +165,27 @@ export default function Landing() {
             <ErrorBox error={error} onRetry={reload} />
             {data && !data.latest.length && <p className="pw-support">New jobs appear here as soon as they are approved.</p>}
             <div className="home-jobs">{data?.latest.slice(0, 6).map((j) => <JobCard key={j._id} job={j} variant="mini" />)}</div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- why choose us ---------- */}
+      <section className="home-sec" id="why">
+        <div className="pw-container home-split">
+          <div className="home-intro">
+            <p className="home-eyebrow">Why choose us</p>
+            <h2>Why TekTitans</h2>
+            <p>Skills first, for both sides of hiring.</p>
+          </div>
+          <div className="home-why">
+            {[['user', 'For freshers', WHY_CANDIDATE, isCandidate ? '/candidate/tests' : '/register', 'Take a free test'],
+              ['building', 'For companies', WHY_COMPANY.slice(0, 4), '/employers', 'See how hiring works']].map(([icon, title, items, to, cta]) => (
+              <div key={title} className="home-why__col">
+                <h3><Icon name={icon} size={22} />{title}</h3>
+                <ul>{items.map(([, t, d]) => <li key={t}><Icon name="check" size={18} /><div><strong>{t}</strong><span>{d}</span></div></li>)}</ul>
+                <Link className="pw-btn pw-btn--secondary home-btn" to={to}>{cta}<Icon name="arrowRight" size={18} /></Link>
+              </div>
+            ))}
           </div>
         </div>
       </section>
