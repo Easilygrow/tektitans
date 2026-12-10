@@ -1693,3 +1693,8 @@ td .status { text-transform: capitalize; }
 .ud__sub { display: block; color: var(--ink-muted); font-size: 13px; }
 .ud__text { margin: 0; font-size: 14px; white-space: pre-line; }
 @media (max-width: 600px) { .ud__grid { grid-template-columns: 1fr; } }
+
+/* Admin: business document viewer */
+.doc-view { display: flex; flex-direction: column; gap: var(--space-2); }
+.doc-view iframe { width: 100%; height: min(70vh, 720px); border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
+.doc-view img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border: 1px solid var(--line); border-radius: var(--radius-md); object-fit: contain; }

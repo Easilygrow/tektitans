@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import DocViewer from './DocViewer';
 import { useApi } from '../../api/hooks';
 import { download } from '../../api/client';
 import { ErrorBox, Icon, Modal, Spinner, useToast } from '../../components/ui';
@@ -59,7 +61,7 @@ function Candidate({ u, extra, toast }) {
   );
 }
 
-function Employer({ u, extra, toast }) {
+function Employer({ u, extra, toast, onDoc }) {
   const c = u.company;
   return (
     <>
@@ -78,7 +80,7 @@ function Employer({ u, extra, toast }) {
           <Row label="Address">{dash(place(c))}</Row>
           <Row label="Plan"><Plan sub={c.subscription} /></Row>
           <Row label="Document">{c.document?.name
-            ? <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ paddingInline: 0, height: 'auto' }} onClick={() => download(`/admin/companies/${c._id}/document`, c.document.name).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={16} />{c.document.kind || c.document.name}</button>
+            ? <span className="row" style={{ gap: 'var(--space-3)' }}><button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ paddingInline: 0, height: 'auto' }} onClick={() => onDoc(c)}><Icon name="eye" size={16} />View {c.document.kind || 'document'}</button><button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ paddingInline: 0, height: 'auto' }} onClick={() => download(`/admin/companies/${c._id}/document`, c.document.name).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={16} />Download</button></span>
             : dash()}</Row>
           <Row label="Jobs posted"><Link to={`/admin/jobs?company=${c._id}&cname=${encodeURIComponent(c.name)}`}>{extra.jobs ?? 0} {extra.jobs === 1 ? 'job' : 'jobs'}</Link></Row>
           <Row label="Team members">{extra.team ?? 0}</Row>
@@ -94,6 +96,8 @@ export default function UserDetails({ id, onClose, onEdit }) {
   const { data, loading, error, reload } = useApi(`/admin/users/${id}/details`);
   const toast = useToast();
   const u = data?.user;
+  const [doc, setDoc] = useState(null);
+  if (doc) return <DocViewer company={doc} onClose={() => setDoc(null)} />;
   return (
     <Modal title="User details" wide onClose={onClose}
       footer={<><button className="pw-btn pw-btn--secondary" onClick={onClose}>Close</button>{u && <button className="pw-btn pw-btn--primary" onClick={() => onEdit(u)}><Icon name="edit" size={18} />Edit</button>}</>}>
@@ -113,7 +117,7 @@ export default function UserDetails({ id, onClose, onEdit }) {
             </div>
           </div>
           {u.role === 'candidate' ? <Candidate u={u} extra={data} toast={toast} />
-            : u.role === 'employer' ? <Employer u={u} extra={data} toast={toast} />
+            : u.role === 'employer' ? <Employer u={u} extra={data} toast={toast} onDoc={setDoc} />
             : <Section title="Admin"><Row label="Organization">{dash(u.organization)}</Row><Row label="Designation">{dash(u.designation)}</Row><Row label="Access">{u.accessRole?.name || 'Full access'}</Row></Section>}
         </div>
       )}
