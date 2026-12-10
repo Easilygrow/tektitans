@@ -1,8 +1,96 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Spinner, useToast } from '../../components/ui';
 import { date, planLength, rupees } from '../../utils';
+
+const AUDIENCE = { all: 'Everyone', candidate: 'Candidates', employer: 'Companies' };
+const randomCode = () => `TITAN-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+// Promo codes: make a code, email it to everyone, see how many applied it.
+function PromoCodes({ onChange }) {
+  const { data, error, reload } = useApi('/admin/promos');
+  const toast = useToast();
+  const [form, setForm] = useState(null);
+  const [confirm, setConfirm] = useState(null); // { promo, total, candidates, employers }
+  const [busy, setBusy] = useState(false);
+  const items = data?.items || [];
+  const sending = items.some((p) => p.sending);
+  // While emails go out, refresh the counts every few seconds.
+  useEffect(() => { if (!sending) return undefined; const t = setInterval(reload, 4000); return () => clearInterval(t); }, [sending, reload]);
+
+  async function create(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      await api('/admin/promos', { method: 'POST', body: { code: form.code, days: Number(form.days), audience: form.audience, expiresAt: form.expiresAt ? `${form.expiresAt}T23:59:59+05:30` : undefined } });
+      toast(`Promo code ${form.code.toUpperCase()} created`); setForm(null); reload();
+    } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+  }
+  async function toggle(p) {
+    try { await api(`/admin/promos/${p._id}`, { method: 'PATCH', body: { active: !p.active } }); reload(); } catch (err) { toast(err.message, 'error'); }
+  }
+  async function askSend(p) {
+    try { setConfirm({ promo: p, ...(await api(`/admin/promos/${p._id}/recipients`)) }); } catch (err) { toast(err.message, 'error'); }
+  }
+  async function send() {
+    setBusy(true);
+    try {
+      const r = await api(`/admin/promos/${confirm.promo._id}/email`, { method: 'POST', body: { confirm: true } });
+      toast(r.queued ? `Sending ${r.queued} emails. The count updates as they go out.` : 'Everyone has already had this email');
+      setConfirm(null); reload(); onChange?.();
+    } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="pw-card dt promo-table" style={{ marginBottom: 'var(--space-6)' }}>
+      <div className="dt__toolbar row-between">
+        <div className="stack-1"><h2 className="pw-h4">Promo codes</h2><span className="pw-support">A code gives a free plan for its days. Each candidate and each company can apply it once. After it ends they choose a paid plan.</span></div>
+        <button className="pw-btn pw-btn--primary" onClick={() => setForm({ code: randomCode(), days: 90, audience: 'all', expiresAt: '' })}><Icon name="plus" size={18} />New code</button>
+      </div>
+      {error && !data ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Spinner /> : !items.length ? <Empty title="No promo codes yet" text="Make a code, then email it to your candidates and companies." /> : (
+        <div className="table-wrap"><table className="table" style={{ minWidth: 960 }}>
+          <thead><tr><th>Code</th><th>Free for</th><th>For</th><th>Apply by</th><th>Emailed</th><th>Applied</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+          <tbody>{items.map((p) => (
+            <tr key={p._id}>
+              <td><span className="promo-code">{p.code}</span></td>
+              <td>{planLength(p.days)}</td>
+              <td>{AUDIENCE[p.audience]}</td>
+              <td>{p.expiresAt ? date(p.expiresAt) : 'No end'}</td>
+              <td style={{ fontVariantNumeric: 'tabular-nums' }}>{p.emailedCount}{p.sending ? ' · sending…' : ''}{p.lastError ? <span className="hint" style={{ display: 'block', color: 'var(--danger, #b42318)' }}>{p.lastError}</span> : null}</td>
+              <td style={{ fontVariantNumeric: 'tabular-nums' }}>{p.redemptions}</td>
+              <td><span className={`status status--dot status--${p.active ? 'active' : 'blocked'}`}>{p.active ? 'On' : 'Off'}</span></td>
+              <td><div className="row" style={{ gap: 'var(--space-2)', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                <button className="pw-btn pw-btn--secondary pw-btn--sm" disabled={!p.active || p.sending} onClick={() => askSend(p)}><Icon name="mail" size={16} />Email to users</button>
+                <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => toggle(p)}>{p.active ? 'Turn off' : 'Turn on'}</button>
+              </div></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+
+      {form && (
+        <Modal title="New promo code" onClose={() => setForm(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setForm(null)}>Cancel</button><button className="pw-btn pw-btn--primary" form="promo-form" disabled={busy || !form.code.trim()}>{busy ? 'Creating…' : 'Create code'}</button></>}>
+          <form id="promo-form" className="form-stack" onSubmit={create}>
+            <div className="field"><label htmlFor="pc-code">Code<span className="req" aria-hidden="true">*</span></label><input id="pc-code" className="input" required maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9-]{3,29}" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /><span className="hint">4 to 30 letters, numbers or dashes.</span></div>
+            <div className="form-grid">
+              <div className="field"><label htmlFor="pc-days">Free days<span className="req" aria-hidden="true">*</span></label><input id="pc-days" className="input" type="number" min={1} max={730} required value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })} /><span className="hint">90 days = {planLength(90)}. Now: {planLength(Number(form.days)) || '—'}.</span></div>
+              <div className="field"><label htmlFor="pc-aud">For</label><select id="pc-aud" className="select" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}>{Object.entries(AUDIENCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            </div>
+            <div className="field"><label htmlFor="pc-exp">Last date to apply</label><input id="pc-exp" className="input" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} /><span className="hint">Leave empty for no end date.</span></div>
+          </form>
+        </Modal>
+      )}
+
+      {confirm && (
+        <Modal title={`Email ${confirm.promo.code}?`} onClose={() => setConfirm(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setConfirm(null)}>Cancel</button><button className="pw-btn pw-btn--primary" disabled={busy || !confirm.total} onClick={send}>{busy ? 'Starting…' : `Send ${confirm.total} emails`}</button></>}>
+          {confirm.total
+            ? <p>This sends the code to <strong>{confirm.total}</strong> {confirm.total === 1 ? 'person' : 'people'} ({confirm.candidates} candidates, {confirm.employers} company users) who have not had it yet. Emails cannot be taken back once sent.</p>
+            : <p>Everyone this code is for has already had the email.</p>}
+        </Modal>
+      )}
+    </section>
+  );
+}
 
 const PAYMENT = { free: ['Free', 'active'], skipped: ['Not collected', 'pending'], paid: ['Paid', 'active'] };
 
@@ -59,6 +147,8 @@ export default function AdminPlans() {
         ))}
       </div>
 
+      <PromoCodes onChange={subs.reload} />
+
       <section className="pw-card dt">
         <div className="dt__toolbar">
           <div className="dt__search" role="search">
@@ -73,7 +163,7 @@ export default function AdminPlans() {
             </select>
             <label className="sr-only" htmlFor="sp-plan">Plan</label>
             <select id="sp-plan" className="select" style={{ width: 'auto' }} value={plan} onChange={(e) => { setPlan(e.target.value); setPage(1); }}>
-              <option value="">All plans</option>{items.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+              <option value="">All plans</option>{items.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}<option value="promo">Promo code</option>
             </select>
           </div>
         </div>

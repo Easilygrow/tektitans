@@ -53,7 +53,11 @@ export default function Auth({ mode }) {
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  const goIn = (u) => { const from = loc.state?.from; nav(from && u.role === 'candidate' ? from : homeFor(u), { replace: true }); };
+  // Back to the page that sent them to log in: candidates to any page, companies only to /plans (a promo link).
+  // New accounts complete their profile first.
+  // A promo link (/plans?promo=CODE) is kept for the Plans page, even if the profile comes first.
+  useEffect(() => { const m = /[?&]promo=([^&]+)/.exec(loc.state?.from || ''); if (m) sessionStorage.setItem('tt_promo', decodeURIComponent(m[1])); }, [loc.state]);
+  const goIn = (u) => { const from = loc.state?.from; const back = from && !u.profilePending && (u.role === 'candidate' || from.startsWith('/plans')); nav(back ? from : homeFor(u), { replace: true }); };
   const phone = f.phone ? `+91${f.phone.replace(/\D/g, '').slice(-10)}` : undefined;
 
   async function submit(e) {
