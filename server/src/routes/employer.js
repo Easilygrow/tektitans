@@ -1,7 +1,9 @@
 const router = require('express').Router();
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const { Job, Application, Company, User, Role, APP_STATUSES } = require('../models');
+const multer = require('multer');
+const { Job, Application, Company, CompanyDoc, User, Role, APP_STATUSES } = require('../models');
+const { readCompanyDoc, DOC_KINDS } = require('../utils/resume');
 const { ah, HttpError, pick, escapeRegex, isEmail } = require('../utils/http');
 const { isLimited } = require('../utils/access');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
@@ -60,22 +62,58 @@ router.get('/company', ah(async (req, res) => {
   res.json({ company });
 }));
 
+// Every company profile field is required, plus a business document.
+const COMPANY_REQUIRED = [['name', 'Company name'], ['website', 'Website'], ['gstNumber', 'GSTIN'], ['type', 'Company type'], ['industry', 'Industry'], ['size', 'Team size'],
+  ['country', 'Country'], ['state', 'State'], ['city', 'City'], ['pinCode', 'PIN code'], ['address', 'Address'], ['about', 'About the company']];
+
 router.put('/company', ah(async (req, res) => {
   const company = await myCompany(req);
-  const data = pick(req.body || {}, ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'about', 'type', 'logo']);
+  const data = pick(req.body || {}, ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'state', 'country', 'pinCode', 'address', 'about', 'type', 'typeOther', 'logo']);
+  for (const k of ['name', 'website', 'gstNumber', 'industry', 'size', 'city', 'state', 'country', 'pinCode', 'address', 'about', 'type', 'typeOther']) if (data[k] !== undefined) data[k] = String(data[k]).trim();
   if (data.logo !== undefined) {
     data.logo = String(data.logo || '') || undefined; // empty string removes the logo
     if (data.logo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.logo) || data.logo.length > 300000)) throw new HttpError(400, 'Logo must be a JPEG, PNG or WEBP image under 200 KB');
   }
-  if (data.gstNumber && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(data.gstNumber).toUpperCase())) throw new HttpError(400, 'Enter a valid 15-character GSTIN');
-  if (data.gstNumber) data.gstNumber = String(data.gstNumber).toUpperCase();
-  if (data.website && !/^https?:\/\//i.test(data.website)) throw new HttpError(400, 'Website must start with http:// or https://');
+  const next = { ...company.toObject(), ...data };
+  const missing = COMPANY_REQUIRED.filter(([k]) => !String(next[k] ?? '').trim()).map(([, label]) => label);
+  if (missing.length) throw new HttpError(400, `Fill in: ${missing.join(', ')}`, { missing });
+  if (next.type === 'other' && !String(next.typeOther || '').trim()) throw new HttpError(400, 'Fill in: Company type (other)', { missing: ['Company type (other)'] });
+  if (data.type && data.type !== 'other') data.typeOther = undefined;
+  if (data.typeOther) data.typeOther = data.typeOther.slice(0, 60);
+  if (!(company.document && company.document.name)) throw new HttpError(400, 'Upload a business document (for example your GST certificate)', { missing: ['Business document'] });
+  if (data.gstNumber !== undefined) data.gstNumber = data.gstNumber.toUpperCase();
+  if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(next.gstNumber).toUpperCase())) throw new HttpError(400, 'Enter a valid 15-character GSTIN');
+  if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(next.website)) throw new HttpError(400, 'Website must start with http:// or https://');
+  if (!/^[1-9][0-9]{5}$/.test(next.pinCode)) throw new HttpError(400, 'PIN code must be 6 digits');
+  if (String(next.address).length > 300) throw new HttpError(400, 'Address can be up to 300 characters');
   const identityChanged = ['name', 'gstNumber', 'website'].some((k) => data[k] !== undefined && data[k] !== company[k]);
   Object.assign(company, data);
   if (identityChanged && company.verification === 'rejected') company.verification = 'pending';
   await company.save();
   if (req.user.profilePending) { req.user.profilePending = undefined; await req.user.save(); } // first-time setup done
   res.json({ company });
+}));
+
+// POST /api/employer/company/document — upload or replace the business document (field "file", plus "kind")
+const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+router.post('/company/document', (req, res, next) => docUpload.single('file')(req, res, (e) => next(e && e.code === 'LIMIT_FILE_SIZE' ? new HttpError(400, 'The file is too large. Upload a file under 5 MB.') : e)), ah(async (req, res) => {
+  const company = await myCompany(req);
+  const kind = String((req.body || {}).kind || '');
+  if (!DOC_KINDS.includes(kind)) throw new HttpError(400, 'Choose the document type');
+  const file = readCompanyDoc(req.file);
+  await CompanyDoc.findOneAndUpdate({ company: company._id }, { ...file, company: company._id }, { upsert: true, setDefaultsOnInsert: true });
+  company.document = { name: file.name, mime: file.mime, size: file.size, kind, uploadedAt: new Date() };
+  if (company.verification === 'rejected') company.verification = 'pending'; // a new document is checked again
+  await company.save();
+  res.json({ company });
+}));
+
+// GET /api/employer/company/document — download your own business document
+router.get('/company/document', ah(async (req, res) => {
+  const doc = await CompanyDoc.findOne({ company: req.user.company });
+  if (!doc) throw new HttpError(404, 'No document uploaded');
+  res.set({ 'Content-Type': doc.mime, 'Content-Disposition': `attachment; filename="${doc.name.replace(/"/g, '')}"` });
+  res.send(doc.data);
 }));
 
 // ---------- jobs ----------

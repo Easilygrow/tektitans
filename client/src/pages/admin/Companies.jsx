@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
-import { api, qs } from '../../api/client';
+import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
 import { date } from '../../utils';
 
@@ -30,7 +30,7 @@ export default function AdminCompanies() {
   return (
     <>
       <div className="page-head">
-        <div><h1 className="pw-h2">Employer verification</h1><p className="pw-support">Check GSTIN, company domain email and website before verifying.{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.items.length}</strong> {data.items.length === 1 ? 'company' : 'companies'}.</> : ''}</p></div>
+        <div><h1 className="pw-h2">Employer verification</h1><p className="pw-support">Check GSTIN, business document, company domain email and website before verifying.{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.items.length}</strong> {data.items.length === 1 ? 'company' : 'companies'}.</> : ''}</p></div>
       </div>
 
       <section className="pw-card dt">
@@ -53,9 +53,10 @@ export default function AdminCompanies() {
             <thead><tr><th>Company</th><th>Owner</th><th>Checks</th><th>Jobs</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{paged.items.map((c) => (
               <tr key={c._id}>
-                <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.name}</strong><span>{[c.city, c.gstNumber && `GSTIN ${c.gstNumber}`].filter(Boolean).join(' · ')} · joined {date(c.createdAt)}</span>{c.website && <a href={c.website} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>{c.website}</a>}</div></td>
+                <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.name}</strong><span>{[c.city && [c.city, c.state, c.pinCode].filter(Boolean).join(', '), c.gstNumber && `GSTIN ${c.gstNumber}`].filter(Boolean).join(' · ')} · joined {date(c.createdAt)}</span>{c.address && <span style={{ fontSize: 13 }}>{c.address}</span>}{c.website && <a href={c.website} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>{c.website}</a>}</div></td>
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.owner?.name || '—'}</strong><span>{c.owner?.email}</span></div></td>
-                <td><div className="stack-2" style={{ gap: 4 }}><Check ok={c.checks.gst} label="GSTIN format" /><Check ok={c.checks.domainEmail} label="Domain email" /><Check ok={c.checks.website} label="Website" /></div></td>
+                <td><div className="stack-2" style={{ gap: 4 }}><Check ok={c.checks.gst} label="GSTIN format" /><Check ok={c.checks.domainEmail} label="Domain email" /><Check ok={c.checks.website} label="Website" /><Check ok={c.checks.document} label="Business document" />
+                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} onClick={() => download(`/admin/companies/${c._id}/document`, c.document.name).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{c.jobs}</td>
                 <td><Status value={c.verification} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
