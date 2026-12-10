@@ -4,6 +4,7 @@
 // but link previews (WhatsApp, LinkedIn, X, Facebook) and many crawlers never run JavaScript and
 // only see client/dist/index.html. This route fills that file in on the server for:
 //   /  /jobs  /jobs/:slug-id  /practice  /employers  /register  /about  /contact  /privacy  /terms  /refund-policy
+//   /faq  /pricing  /blog  /blog/:slug
 // Every tag carries data-rh="true", so react-helmet-async replaces it once the app loads, and React
 // replaces the content inside #root, so visitors get the normal app.
 //
@@ -15,6 +16,7 @@ const mongoose = require('mongoose');
 const { Job } = require('../models');
 const { ah } = require('../utils/http');
 const { siteUrl, jobPath, idFromParam, ctcRange, expRange, jobPostingLd } = require('../utils/seo');
+const { listPlans } = require('../utils/plans');
 
 const SITE_NAME = 'TekTitans';
 const HOME_TITLE = `${SITE_NAME}: Learn. Practice. Get Hired.`;
@@ -80,7 +82,7 @@ function render(html, head, body) {
 }
 
 // Plain, readable version of the page. React replaces it as soon as the app starts.
-const NAV = `<nav aria-label="Main"><a href="/">${SITE_NAME}</a> · <a href="/jobs">Jobs</a> · <a href="/practice">Practice tests</a> · <a href="/employers">For companies</a> · <a href="/register">Sign up free</a></nav>`;
+const NAV = `<nav aria-label="Main"><a href="/">${SITE_NAME}</a> · <a href="/jobs">Jobs</a> · <a href="/practice">Practice tests</a> · <a href="/employers">For companies</a> · <a href="/blog">Blog</a> · <a href="/register">Sign up free</a></nav>`;
 const wrap = (inner) => `<div class="ssr-page" style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,sans-serif;line-height:1.6">${NAV}<main>${inner}</main></div>`;
 
 function jobListHtml(jobs) {
@@ -103,17 +105,28 @@ const CONTACT_EMAIL = 'info@tektitans.in';
 const CONTACT_PHONE = '+91 92665 84111';
 const SOCIAL = ['https://www.facebook.com/profile.php?id=61597046832346', 'https://www.instagram.com/tektitans_official', 'https://www.linkedin.com/company/tektitans/', 'https://x.com/tektitans_'];
 
-// Keep in step with client/src/pages/public/Employers.jsx (COMPANY_FAQ) and components/WhyUs.jsx (WHY_COMPANY).
+// Keep in step with client/src/components/WhyUs.jsx (WHY_COMPANY).
 const WHY_COMPANY = ['Scores, not keyword resumes', 'Shortlist in hours, not weeks', 'Built only for freshers', 'Your own test questions', 'Free to start, fair pricing', 'Verified, spam-free jobs'];
-const COMPANY_FAQ = [
-  ['How much does TekTitans cost?', 'You can start with a free trial and post your first job free. After that, plans start at ₹499 for 6 months for the whole company. There are no per-candidate or per-resume charges.'],
-  ['How are candidate scores verified?', 'Candidates take timed tests on TekTitans with questions drawn from a large bank. Tab switches and similar signals are recorded and shown to you, and a score only counts if the test was finished on the platform.'],
-  ['Can we use our own test questions?', 'Yes. Add your own subjects, topics and questions in the question bank and pick them for a job test, together with our ready-made questions.'],
-  ['What kind of candidates are on TekTitans?', 'Tech freshers and early-career candidates (0–2 years) across India, in development, testing, data and related roles.'],
-  ['How quickly do jobs go live?', 'Most jobs go live as soon as you post them. Posts that look like they ask candidates for money are held for a quick review first.'],
-  ['Do we need to sign a contract?', 'No. Plans run for a fixed period and do not renew automatically. You can stop at any time.']
-];
-const COMPANY_FAQ_LD = () => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: COMPANY_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+// FAQ and blog text shared with the React app.
+const CONTENT = path.resolve(__dirname, '../../../content');
+const FAQ = require(path.join(CONTENT, 'faq.json'));
+const POSTS = require(path.join(CONTENT, 'blog.json')).sort((x, y) => (x.date < y.date ? 1 : -1));
+const COMPANY_FAQ = FAQ.company;
+const faqLd = (items) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+const faqHtml = (items) => items.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('');
+// Same rules as blocks() in client/src/content.js.
+function postHtml(lines) {
+  let html = ''; let inList = false;
+  for (const line of lines) {
+    if (line.startsWith('- ')) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${esc(line.slice(2))}</li>`; continue; }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (line.startsWith('### ')) html += `<h3>${esc(line.slice(4))}</h3>`;
+    else if (line.startsWith('## ')) html += `<h2>${esc(line.slice(3))}</h2>`;
+    else html += `<p>${esc(line)}</p>`;
+  }
+  return inList ? `${html}</ul>` : html;
+}
+const COMPANY_FAQ_LD = () => faqLd(COMPANY_FAQ);
 
 const HOME_LD = () => [
   { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png`, email: CONTACT_EMAIL, sameAs: SOCIAL,
@@ -144,7 +157,7 @@ const PAGES = {
 <h2>How it works</h2><ol><li>Post a job and set minimum scores</li><li>Candidates take the job test</li><li>Shortlist, interview, hire</li></ol>
 <h2>Features</h2>${POINTS.map(([t, d]) => `<h3>${esc(t)}</h3><p>${esc(d)}</p>`).join('')}
 <h2>Why companies choose TekTitans</h2><ul>${WHY_COMPANY.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-<h2>Questions companies ask</h2>${COMPANY_FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
+<h2>Questions companies ask</h2>${faqHtml(COMPANY_FAQ)}
 <p><a href="/register?role=employer">Post a job free</a> · <a href="/contact">Book a free demo</a></p>`
   }),
   '/register': async () => ({
@@ -167,6 +180,22 @@ const PAGES = {
     head: { path: '/terms', title: 'Terms & Conditions', desc: 'The rules for using TekTitans as a candidate or an employer: accounts, skill tests, job posts, plans and payments.' },
     body: '<h1>Terms &amp; Conditions</h1><p>The rules for using TekTitans as a candidate or an employer: accounts, skill tests, job posts, plans and payments.</p>'
   }),
+  '/faq': async () => ({
+    head: { path: '/faq', title: 'FAQ', desc: 'Answers to common questions about TekTitans: skill tests, verified scores, plans, pricing, hiring freshers and account help.', jsonLd: faqLd([...FAQ.candidate, ...FAQ.company]) },
+    body: `<h1>Frequently asked questions</h1><h2>For candidates</h2>${faqHtml(FAQ.candidate)}<h2>For companies</h2>${faqHtml(FAQ.company)}`
+  }),
+  '/pricing': async () => {
+    const plans = await listPlans().catch(() => []);
+    const rs = (n) => (n ? `₹${Number(n).toLocaleString('en-IN')}` : 'Free');
+    return {
+      head: { path: '/pricing', title: 'Pricing', desc: 'Simple plans for candidates and companies. Start with a free trial, then 6 months or 1 year of full access. No auto-renewal, no per-candidate charges.' },
+      body: `<h1>Simple plans, free to start</h1><p>Plans never renew automatically.</p><ul>${plans.map((p) => `<li><strong>${esc(p.name)}</strong>: candidates ${esc(rs(p.candidatePrice))}, companies ${esc(rs(p.employerPrice))}</li>`).join('')}</ul><p><a href="/refund-policy">Refund policy</a></p>`
+    };
+  },
+  '/blog': async () => ({
+    head: { path: '/blog', title: 'Blog: interview questions and career tips for tech freshers', desc: 'Interview questions with answers, career plans for freshers and hiring guides for companies, from the TekTitans team.' },
+    body: `<h1>Interview prep and career tips</h1><ul>${POSTS.map((p) => `<li><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join('')}</ul>`
+  }),
   '/refund-policy': async () => ({
     head: { path: '/refund-policy', title: 'Refund and cancellation policy', desc: 'When TekTitans plans can be cancelled, when you get a refund and how long it takes.' },
     body: `<h1>Refund &amp; Cancellation Policy</h1><p>Full refund within 7 days of payment if the paid plan has not been used. Approved refunds reach the original payment method in 5 to 7 working days. Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>`
@@ -187,6 +216,23 @@ for (const [p, build] of Object.entries(PAGES)) {
     send(res, render(html, headTags(head), wrap(body)));
   }));
 }
+
+router.get('/blog/:slug', ah(async (req, res, next) => {
+  const html = template();
+  if (!html) return next();
+  const post = POSTS.find((p) => p.slug === req.params.slug);
+  if (!post) return send(res, render(html, headTags({ path: req.path, title: 'Article not found', noindex: true }), ''), 404);
+  const url = `${siteUrl()}/blog/${post.slug}`;
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.description,
+    datePublished: post.date, dateModified: post.updated || post.date, mainEntityOfPage: url,
+    author: { '@type': 'Organization', name: post.author || SITE_NAME },
+    publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: `${siteUrl()}/logo.png` } },
+    image: siteUrl() + OG_IMAGE
+  };
+  send(res, render(html, headTags({ path: `/blog/${post.slug}`, type: 'article', title: post.title, desc: post.description, jsonLd: ld }),
+    wrap(`<p><a href="/blog">All articles</a></p><h1>${esc(post.title)}</h1><p>${esc(post.author)} · ${esc(post.date)}</p>${postHtml(post.body)}`)));
+}));
 
 router.get('/jobs/:param', ah(async (req, res, next) => {
   const html = template();

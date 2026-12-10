@@ -1,0 +1,62 @@
+{
+ "company": [
+  [
+   "How much does TekTitans cost?",
+   "You can start with a free trial and post your first job free. After that, plans start at ₹499 for 6 months for the whole company. There are no per-candidate or per-resume charges."
+  ],
+  [
+   "How are candidate scores verified?",
+   "Candidates take timed tests on TekTitans with questions drawn from a large bank. Tab switches and similar signals are recorded and shown to you, and a score only counts if the test was finished on the platform."
+  ],
+  [
+   "Can we use our own test questions?",
+   "Yes. Add your own subjects, topics and questions in the question bank and pick them for a job test, together with our ready-made questions."
+  ],
+  [
+   "What kind of candidates are on TekTitans?",
+   "Tech freshers and early-career candidates (0–2 years) across India, in development, testing, data and related roles."
+  ],
+  [
+   "How quickly do jobs go live?",
+   "Most jobs go live as soon as you post them. Posts that look like they ask candidates for money are held for a quick review first."
+  ],
+  [
+   "Do we need to sign a contract?",
+   "No. Plans run for a fixed period and do not renew automatically. You can stop at any time."
+  ]
+ ],
+ "candidate": [
+  [
+   "Is TekTitans free for candidates?",
+   "Yes, you can sign up, practise and take skill tests free with the free trial. Longer plans unlock job tests for a full 6 months or a year."
+  ],
+  [
+   "What is a verified skill score?",
+   "It is your best score in a timed, proctored skill test on TekTitans. It appears on your profile, and companies use it to shortlist candidates for their jobs."
+  ],
+  [
+   "Which skill tests can I take?",
+   "Java, JavaScript, Python, SQL, React, HTML, CSS, Node.js, Spring Boot, TypeScript, Selenium, manual and API testing, Git, Linux, AWS, aptitude and more. New tests are added regularly."
+  ],
+  [
+   "How long is a test?",
+   "Most skill tests have 10 questions and a 20-minute timer. Tab switches during the test are recorded, so take it in one sitting without leaving the page."
+  ],
+  [
+   "Can I retake a test?",
+   "Yes. You can take the same test again after 24 hours, and your best score is the one shown as your verified score."
+  ],
+  [
+   "Will a company ever ask me for money?",
+   "No. Companies on TekTitans are not allowed to ask candidates for any fee, deposit or payment. If anyone does, report it to info@tektitans.in and we will remove them."
+  ],
+  [
+   "Who can see my profile?",
+   "Companies you apply to can see your profile, resume and relevant scores. Companies searching for candidates can see your profile summary and verified scores. Your password and test answers are never shown."
+  ],
+  [
+   "I forgot my password. What should I do?",
+   "Use Forgot password on the login page. We will email you a 6-digit code to set a new password. You can also log in with a one-time code sent to your email."
+  ]
+ ]
+}

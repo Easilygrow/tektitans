@@ -8,6 +8,8 @@ import { planLength, rupees } from '../../utils';
 import ContactForm from '../../components/ContactForm';
 import { WhyGrid, CompareTable, WHY_COMPANY } from '../../components/WhyUs';
 import { BUSINESS, FOUNDING_OFFER } from '../../data/business';
+import { COMPANY_FAQ, faqLd } from '../../content';
+import FaqList from '../../components/FaqList';
 
 const PROBLEMS = [
   ['file', 'Hundreds of look-alike resumes', 'Every fresher resume lists the same skills. Reading them all takes days and still tells you little.'],
@@ -30,20 +32,7 @@ const FEATURES = [
   ['building', 'Hire as a team', 'Invite HR and hiring managers to your company account and choose what each person can do.']
 ];
 
-export const COMPANY_FAQ = [
-  ['How much does TekTitans cost?', 'You can start with a free trial and post your first job free. After that, plans start at ₹499 for 6 months for the whole company. There are no per-candidate or per-resume charges.'],
-  ['How are candidate scores verified?', 'Candidates take timed tests on TekTitans with questions drawn from a large bank. Tab switches and similar signals are recorded and shown to you, and a score only counts if the test was finished on the platform.'],
-  ['Can we use our own test questions?', 'Yes. Add your own subjects, topics and questions in the question bank and pick them for a job test, together with our ready-made questions.'],
-  ['What kind of candidates are on TekTitans?', 'Tech freshers and early-career candidates (0–2 years) across India, in development, testing, data and related roles.'],
-  ['How quickly do jobs go live?', 'Most jobs go live as soon as you post them. Posts that look like they ask candidates for money are held for a quick review first.'],
-  ['Do we need to sign a contract?', 'No. Plans run for a fixed period and do not renew automatically. You can stop at any time.']
-];
-
-const FAQ_LD = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: COMPANY_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } }))
-};
+const FAQ_LD = faqLd(COMPANY_FAQ);
 
 const Section = ({ eyebrow, title, lead, subtle, id, children }) => (
   <section className={`pw-section ${subtle ? 'pw-section--subtle' : ''}`} id={id} style={id ? { scrollMarginTop: 80 } : undefined}>
@@ -146,11 +135,8 @@ export default function Employers() {
       </Section>
 
       <Section eyebrow="FAQ" title="Questions companies ask" subtle>
-        <div className="emp-faq">
-          {COMPANY_FAQ.map(([q, a]) => (
-            <details key={q} className="pw-card emp-faq__item"><summary>{q}<Icon name="plus" size={18} /></summary><p className="pw-support">{a}</p></details>
-          ))}
-        </div>
+        <FaqList items={COMPANY_FAQ} />
+        <p className="pw-support" style={{ textAlign: 'center' }}>More answers on our <Link to="/faq">FAQ page</Link>.</p>
       </Section>
 
       <section className="pw-section" id="demo" style={{ scrollMarginTop: 80 }}>
