@@ -26,14 +26,17 @@ async function subscriptionOf(user) {
   if (!user) return null;
   if (user.role === 'candidate') return user.subscription && user.subscription.plan ? user.subscription : null;
   if (user.role === 'employer' && user.company) {
-    const c = user.company.subscription !== undefined ? user.company : await Company.findById(user.company).select('subscription').lean();
-    return c && c.subscription && c.subscription.plan ? c.subscription : null;
+    const c = user.company.subscription !== undefined ? user.company : await Company.findById(user.company).select('subscription paymentDue').lean();
+    if (!(c && c.subscription && c.subscription.plan)) return c && c.paymentDue ? { plan: 'none', name: 'No plan', paymentDue: true } : null;
+    const sub = typeof c.subscription.toObject === 'function' ? c.subscription.toObject() : { ...c.subscription };
+    return c.paymentDue ? { ...sub, paymentDue: true } : sub;
   }
   return null;
 }
 
 // A plan counts until its end date. After that the candidate or company chooses (and pays for) a plan again.
-const isActive = (sub, now = new Date()) => !!(sub && sub.plan && (!sub.endsAt || new Date(sub.endsAt) > now));
+// paymentDue: the super admin asked the company to pay, so its free trial or promo plan no longer counts.
+const isActive = (sub, now = new Date()) => !!(sub && sub.plan && !sub.paymentDue && (!sub.endsAt || new Date(sub.endsAt) > now));
 
 // Any running plan (trial, promo or paid) unlocks job tests.
 const unlocksJobTest = (sub) => isActive(sub);

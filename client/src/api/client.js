@@ -26,7 +26,8 @@ export async function api(path, { method = 'GET', body, form, raw } = {}) {
   if (raw && res.ok) return res;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && token) { tokenStore.set(null); window.dispatchEvent(new Event('portal:logout')); }
+    // Session ended, or the super admin made this employer's company inactive: sign out.
+    if ((res.status === 401 || (res.status === 403 && data.details?.companyInactive)) && token) { tokenStore.set(null); window.dispatchEvent(new Event('portal:logout')); }
     throw new ApiError(res.status, data.error || 'Something went wrong', data.details);
   }
   return data;

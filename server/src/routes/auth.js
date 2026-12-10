@@ -6,7 +6,7 @@ const { sendMail, isMailConfigured } = require('../utils/mail');
 const { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, siteUrl } = require('../utils/emails');
 const { User, Company } = require('../models');
 const { ah, HttpError, isEmail } = require('../utils/http');
-const { signToken, requireAuth } = require('../middleware/auth');
+const { signToken, requireAuth, companyInactive, INACTIVE_COMPANY } = require('../middleware/auth');
 
 // Public sign-up: candidates and employers only. Super admins come from the seed script.
 router.post('/register', ah(async (req, res) => {
@@ -77,7 +77,8 @@ function sendLoginAlert(req, user) {
     .catch((e) => console.error('[login-alert] email failed:', e.message));
 }
 async function sendSession(res, user) {
-  await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification subscription' }]);
+  if (await companyInactive(user)) throw new HttpError(403, INACTIVE_COMPANY, { companyInactive: true });
+  await user.populate([{ path: 'accessRole', select: 'name menus base' }, { path: 'company', select: 'name verification subscription paymentDue status' }]);
   res.json({ token: signToken(user), user: user.toSafeJSON() });
 }
 
