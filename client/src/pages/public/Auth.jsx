@@ -12,7 +12,9 @@ export default function Auth({ mode }) {
   const isLogin = mode === 'login';
   const [params] = useSearchParams();
   const [role, setRole] = useState(params.get('role') === 'employer' ? 'employer' : 'candidate');
-  const [f, setF] = useState({ name: '', email: '', password: '', phone: '', companyName: '', companyWebsite: '' });
+  const loc = useLocation();
+  // Coming from the email link: the address is filled in and a note says it is verified.
+  const [f, setF] = useState({ name: '', email: loc.state?.email || '', password: '', phone: '', companyName: '', companyWebsite: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
@@ -26,7 +28,6 @@ export default function Auth({ mode }) {
   const toast = useToast();
   const { user, login, loginWithOtp, register } = useAuth();
   const nav = useNavigate();
-  const loc = useLocation();
 
   useEffect(() => { if (user) nav(homeFor(user), { replace: true }); }, [user, nav]);
   useEffect(() => { if (sentMsg) otpRef.current?.focus(); }, [sentMsg]);
@@ -78,6 +79,7 @@ export default function Auth({ mode }) {
           <button type="button" aria-pressed={role === 'candidate'} onClick={() => setRole('candidate')}>Candidate</button>
           <button type="button" aria-pressed={role === 'employer'} onClick={() => setRole('employer')}>Employer</button>
         </div>
+        {isLogin && loc.state?.verified && !error && <p className="contact-ok" role="status"><Icon name="check" size={18} /> Your email is verified. Log in to complete your profile.</p>}
         <ErrorBox error={error} />
         {error?.details?.needsVerification && <ResendVerification email={error.details.email} />}
         <form className="form-stack" onSubmit={submit} noValidate>

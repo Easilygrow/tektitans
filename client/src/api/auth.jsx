@@ -31,10 +31,10 @@ export function AuthProvider({ children }) {
   }, []);
   // Sign-up does not log in: the account waits for the link in the verification email.
   const register = useCallback((data) => api('/auth/register', { method: 'POST', body: data }), []);
-  // The email link: activates the account and logs in.
+  // The email link: activates the account. The person then logs in themselves (the session the API returns is not kept).
   const verifyEmail = useCallback(async (token) => {
-    const { token: t, user: u } = await api('/auth/verify-email', { method: 'POST', body: { token } });
-    tokenStore.set(t); setUser(u); return u;
+    const { user: u } = await api('/auth/verify-email', { method: 'POST', body: { token } });
+    return u;
   }, []);
   const logout = useCallback(() => { tokenStore.set(null); setUser(null); }, []);
 
