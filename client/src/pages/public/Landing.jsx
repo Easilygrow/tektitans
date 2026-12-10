@@ -191,16 +191,17 @@ export default function Landing() {
             {[['seeker', 'user', 'For job seekers', 'Freshers and experienced professionals', WHY_CANDIDATE, isCandidate ? '/candidate/tests' : '/register', 'Take a free test'],
               ['company', 'building', 'For companies', 'Hire at any level, on proven skills', WHY_COMPANY.slice(0, 4), '/employers', 'See how hiring works']].map(([key, icon, title, sub, items, to, cta]) => (
               <article key={key} className={`why2__panel why2__panel--${key}`}>
-                <header className="why2__top">
+                <div className="why2__intro">
                   <span className="why2__badge"><Icon name={icon} size={24} /></span>
-                  <div><h3>{title}</h3><span>{sub}</span></div>
-                </header>
+                  <h3>{title}</h3>
+                  <span className="why2__sub">{sub}</span>
+                  <Link className="pw-btn why2__cta" to={to}>{cta}<Icon name="arrowRight" size={18} /></Link>
+                </div>
                 <ul className="why2__grid">
                   {items.map(([ic, t, d]) => (
                     <li key={t}><span className="why2__ic"><Icon name={ic} size={20} /></span><strong>{t}</strong><span>{d}</span></li>
                   ))}
                 </ul>
-                <Link className="pw-btn why2__cta" to={to}>{cta}<Icon name="arrowRight" size={18} /></Link>
               </article>
             ))}
           </div>
