@@ -1,0 +1,58 @@
+// Candidate domain: the profile keeps a domain from the list, and skill tests start with the candidate's
+// own skills, then their domain's skills. New subjects get AI topics. Runs without MongoDB or the Claude API.
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
+const { test, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const request = require('supertest');
+const mongoose = require('mongoose');
+
+const ai = require('../src/utils/ai');
+const asked = [];
+ai.generateSubjectTopics = async (names) => { asked.push(...names); return names.map((name) => ({ name: name.toUpperCase(), topics: ['Basics', 'Advanced'] })); };
+const { User, AiCatalog, TestAttempt } = require('../src/models');
+const { signToken } = require('../src/middleware/auth');
+const { createApp } = require('../src/app');
+
+const chain = (v) => { const c = { select: () => c, lean: () => c, sort: () => c, populate: () => c, then: (a, b) => Promise.resolve(v()).then(a, b) }; return c; };
+let user; let catalog;
+User.findById = () => chain(() => user);
+AiCatalog.findById = () => chain(() => catalog && { _id: 'skill-tests', subjects: catalog, refreshedAt: new Date() });
+AiCatalog.updateOne = async (_q, u) => { catalog = u.subjects; };
+TestAttempt.find = () => chain(() => []);
+TestAttempt.findOne = () => chain(() => null);
+TestAttempt.aggregate = async () => [];
+
+const app = createApp();
+const auth = (r) => r.set('Authorization', `Bearer ${signToken(user)}`);
+
+beforeEach(() => {
+  user = User.hydrate({ _id: new mongoose.Types.ObjectId(), name: 'Asha', email: 'asha@t.in', role: 'candidate', status: 'active', skills: ['Java'] });
+  user.save = async () => user;
+  catalog = [{ name: 'Aptitude', topics: ['Ratios'] }, { name: 'Java', topics: ['OOP'] }, { name: 'Sales', topics: ['Closing'] }];
+  asked.length = 0;
+});
+
+test('profile keeps a domain from the list only', async () => {
+  assert.equal((await auth(request(app).put('/api/candidate/profile')).send({ domain: 'Astrology' })).status, 400);
+  const r = await auth(request(app).put('/api/candidate/profile')).send({ domain: 'sales & business development' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.user.domain, 'Sales & Business Development');
+  await new Promise((ok) => setTimeout(ok, 30)); // let the background topic request finish
+  assert.ok(asked.includes('Negotiation'), 'saving the profile gets the domain tests ready');
+});
+
+test('tests list: own skills first, then domain skills, then the rest; missing subjects get AI topics', async () => {
+  user.domain = 'Digital Marketing';
+  user.skills = ['Java', 'Kotlin'];
+  catalog.push({ name: 'SEO', topics: ['Keywords'] });
+  const r = await auth(request(app).get('/api/tests'));
+  assert.equal(r.status, 200);
+  assert.ok(asked.includes('Kotlin') && asked.includes('Google Ads'), 'asked AI for the new subjects');
+  assert.ok(!asked.includes('Java'), 'known subjects are not asked again');
+  const order = r.body.items.map((i) => `${i.skill}:${i.source}`);
+  assert.deepEqual(order.slice(0, 2), ['Java:skill', 'Kotlin:skill'], 'kept the candidate spelling');
+  assert.deepEqual(order.slice(-2), ['Aptitude:null', 'Sales:null'], 'other tests come last');
+  assert.ok(r.body.items.some((i) => i.skill === 'SEO' && i.source === 'domain'));
+  assert.equal(r.body.domain, 'Digital Marketing');
+});

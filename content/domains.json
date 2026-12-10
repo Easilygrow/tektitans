@@ -1,0 +1,22 @@
+[
+  { "name": "Software Development", "skills": ["Java", "Python", "JavaScript", "SQL", "Data Structures", "Git"] },
+  { "name": "Web Development", "skills": ["HTML & CSS", "JavaScript", "React", "Node.js", "SQL"] },
+  { "name": "Mobile App Development", "skills": ["Android", "Kotlin", "Swift", "Flutter", "React Native"] },
+  { "name": "Data Science & Analytics", "skills": ["Python", "SQL", "Excel", "Statistics", "Machine Learning", "Power BI"] },
+  { "name": "Cloud & DevOps", "skills": ["Linux", "AWS", "Docker", "Kubernetes", "Git", "Networking"] },
+  { "name": "Software Testing / QA", "skills": ["Manual Testing", "Selenium", "API Testing", "SQL", "Java"] },
+  { "name": "Cyber Security", "skills": ["Networking", "Linux", "Ethical Hacking", "Cyber Security"] },
+  { "name": "UI/UX Design", "skills": ["UI Design", "UX Research", "Figma", "HTML & CSS"] },
+  { "name": "Digital Marketing", "skills": ["Digital Marketing", "SEO", "Social Media Marketing", "Google Ads", "Content Writing"] },
+  { "name": "Sales & Business Development", "skills": ["Sales", "Negotiation", "Lead Generation", "CRM", "Communication"] },
+  { "name": "Customer Support", "skills": ["Customer Service", "Communication", "Email Writing", "MS Office"] },
+  { "name": "Finance & Accounting", "skills": ["Accounting", "Tally", "GST", "Excel", "Financial Analysis"] },
+  { "name": "Human Resources", "skills": ["Recruitment", "HR Operations", "Labour Laws", "Communication", "Excel"] },
+  { "name": "Operations & Admin", "skills": ["Operations Management", "MS Office", "Excel", "Communication"] },
+  { "name": "Content & Writing", "skills": ["Content Writing", "English Grammar", "SEO", "Copywriting"] },
+  { "name": "Teaching & Education", "skills": ["Teaching Methods", "Communication", "Classroom Management", "MS Office"] },
+  { "name": "Healthcare", "skills": ["Medical Terminology", "Patient Care", "Healthcare Administration"] },
+  { "name": "Banking & Insurance", "skills": ["Banking", "Insurance", "Financial Analysis", "Excel", "Sales"] },
+  { "name": "Mechanical / Civil / Electrical Engineering", "skills": ["AutoCAD", "Engineering Drawing", "Mechanical Engineering", "Civil Engineering", "Electrical Engineering"] },
+  { "name": "Other", "skills": ["Aptitude", "Logical Reasoning", "Verbal Ability", "Communication"] }
+]

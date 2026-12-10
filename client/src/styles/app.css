@@ -316,7 +316,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .cp-fields { display: grid; gap: var(--space-4) var(--space-6); }
 .cp-fields--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cp-fields--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cp-fields--pro { grid-template-columns: minmax(180px, 1fr) minmax(0, 2.2fr); }
+.cp-fields--pro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cp-col-full { grid-column: 1 / -1; }
 @media (max-width: 900px) { .cp-fields--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cp-fields--pro { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .cp-fields--2, .cp-fields--3 { grid-template-columns: 1fr; } }

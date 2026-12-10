@@ -9,6 +9,7 @@ import { initials, resizeImage } from '../../utils';
 import ResumeUpload from '../../components/ResumeUpload';
 import { INDIA_CITIES as CITIES, INDIA_STATES } from '../../data/indiaCities';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
+import { DOMAINS } from '../../content';
 
 const EXPERIENCE = [[0, 'Fresher'], [1, '1 Year'], [2, '2 Years'], [3, '3 Years'], [4, '4 Years'], [5, '5+ Years']];
 const QUALIFICATIONS = ['B.Tech', 'B.E.', 'BCA', 'B.Sc', 'Diploma', 'M.Tech', 'MCA', 'M.Sc', 'MBA', 'Other'];
@@ -24,7 +25,7 @@ function fromUser(u) {
   return {
     firstName: first, lastName: rest.join(' '), email: u.email || '', phone: u.phone || '',
     githubUrl: u.githubUrl || '', linkedinUrl: u.linkedinUrl || '', avatar: u.avatar || '',
-    experienceYears: String(u.experienceYears ?? 0), skills: u.skills || [],
+    experienceYears: String(u.experienceYears ?? 0), skills: u.skills || [], domain: u.domain || '',
     workExperience: u.workExperience || [],
     country: u.country || 'India', state: u.state || '', city: u.city || '', pinCode: u.pinCode || '', address: u.address || '',
     education, projectLink: u.projectLink || '', resumeUrl: u.resumeUrl || '', about: u.about || ''
@@ -37,6 +38,7 @@ function requiredErrors(f) {
   need('firstName', 'Enter your first name');
   need('lastName', 'Enter your last name');
   need('phone', 'Enter your mobile number');
+  need('domain', 'Select your domain');
   need('skills', 'Add at least one skill', f.skills.length > 0);
   need('country', 'Select a country');
   need('state', 'Select a state');
@@ -188,7 +190,7 @@ export default function Profile() {
       const body = {
         name: `${f.firstName.trim()} ${f.lastName.trim()}`.trim(),
         phone: f.phone.trim(), githubUrl: f.githubUrl.trim(), linkedinUrl: f.linkedinUrl.trim(), avatar: f.avatar,
-        experienceYears: Number(f.experienceYears) || 0, skills: f.skills,
+        experienceYears: Number(f.experienceYears) || 0, skills: f.skills, domain: f.domain,
         workExperience: f.workExperience,
         country: f.country, state: f.state, city: f.city.trim(), pinCode: f.pinCode.trim(), address: f.address,
         education: f.education.map((x) => ({ ...x, passingYear: x.passingYear ? Number(x.passingYear) : undefined })),
@@ -262,10 +264,16 @@ export default function Profile() {
           <section className="pw-card cp-card cp-span-8" aria-labelledby="h-pro">
             <CardHead icon="briefcase"><span id="h-pro">Professional Information</span></CardHead>
             <div className="cp-fields cp-fields--pro">
+              <Field id="p-domain" label="Domain" required error={errors.domain} hint="Your line of work. You also get skill tests for this domain.">
+                <select id="p-domain" className="select" value={f.domain} onChange={set('domain')} {...errProps('p-domain', errors.domain)}>
+                  <option value="">Select your domain</option>
+                  {DOMAINS.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+                </select>
+              </Field>
               <Field id="p-experienceYears" label="Total Work Experience" required>
                 <select id="p-experienceYears" className="select" value={f.experienceYears} onChange={set('experienceYears')}>{EXPERIENCE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
               </Field>
-              <Field id="p-skills" label="Skills" required error={errors.skills}>
+              <Field id="p-skills" label="Skills" required error={errors.skills} className="cp-col-full" hint="Your skill tests are made from these skills.">
                 <SkillPicker id="p-skills" value={f.skills} suggestions={skillSuggestions} error={errors.skills} onChange={setSkills}
                   onOthers={() => { setOthersOpen(true); setTimeout(() => document.getElementById('p-other')?.focus(), 0); }} />
               </Field>

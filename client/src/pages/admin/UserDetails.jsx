@@ -25,6 +25,7 @@ function Candidate({ u, extra, toast }) {
     <>
       <Section title="Profile">
         <Row label="Headline">{dash(u.designation)}</Row>
+        <Row label="Domain">{dash(u.domain)}</Row>
         <Row label="Experience">{u.experienceYears ? `${u.experienceYears} years` : 'Fresher'}</Row>
         <Row label="Address">{dash(place(u))}</Row>
         <Row label="Plan"><Plan sub={u.subscription} /></Row>

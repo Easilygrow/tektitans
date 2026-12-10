@@ -3,7 +3,7 @@ import { useApi } from '../../api/hooks';
 import { Empty, ErrorBox, Icon, Spinner, Pager, usePaged } from '../../components/ui';
 import { date } from '../../utils';
 import { LEVEL_LABEL, runUrl, testTitle, topicsUrl } from './testLinks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const CARDS_PER_PAGE = 6;
 
@@ -18,8 +18,30 @@ export default function Tests() {
   const [tab, setTab] = useState('topics');
   const nav = useNavigate();
 
-  const items = data ? [...data.items].sort((a, b) => (b.skill.toLowerCase() === focus) - (a.skill.toLowerCase() === focus)) : [];
-  const subjects = usePaged(items, { initialLimit: CARDS_PER_PAGE, resetKey: focus });
+  const all = data?.items || [];
+  const mineSkills = all.filter((t) => t.source === 'skill');
+  const mineDomain = all.filter((t) => t.source === 'domain');
+  const others = all.filter((t) => !t.source).sort((a, b) => (b.skill.toLowerCase() === focus) - (a.skill.toLowerCase() === focus));
+  const subjects = usePaged(others, { initialLimit: CARDS_PER_PAGE, resetKey: focus });
+  const preparing = data?.preparing || [];
+  // New subjects from the profile are being prepared: look again shortly.
+  useEffect(() => {
+    if (!preparing.length) return undefined;
+    const t = setTimeout(reload, 15000);
+    return () => clearTimeout(t);
+  }, [preparing.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const card = (t) => (
+    <article key={t.skill} className="pw-card" style={t.skill.toLowerCase() === focus ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : undefined}>
+      <div className="row-between"><h2 className="pw-h4">{t.skill}</h2>{t.score !== null && <span className="pw-badge"><Icon name="badge" size={14} />{t.score}/100</span>}</div>
+      <p className="pw-support">{t.questionCount} questions · {t.minutes} min{t.topics.length ? ` · ${t.topics.slice(0, 3).join(', ')}` : ''}</p>
+      {t.score !== null && <div className="bar"><span style={{ width: `${t.score}%` }} /></div>}
+      <span className="pw-label" style={{ fontWeight: 500 }}>{t.attempts ? `${t.attempts} ${t.attempts === 1 ? 'attempt' : 'attempts'}${t.verifiedAt ? ` · verified ${date(t.verifiedAt)}` : ''}` : 'Not attempted yet'}</span>
+      <button className={`pw-btn ${t.score === null ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} onClick={() => nav(topicsUrl(t.skill))}>
+        {t.score === null ? 'Start test' : 'View tests'}
+      </button>
+    </article>
+  );
   const missing = focus && data && !data.items.some((i) => i.skill.toLowerCase() === focus);
 
   return (
@@ -39,20 +61,25 @@ export default function Tests() {
         {tab === 'topics' && <>
           <ErrorBox error={error} onRetry={reload} />
           {loading && !data ? <Spinner /> : (
-            <div className="stack-6"><div className="pw-grid pw-grid--3">
-              {subjects.items.map((t) => (
-                  <article key={t.skill} className="pw-card" style={t.skill.toLowerCase() === focus ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : undefined}>
-                    <div className="row-between"><h2 className="pw-h4">{t.skill}</h2>{t.score !== null && <span className="pw-badge"><Icon name="badge" size={14} />{t.score}/100</span>}</div>
-                    <p className="pw-support">{t.questionCount} questions · {t.minutes} min{t.topics.length ? ` · ${t.topics.slice(0, 3).join(', ')}` : ''}</p>
-                    {t.score !== null && <div className="bar"><span style={{ width: `${t.score}%` }} /></div>}
-                    <span className="pw-label" style={{ fontWeight: 500 }}>{t.attempts ? `${t.attempts} ${t.attempts === 1 ? 'attempt' : 'attempts'}${t.verifiedAt ? ` · verified ${date(t.verifiedAt)}` : ''}` : 'Not attempted yet'}</span>
-                    <button className={`pw-btn ${t.score === null ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} onClick={() => nav(topicsUrl(t.skill))}>
-                      {t.score === null ? 'Start test' : 'View tests'}
-                    </button>
-                  </article>
-              ))}
+            <div className="stack-6">
+              {preparing.length > 0 && <div className="callout"><Icon name="clock" /><span>Preparing tests for <strong>{preparing.join(', ')}</strong>. They will show here in about a minute.</span></div>}
+              <section className="stack-4" aria-labelledby="t-mine">
+                <div className="row-between"><h2 id="t-mine" className="pw-h3">Tests for your skills</h2><Link to="/candidate/profile">Edit skills</Link></div>
+                {mineSkills.length ? <div className="pw-grid pw-grid--3">{mineSkills.map(card)}</div>
+                  : <div className="callout callout--muted"><span>{data?.skills?.length ? 'Tests for your skills are not ready yet.' : 'Add skills to your profile to get tests made for them.'} <Link to="/candidate/profile">Go to profile</Link></span></div>}
+              </section>
+              <section className="stack-4" aria-labelledby="t-domain">
+                <div className="row-between"><h2 id="t-domain" className="pw-h3">{data?.domain ? <>Tests for your domain: {data.domain}</> : 'Tests for your domain'}</h2>{data?.domain && <Link to="/candidate/profile">Change domain</Link>}</div>
+                {!data?.domain ? <div className="callout callout--muted"><span>Choose your domain in your profile to see tests for it. <Link to="/candidate/profile">Add domain</Link></span></div>
+                  : mineDomain.length ? <div className="pw-grid pw-grid--3">{mineDomain.map(card)}</div>
+                  : <div className="callout callout--muted"><span>Your skills already cover this domain's tests.</span></div>}
+              </section>
+              {others.length > 0 && <section className="stack-4" aria-labelledby="t-more">
+                <h2 id="t-more" className="pw-h3">More tests</h2>
+                <div className="pw-grid pw-grid--3">{subjects.items.map(card)}</div>
+                <Pager page={subjects.pager.page} total={subjects.pager.total} limit={subjects.pager.limit} onPage={(n) => { subjects.pager.onPage(n); document.getElementById('t-more')?.scrollIntoView({ behavior: 'smooth' }); }} />
+              </section>}
             </div>
-            <Pager page={subjects.pager.page} total={subjects.pager.total} limit={subjects.pager.limit} onPage={(n) => { subjects.pager.onPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /></div>
           )}
         </>}
 

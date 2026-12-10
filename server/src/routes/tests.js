@@ -5,7 +5,8 @@ const { Question, TestAttempt, Job, Application } = require('../models');
 const { ah, HttpError } = require('../utils/http');
 const rateLimit = require('express-rate-limit');
 const { LEVELS, TESTABLE, IN_SKILL_TEST, findQuestions, clean, keyOf } = require('../utils/questions');
-const { getCatalog, findSubject, takeTest } = require('../utils/aiTests');
+const { getCatalog, findSubject, takeTest, ensureSubjects, ensuringNow } = require('../utils/aiTests');
+const { personalSkills } = require('../utils/domains');
 const { suggestTopics } = require('../utils/ai');
 const { isExpired, cleanAnswers, finishAttempt, closeOverdue } = require('../utils/attempts');
 const { requireAuth, requireRole } = require('../middleware/auth');
@@ -30,9 +31,24 @@ const retakeAt = (lastAt) => {
 };
 
 // GET /api/tests — AI's subjects (or, without AI, skills that have enough active questions), with the candidate's score.
+const WAIT_FOR_OWN_MS = process.env.NODE_ENV === 'test' ? 50 : 8000;
+const wait = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+
 router.get('/', ah(async (req, res) => {
   await closeOverdue(req.user._id);
-  const catalog = await getCatalog({ create: true });
+  let catalog = await getCatalog({ create: true });
+  // The candidate's own subjects (profile skills, then domain skills). New ones get AI topics; wait a little for them.
+  const own = personalSkills(req.user);
+  const ownKind = new Map(own.map((o) => [o.name.toLowerCase(), o.source]));
+  let preparing = [];
+  if (catalog) {
+    const missing = own.filter((o) => !findSubject(catalog, o.name)).map((o) => o.name);
+    if (missing.length) {
+      await wait(ensureSubjects(missing), WAIT_FOR_OWN_MS);
+      catalog = (await getCatalog()) || catalog;
+      if (ensuringNow()) preparing = missing.filter((n) => !findSubject(catalog, n));
+    }
+  }
   const groups = catalog ? catalog.map((s) => ({ _id: s.name, count: QUESTIONS_PER_TEST, topics: s.topics })) : await Question.aggregate([
     { $match: { ...IN_SKILL_TEST } },
     { $group: { _id: '$skill', count: { $sum: 1 }, topics: { $addToSet: '$topic' } } },
@@ -56,10 +72,13 @@ router.get('/', ah(async (req, res) => {
         score: sc ? sc.score : null,
         verifiedAt: sc ? sc.verifiedAt : null,
         attempts: l ? l.attempts : 0,
-        retakeAvailableAt: retakeAt(l && l.lastAt)
+        retakeAvailableAt: retakeAt(l && l.lastAt),
+        source: ownKind.get(g._id.toLowerCase()) || null // 'skill' | 'domain' | null (other tests)
       };
     });
-  res.json({ items, inProgress: await openAttempt(req.user._id) });
+  const rank = { skill: 0, domain: 1 };
+  items.sort((a, b) => (rank[a.source] ?? 2) - (rank[b.source] ?? 2));
+  res.json({ items, inProgress: await openAttempt(req.user._id), domain: req.user.domain || null, skills: req.user.skills || [], preparing });
 }));
 
 // GET /api/tests/topics?skill= — the tests inside a subject: the full test first, then one per topic and level.

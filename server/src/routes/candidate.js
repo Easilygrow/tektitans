@@ -6,10 +6,13 @@ const { readResume } = require('../utils/resume');
 const { ah, HttpError, pick, toList } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch } = require('../utils/match');
+const { findDomain, personalSkills } = require('../utils/domains');
+const { ensureSubjects } = require('../utils/aiTests');
+const { clean } = require('../utils/questions');
 
 router.use(requireAuth, requireRole('candidate'));
 
-const PROFILE_FIELDS = ['name', 'phone', 'city', 'country', 'state', 'pinCode', 'address', 'degree', 'college', 'graduationYear', 'experienceYears',
+const PROFILE_FIELDS = ['domain', 'name', 'phone', 'city', 'country', 'state', 'pinCode', 'address', 'degree', 'college', 'graduationYear', 'experienceYears',
   'projectLink', 'resumeUrl', 'githubUrl', 'linkedinUrl', 'about'];
 
 const str = (v, max = 200) => (v === undefined || v === null ? '' : String(v).trim().slice(0, max));
@@ -89,10 +92,17 @@ router.put('/profile', ah(async (req, res) => {
     const top = update.education[0];
     if (top) Object.assign(update, { degree: top.qualification || undefined, college: top.institution || undefined, graduationYear: top.passingYear });
   }
+  if (update.domain !== undefined) {
+    update.domain = clean(update.domain, 80) || undefined;
+    if (update.domain && !findDomain(update.domain)) throw new HttpError(400, 'Choose your domain from the list');
+    if (update.domain) update.domain = findDomain(update.domain).name;
+  }
   if (update.name !== undefined && !String(update.name).trim()) throw new HttpError(400, 'Name cannot be empty');
   Object.assign(req.user, update);
   if (body.complete) req.user.profilePending = undefined; // "Submit" with all required fields: first-time setup done
   await req.user.save();
+  // Get tests ready for the candidate's skills and domain in the background (AI writes the topic list once per subject).
+  if (update.skills || update.domain) ensureSubjects(personalSkills(req.user).map((x) => x.name)).catch(() => {});
   res.json({ user: req.user.toSafeJSON() });
 }));
 
