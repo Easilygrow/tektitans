@@ -3,7 +3,7 @@
 // The React app sets titles, canonical links and JobPosting data in the browser (components/Seo.jsx),
 // but link previews (WhatsApp, LinkedIn, X, Facebook) and many crawlers never run JavaScript and
 // only see client/dist/index.html. This route fills that file in on the server for:
-//   /  /jobs  /jobs/:slug-id  /practice  /employers  /register
+//   /  /jobs  /jobs/:slug-id  /practice  /employers  /register  /about  /contact  /privacy  /terms  /refund-policy
 // Every tag carries data-rh="true", so react-helmet-async replaces it once the app loads, and React
 // replaces the content inside #root, so visitors get the normal app.
 //
@@ -98,8 +98,13 @@ const POINTS = [
   ['Search pre-assessed talent', 'Find candidates by skill, score and city before you even post a job.']
 ];
 
+// Keep in step with client/src/data/business.js.
+const CONTACT_EMAIL = 'info@tektitans.in';
+const SOCIAL = ['https://www.facebook.com/profile.php?id=61597046832346', 'https://www.instagram.com/tektitans_official', 'https://www.linkedin.com/company/tektitans/', 'https://x.com/tektitans_'];
+
 const HOME_LD = () => [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png` },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png`, email: CONTACT_EMAIL, sameAs: SOCIAL,
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, areaServed: 'IN', availableLanguage: ['en', 'hi'] } },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: siteUrl() }
 ];
 
@@ -127,6 +132,26 @@ const PAGES = {
   '/register': async () => ({
     head: { path: '/register', title: 'Create your account', desc: 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.' },
     body: '<h1>Create your free TekTitans account</h1><p>Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.</p>'
+  }),
+  '/about': async () => ({
+    head: { path: '/about', title: 'About us', desc: 'TekTitans helps tech freshers prove their skills with verified tests and helps companies hire them faster. Our story, mission and what we stand for.' },
+    body: '<h1>Helping freshers get hired for what they can do</h1><p>TekTitans makes skills, not college names or resume keywords, the main way tech freshers in India get their first job. Candidates take timed, proctored skill tests and earn verified scores; employers set the minimum scores they need and shortlist candidates who already meet them.</p><p><a href="/contact">Contact us</a></p>'
+  }),
+  '/contact': async () => ({
+    head: { path: '/contact', title: 'Contact us', desc: `Contact TekTitans for hiring, partnerships, candidate help, payments or refunds. Email ${CONTACT_EMAIL}. We reply within one working day.` },
+    body: `<h1>Contact TekTitans</h1><p>Email: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. Monday to Saturday, 10 AM to 6 PM IST. We reply within one working day.</p>`
+  }),
+  '/privacy': async () => ({
+    head: { path: '/privacy', title: 'Privacy Policy', desc: 'How TekTitans collects, uses, shares and protects the personal data of candidates and employers.' },
+    body: `<h1>Privacy Policy</h1><p>How TekTitans collects, uses, shares and protects the personal data of candidates and employers. Questions: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>`
+  }),
+  '/terms': async () => ({
+    head: { path: '/terms', title: 'Terms & Conditions', desc: 'The rules for using TekTitans as a candidate or an employer: accounts, skill tests, job posts, plans and payments.' },
+    body: '<h1>Terms &amp; Conditions</h1><p>The rules for using TekTitans as a candidate or an employer: accounts, skill tests, job posts, plans and payments.</p>'
+  }),
+  '/refund-policy': async () => ({
+    head: { path: '/refund-policy', title: 'Refund and cancellation policy', desc: 'When TekTitans plans can be cancelled, when you get a refund and how long it takes.' },
+    body: `<h1>Refund &amp; Cancellation Policy</h1><p>Full refund within 7 days of payment if the paid plan has not been used. Approved refunds reach the original payment method in 5 to 7 working days. Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>`
   })
 };
 

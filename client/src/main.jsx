@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import './styles/tokens.css';
 import './styles/bundle.css';
@@ -44,6 +44,13 @@ import AdminRoles from './pages/admin/Roles';
 import AdminPlans from './pages/admin/Plans';
 import Team from './pages/employer/Team';
 import Plans from './pages/public/Plans';
+import About from './pages/info/About';
+import Contact from './pages/info/Contact';
+import Privacy from './pages/info/Privacy';
+import Terms from './pages/info/Terms';
+import Refund from './pages/info/Refund';
+import NotFound from './pages/info/NotFound';
+import Analytics from './analytics';
 
 const employerNav = [
   { to: '/employer', label: 'Dashboard', icon: 'home', end: true, key: 'dashboard' },
@@ -73,6 +80,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <HelmetProvider>
     <BrowserRouter>
+      <Analytics />
       <AuthProvider>
         <ToastProvider>
           <Routes>
@@ -85,6 +93,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/jobs/:id" element={<JobDetail />} />
               <Route path="/practice" element={<Practice />} />
               <Route path="/employers" element={<Employers />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/refund-policy" element={<Refund />} />
               <Route element={<RequireRole roles={['candidate', 'employer']} planFree />}>
                 <Route path="/plans" element={<Plans />} />
               </Route>
@@ -131,7 +144,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/admin/topics" element={<AdminTopics />} />
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route element={<PublicLayout />}><Route path="*" element={<NotFound />} /></Route>
           </Routes>
         </ToastProvider>
       </AuthProvider>

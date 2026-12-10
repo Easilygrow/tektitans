@@ -32,6 +32,8 @@ jobs:
         working-directory: client
         run: |
           echo "VITE_SITE_URL=https://tektitans.in" > .env.production
+          # Google Analytics 4 measurement ID (G-XXXXXXX), from Settings → Secrets and variables → Actions → Variables. Empty = no analytics.
+          echo "VITE_GA_ID=${{ vars.GA_MEASUREMENT_ID }}" >> .env.production
           npm ci
           npm run build
 

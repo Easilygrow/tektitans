@@ -1316,3 +1316,27 @@ td .status { text-transform: capitalize; }
   .ai-practice__ask { flex-direction: column; }
   .ai-practice .row-between .pw-btn { width: 100%; }
 }
+
+/* About, Contact and legal pages (pages/info) */
+.legal { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-4); font-size: 16px; line-height: 1.7; color: var(--ink); }
+.legal h1 { margin: 0; }
+.legal h2 { margin: var(--space-4) 0 0; scroll-margin-top: 96px; }
+.legal p, .legal ul { margin: 0; }
+.legal section { display: flex; flex-direction: column; gap: var(--space-2); }
+.legal ul { padding-left: 1.25em; display: flex; flex-direction: column; gap: var(--space-1); }
+.legal__toc { border: 1px solid var(--line); border-radius: 12px; padding: var(--space-4) var(--space-6); background: var(--surface); }
+.legal__toc ol { margin: 0; padding-left: 1.25em; columns: 2; column-gap: var(--space-8); font-size: 15px; }
+.legal__toc a { color: var(--ink-muted); text-decoration: none; }
+.legal__toc a:hover { color: var(--accent); }
+.legal__foot { border-top: 1px solid var(--line); padding-top: var(--space-4); }
+@media (max-width: 640px) { .legal__toc ol { columns: 1; } }
+.contact-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--space-6); align-items: start; }
+.contact-info { display: flex; flex-direction: column; gap: var(--space-3); }
+.contact-info p { margin: 0; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.contact-info hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-2) 0; width: 100%; }
+.contact-info .pw-support { display: block; }
+.contact-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.contact-ok { margin: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: 10px; background: color-mix(in srgb, var(--success, #16a34a) 12%, transparent); color: var(--ink); }
+@media (max-width: 860px) { .contact-grid, .contact-row { grid-template-columns: 1fr; } }
+.site-footer__brand a.site-footer__mail { color: var(--ink-muted); text-decoration: none; font-size: 15px; }
+.site-footer__brand a.site-footer__mail:hover { color: var(--accent); }
