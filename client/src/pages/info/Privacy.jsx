@@ -38,7 +38,7 @@ export default function Privacy() {
           'Zoho Mail (sending emails).',
           'Anthropic (writing and checking test questions; only question and answer text is sent, never your name or contact details).',
           'Google Analytics (site usage statistics).',
-          'Our third-party payment partner (payments, once online payment is live). We never see or store your full card or bank details.'
+          'Our third-party payment partner (Razorpay), to process payments. We never see or store your full card or bank details.'
         ] },
         { h: 'Cookies and analytics', p: ['We use your browser\'s local storage to keep you logged in and remember your theme. Google Analytics uses cookies to count visits and see which pages are useful. You can block cookies in your browser settings; the site will still work, but you may need to log in again more often.'] },
         { h: 'How long we keep data', p: ['We keep your account data while your account is active. If you ask us to delete your account, we delete or anonymise your personal data within 30 days, except records we must keep by law (for example invoices, kept for 8 years) or to resolve disputes.'] },
