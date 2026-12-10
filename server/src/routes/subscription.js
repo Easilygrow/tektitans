@@ -70,8 +70,9 @@ router.post('/order', requireAuth, ah(async (req, res) => {
   try {
     order = await razorpay.createOrder({ amount: Math.round(price * 100), receipt: `tt_${Date.now().toString(36)}`, notes: { plan: plan.key, audience: u.role, user: String(u._id) } });
   } catch (e) {
-    console.error('[razorpay] order failed:', e.message);
-    throw new HttpError(502, 'Could not start the payment. Please try again in a minute.');
+    console.error('[razorpay] order failed:', e.message, e.cause ? e.cause.code || e.cause.message : '');
+    // Razorpay's own reason (e.g. "Authentication failed") helps the owner fix keys; it holds no secrets.
+    throw new HttpError(502, `Could not start the payment: ${String(e.name === 'TimeoutError' ? 'payment server did not answer' : e.message).slice(0, 120)}. Please try again in a minute.`);
   }
   await PaymentOrder.create({ orderId: order.id, user: u._id, company: u.role === 'employer' ? u.company : undefined, audience: u.role, plan: plan.key, name: plan.name, days: plan.days, amount: price });
   res.json({ orderId: order.id, amount: order.amount, currency: order.currency || 'INR', keyId: razorpay.keyId(), plan: plan.name, testMode: razorpay.testMode(), prefill: { name: u.name, email: u.email, contact: u.phone || '' } });
