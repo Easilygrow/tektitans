@@ -61,3 +61,15 @@ test('the document must be a real PDF, JPG or PNG and have a type', async () => 
   assert.equal((await upload('gst.pdf', PDF, 'Nonsense')).status, 400);
   assert.equal(docs.length, 0);
 });
+
+test('super admin edits company details with the same checks', async () => {
+  const admin = User.hydrate({ _id: new mongoose.Types.ObjectId(), name: 'Admin', email: 'a@t.in', role: 'superadmin', status: 'active', isOwner: true });
+  user = admin;
+  const patch = (body) => request(app).patch(`/api/admin/companies/${company._id}`).set('Authorization', `Bearer ${signToken(admin)}`).send(body);
+  assert.equal((await patch({ pinCode: '12' })).status, 400);
+  assert.equal((await patch({ name: '' })).status, 400);
+  const ok = await patch({ name: 'Acme Pvt Ltd', city: 'Pune', pinCode: '411001', type: 'other', typeOther: 'Agency' });
+  assert.equal(ok.status, 200);
+  assert.equal(company.name, 'Acme Pvt Ltd');
+  assert.equal(company.typeOther, 'Agency');
+});

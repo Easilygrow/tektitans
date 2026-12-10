@@ -16,11 +16,13 @@ export default function AdminJobs() {
   const page = Number(params.get('page')) || 1;
   const limit = Number(params.get('limit')) || 10;
   const q = params.get('q') || '';
+  const company = params.get('company') || '';
+  const cname = params.get('cname') || '';
   const [search, setSearch] = useState(q);
-  const { data, loading, error, reload } = useApi(`/admin/jobs${qs({ status, q, page, limit })}`);
+  const { data, loading, error, reload } = useApi(`/admin/jobs${qs({ status, q, company, page, limit })}`);
   // Keeps status, search and page size in the URL; any change goes back to page 1 unless a page is given.
   const go = (patch) => {
-    const next = { status, q, limit: limit === 10 ? '' : String(limit), ...patch };
+    const next = { status, q, company, cname, limit: limit === 10 ? '' : String(limit), ...patch };
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   };
   const toast = useToast();
@@ -52,9 +54,10 @@ export default function AdminJobs() {
           </form>
           <Link className="pw-btn pw-btn--primary" to="/admin/jobs/new"><Icon name="plus" size={18} />Post a job</Link>
         </div>
+        {company && <div className="co-filter"><span>Showing all jobs of <strong>{cname || 'this company'}</strong></span><button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" onClick={() => go({ company: '', cname: '' })}><Icon name="close" size={16} />Show all companies</button><Link className="pw-btn pw-btn--ghost pw-btn--sm" to="/admin/companies"><Icon name="arrowLeft" size={16} />Back to companies</Link></div>}
 
         {error && <div style={{ padding: '0 var(--space-6) var(--space-6)' }}><ErrorBox error={error} onRetry={reload} /></div>}
-        {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No jobs found" text={q || status ? 'Try a different search or status.' : 'Queue is clear.'} /> : (
+        {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No jobs found" text={q || status || company ? 'Try a different search or status.' : 'Queue is clear.'} /> : (
           <div className="table-wrap" style={{ opacity: loading ? 0.6 : 1 }}><table className="table" style={{ minWidth: 960 }}>
             <thead><tr><th>Job</th><th>Company</th><th>Posted</th><th>Apply via</th><th>Applicants</th><th>Status</th><th className="dt__actions">Actions</th></tr></thead>
             <tbody>{data.items.map((j) => (

@@ -1,9 +1,60 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
 import { date } from '../../utils';
+import { INDIA_CITIES as CITIES, INDIA_STATES as STATES } from '../../data/indiaCities';
+
+const EDIT_FIELDS = ['name', 'website', 'gstNumber', 'type', 'typeOther', 'industry', 'size', 'domainEmail', 'country', 'state', 'city', 'pinCode', 'address', 'about'];
+const TYPES = [['startup', 'Startup'], ['product', 'Product'], ['service', 'IT services'], ['mnc', 'MNC'], ['other', 'Other']];
+const getDoc = (c, toast) => download(`/admin/companies/${c._id}/document`, c.document.name).catch((e) => toast(e.message, 'error'));
+
+// Super admin: edit a company's details.
+function EditCompany({ company, onClose, onSaved }) {
+  const toast = useToast();
+  const [f, setF] = useState(() => ({ ...Object.fromEntries(EDIT_FIELDS.map((k) => [k, company[k] ?? ''])), country: company.country || 'India' }));
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const cities = CITIES[f.state] || [];
+  async function save(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const body = { ...f, gstNumber: f.gstNumber.toUpperCase() };
+      if (body.type !== 'other') body.typeOther = '';
+      await api(`/admin/companies/${company._id}`, { method: 'PATCH', body });
+      toast(`${f.name} updated`); onSaved();
+    } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+  }
+  const field = (id, label, input) => <div className="field"><label htmlFor={id}>{label}</label>{input}</div>;
+  return (
+    <Modal title={`Edit ${company.name}`} onClose={onClose} footer={<><button className="pw-btn pw-btn--secondary" onClick={onClose}>Cancel</button><button className="pw-btn pw-btn--primary" form="ce-form" disabled={busy || !f.name.trim()}>{busy ? 'Saving…' : 'Save changes'}</button></>}>
+      <form id="ce-form" className="form-stack" onSubmit={save}>
+        <div className="form-grid">
+          {field('ce-name', 'Company name', <input id="ce-name" className="input" required value={f.name} onChange={set('name')} />)}
+          {field('ce-web', 'Website', <input id="ce-web" className="input" value={f.website} onChange={set('website')} placeholder="https://" />)}
+          {field('ce-gst', 'GSTIN', <input id="ce-gst" className="input" maxLength={15} value={f.gstNumber} onChange={(e) => setF({ ...f, gstNumber: e.target.value.toUpperCase().replace(/\s/g, '') })} />)}
+          {field('ce-email', 'Company email', <input id="ce-email" className="input" type="email" value={f.domainEmail} onChange={set('domainEmail')} />)}
+          {field('ce-type', 'Company type', <><select id="ce-type" className="select" value={f.type} onChange={set('type')}><option value="">Select</option>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            {f.type === 'other' && <input className="input" style={{ marginTop: 'var(--space-2)' }} aria-label="Other company type" maxLength={60} value={f.typeOther} onChange={set('typeOther')} placeholder="e.g. NGO, Consultancy" />}</>)}
+          {field('ce-ind', 'Industry', <input id="ce-ind" className="input" value={f.industry} onChange={set('industry')} />)}
+          {field('ce-size', 'Team size', <select id="ce-size" className="select" value={f.size} onChange={set('size')}><option value="">Select</option>{['1-10', '11-50', '51-200', '201-1000', '1000+'].map((x) => <option key={x} value={x}>{x}</option>)}</select>)}
+          {field('ce-country', 'Country', <select id="ce-country" className="select" value={f.country} onChange={set('country')}><option value="India">India</option></select>)}
+          {field('ce-state', 'State', <select id="ce-state" className="select" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value, city: '' })}><option value="">Select state</option>{STATES.map((x) => <option key={x} value={x}>{x}</option>)}</select>)}
+          {field('ce-city', 'City', <><input id="ce-city" className="input" list="ce-cities" value={f.city} onChange={set('city')} placeholder={f.state ? 'Choose or type a city' : 'Select a state first'} /><datalist id="ce-cities">{cities.map((x) => <option key={x} value={x} />)}</datalist></>)}
+          {field('ce-pin', 'PIN code', <input id="ce-pin" className="input" inputMode="numeric" maxLength={6} value={f.pinCode} onChange={(e) => setF({ ...f, pinCode: e.target.value.replace(/\D/g, '').slice(0, 6) })} />)}
+        </div>
+        {field('ce-address', 'Address', <textarea id="ce-address" className="textarea" style={{ minHeight: 80 }} maxLength={300} value={f.address} onChange={set('address')} />)}
+        {field('ce-about', 'About the company', <textarea id="ce-about" className="textarea" maxLength={1200} value={f.about} onChange={set('about')} />)}
+        <div className="field"><span className="field-label">Business document</span>
+          {company.document?.name
+            ? <div className="co-doc"><span className="co-doc__icon"><Icon name="file" size={22} /></span><div className="co-doc__text"><strong>{company.document.name}</strong><span className="hint">{company.document.kind} · uploaded {date(company.document.uploadedAt)}</span></div><button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => getDoc(company, toast)}><Icon name="download" size={16} />Download</button></div>
+            : <span className="hint">Not uploaded yet.</span>}
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 const VERIFICATION = [['', 'All statuses'], ['verified', 'Verified'], ['pending', 'Pending'], ['rejected', 'Rejected']];
 const Check =({ ok, label }) => <span className="row" style={{ gap: 6, fontSize: 14, color: ok ? 'var(--accent)' : 'var(--ink-subtle)' }}><Icon name={ok ? 'check' : 'close'} size={16} />{label}</span>;
@@ -21,6 +72,7 @@ export default function AdminCompanies() {
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   };
   const [reject, setReject] = useState(null);
+  const [edit, setEdit] = useState(null);
 
   async function act(c, action, note) {
     try { await api(`/admin/companies/${c._id}/verify`, { method: 'POST', body: { action, note } }); toast(action === 'verify' ? `${c.name} verified` : `${c.name} rejected`); setReject(null); reload(); }
@@ -55,11 +107,13 @@ export default function AdminCompanies() {
               <tr key={c._id}>
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.name}</strong><span>{[c.city && [c.city, c.state, c.pinCode].filter(Boolean).join(', '), c.gstNumber && `GSTIN ${c.gstNumber}`].filter(Boolean).join(' · ')} · joined {date(c.createdAt)}</span>{c.address && <span style={{ fontSize: 13 }}>{c.address}</span>}{c.website && <a href={c.website} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>{c.website}</a>}</div></td>
                 <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{c.owner?.name || '—'}</strong><span>{c.owner?.email}</span></div></td>
-                <td><div className="stack-2" style={{ gap: 4 }}><Check ok={c.checks.gst} label="GSTIN format" /><Check ok={c.checks.domainEmail} label="Domain email" /><Check ok={c.checks.website} label="Website" /><Check ok={c.checks.document} label="Business document" />
-                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} onClick={() => download(`/admin/companies/${c._id}/document`, c.document.name).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
-                <td style={{ fontVariantNumeric: 'tabular-nums' }}>{c.jobs}</td>
+                <td><div className="stack-2" style={{ gap: 4 }}><Check ok={c.checks.gst} label="GSTIN format" /><Check ok={c.checks.domainEmail} label="Domain email" /><Check ok={c.checks.website} label="Website" /><Check ok={c.checks.document} label="Document" />
+                  {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} onClick={() => getDoc(c, toast)}><Icon name="download" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
+                <td style={{ fontVariantNumeric: 'tabular-nums' }}>{c.jobs ? <Link className="co-jobs-link" to={`/admin/jobs?company=${c._id}&cname=${encodeURIComponent(c.name)}`} title={`See all jobs of ${c.name}`}>{c.jobs}</Link> : 0}</td>
                 <td><Status value={c.verification} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
+                  <button className="icon-btn" title="Edit details" aria-label={`Edit ${c.name}`} onClick={() => setEdit(c)}><Icon name="edit" size={18} /></button>
+                  {c.document?.name && <button className="icon-btn" title="Download business document" aria-label={`Download document of ${c.name}`} onClick={() => getDoc(c, toast)}><Icon name="download" size={18} /></button>}
                   {c.verification !== 'verified' && <button className="icon-btn" title="Verify" aria-label={`Verify ${c.name}`} style={{ color: 'var(--accent)' }} onClick={() => act(c, 'verify')}><Icon name="check" size={18} /></button>}
                   {c.verification !== 'rejected' && <button className="icon-btn" title="Reject" aria-label={`Reject ${c.name}`} style={{ color: 'var(--danger)' }} onClick={() => setReject({ c, note: '' })}><Icon name="close" size={18} /></button>}
                 </div></td>
@@ -69,6 +123,7 @@ export default function AdminCompanies() {
         )}
         <Pager {...paged.pager} />
       </section>
+      {edit && <EditCompany company={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
       {reject && (
         <Modal title={`Reject ${reject.c.name}`} onClose={() => setReject(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setReject(null)}>Cancel</button><button className="pw-btn pw-btn--primary" onClick={() => act(reject.c, 'reject', reject.note)}>Reject</button></>}>
           <div className="field"><label htmlFor="rc-note">Reason (shown to the employer)</label><textarea id="rc-note" className="textarea" value={reject.note} onChange={(e) => setReject({ ...reject, note: e.target.value })} placeholder="e.g. GSTIN does not match the company name." /></div>
