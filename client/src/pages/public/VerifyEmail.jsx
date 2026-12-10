@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
-import { useAuth } from '../../api/auth';
+import { homeFor, useAuth } from '../../api/auth';
 import { Icon, Spinner, useToast } from '../../components/ui';
 import { ResendVerification } from '../../components/EmailVerify';
 
-// Opened from the sign-up email: activates the account, logs in, and continues to the plans page like a new sign-up.
+// Opened from the sign-up email: activates the account, logs in, and opens the profile page first (homeFor).
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token') || '';
@@ -19,7 +19,7 @@ export default function VerifyEmail() {
     if (started.current) return;
     started.current = true;
     verifyEmail(token)
-      .then(() => { toast('Email verified. Welcome to TekTitans!'); nav('/plans', { replace: true }); })
+      .then((u) => { toast('Email verified. Welcome to TekTitans! Complete your profile to get started.'); nav(homeFor(u), { replace: true }); })
       .catch(setError);
   }, [token, verifyEmail, nav, toast]);
 

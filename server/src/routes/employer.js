@@ -74,6 +74,7 @@ router.put('/company', ah(async (req, res) => {
   Object.assign(company, data);
   if (identityChanged && company.verification === 'rejected') company.verification = 'pending';
   await company.save();
+  if (req.user.profilePending) { req.user.profilePending = undefined; await req.user.save(); } // first-time setup done
   res.json({ company });
 }));
 

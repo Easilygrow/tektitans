@@ -34,6 +34,7 @@ router.post('/register', ah(async (req, res) => {
     user.company = company._id;
   }
   user.emailVerified = false; // no login until the link in the email is opened
+  user.profilePending = true; // first login opens the profile page
   await user.save();
   const sent = await sendVerification(user);
   res.status(201).json({

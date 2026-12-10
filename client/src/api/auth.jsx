@@ -43,4 +43,10 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthCtx);
-export const homeFor = (u) => (!u ? '/' : u.role === 'superadmin' ? '/admin' : u.role === 'employer' ? '/employer' : '/candidate');
+// Where a user lands after login. New sign-ups go to their profile first (until they complete it), everyone else to the dashboard.
+export const homeFor = (u) => {
+  if (!u) return '/';
+  if (u.role === 'superadmin') return '/admin';
+  if (u.role === 'employer') return u.profilePending ? '/employer/company' : '/employer';
+  return u.profilePending ? '/candidate/profile' : '/candidate';
+};

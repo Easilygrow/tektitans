@@ -91,6 +91,7 @@ router.put('/profile', ah(async (req, res) => {
   }
   if (update.name !== undefined && !String(update.name).trim()) throw new HttpError(400, 'Name cannot be empty');
   Object.assign(req.user, update);
+  if (body.complete) req.user.profilePending = undefined; // "Submit" with all required fields: first-time setup done
   await req.user.save();
   res.json({ user: req.user.toSafeJSON() });
 }));

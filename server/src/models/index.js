@@ -66,6 +66,9 @@ const userSchema = new Schema(
     // false only for accounts made through sign-up that have not clicked the email link yet. Older accounts and
     // accounts the super admin or a company creates have no value, and count as verified.
     emailVerified: Boolean,
+    // true for new sign-ups until they first complete their profile (candidate) or company profile (employer).
+    // Older accounts have no value, so they go straight to the dashboard after login.
+    profilePending: Boolean,
     // Sign-up email link: only a hash of its token is stored.
     verifyToken: {
       type: new Schema({ hash: String, expiresAt: Date, sentAt: Date }, { _id: false }),
