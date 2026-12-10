@@ -65,6 +65,7 @@ router.get('/jobs', ah(async (req, res) => {
   if (req.query.status) filter.status = req.query.status;
   if (req.query.spam === 'true') filter.spamFlag = true;
   if (req.query.q) filter.title = new RegExp(escapeRegex(req.query.q), 'i');
+  if (req.query.company && mongoose.isValidObjectId(req.query.company)) filter.company = req.query.company;
   const [items, total] = await Promise.all([
     Job.find(filter).sort({ spamFlag: -1, createdAt: -1 }).skip((p - 1) * l).limit(l)
       .populate('company', 'name verification gstNumber').populate('postedBy', 'name email'),
@@ -271,6 +272,28 @@ router.get('/companies/:id/document', ah(async (req, res) => {
   if (!doc) throw new HttpError(404, 'This company has not uploaded a document');
   res.set({ 'Content-Type': doc.mime, 'Content-Disposition': `attachment; filename="${doc.name.replace(/"/g, '')}"` });
   res.send(doc.data);
+}));
+
+// PATCH /api/admin/companies/:id — the super admin corrects a company's details.
+// Same checks as the company's own form for the values given; the business document is not required here.
+const COMPANY_EDIT = ['name', 'website', 'gstNumber', 'type', 'typeOther', 'industry', 'size', 'about', 'country', 'state', 'city', 'pinCode', 'address', 'domainEmail'];
+router.patch('/companies/:id', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Company not found');
+  const c = await Company.findById(req.params.id);
+  if (!c) throw new HttpError(404, 'Company not found');
+  const data = {};
+  for (const k of COMPANY_EDIT) if ((req.body || {})[k] !== undefined) data[k] = String(req.body[k] ?? '').trim();
+  if (data.name !== undefined && !data.name) throw new HttpError(400, 'Company name is required');
+  if (data.gstNumber) { data.gstNumber = data.gstNumber.toUpperCase(); if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(data.gstNumber)) throw new HttpError(400, 'Enter a valid 15-character GSTIN'); }
+  if (data.website && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(data.website)) throw new HttpError(400, 'Website must start with http:// or https://');
+  if (data.pinCode && !/^[1-9][0-9]{5}$/.test(data.pinCode)) throw new HttpError(400, 'PIN code must be 6 digits');
+  if (data.domainEmail && !isEmail(data.domainEmail)) throw new HttpError(400, 'Enter a valid email');
+  if (data.type !== undefined && !['startup', 'product', 'service', 'mnc', 'other'].includes(data.type)) throw new HttpError(400, 'Choose a company type');
+  if (data.type && data.type !== 'other') data.typeOther = '';
+  if (data.address && data.address.length > 300) throw new HttpError(400, 'Address can be up to 300 characters');
+  for (const [k, v] of Object.entries(data)) c[k] = v === '' && k !== 'name' ? undefined : v;
+  await c.save();
+  res.json({ company: c });
 }));
 
 router.post('/companies/:id/verify', ah(async (req, res) => {
