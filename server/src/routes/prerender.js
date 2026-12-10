@@ -80,7 +80,7 @@ function render(html, head, body) {
 }
 
 // Plain, readable version of the page. React replaces it as soon as the app starts.
-const NAV = `<nav aria-label="Main"><a href="/">${SITE_NAME}</a> · <a href="/jobs">Jobs</a> · <a href="/practice">Practice tests</a> · <a href="/employers">For employers</a> · <a href="/register">Sign up free</a></nav>`;
+const NAV = `<nav aria-label="Main"><a href="/">${SITE_NAME}</a> · <a href="/jobs">Jobs</a> · <a href="/practice">Practice tests</a> · <a href="/employers">For companies</a> · <a href="/register">Sign up free</a></nav>`;
 const wrap = (inner) => `<div class="ssr-page" style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,sans-serif;line-height:1.6">${NAV}<main>${inner}</main></div>`;
 
 function jobListHtml(jobs) {
@@ -102,6 +102,18 @@ const POINTS = [
 const CONTACT_EMAIL = 'info@tektitans.in';
 const CONTACT_PHONE = '+91 92665 84111';
 const SOCIAL = ['https://www.facebook.com/profile.php?id=61597046832346', 'https://www.instagram.com/tektitans_official', 'https://www.linkedin.com/company/tektitans/', 'https://x.com/tektitans_'];
+
+// Keep in step with client/src/pages/public/Employers.jsx (COMPANY_FAQ) and components/WhyUs.jsx (WHY_COMPANY).
+const WHY_COMPANY = ['Scores, not keyword resumes', 'Shortlist in hours, not weeks', 'Built only for freshers', 'Your own test questions', 'Free to start, fair pricing', 'Verified, spam-free jobs'];
+const COMPANY_FAQ = [
+  ['How much does TekTitans cost?', 'You can start with a free trial and post your first job free. After that, plans start at ₹499 for 6 months for the whole company. There are no per-candidate or per-resume charges.'],
+  ['How are candidate scores verified?', 'Candidates take timed tests on TekTitans with questions drawn from a large bank. Tab switches and similar signals are recorded and shown to you, and a score only counts if the test was finished on the platform.'],
+  ['Can we use our own test questions?', 'Yes. Add your own subjects, topics and questions in the question bank and pick them for a job test, together with our ready-made questions.'],
+  ['What kind of candidates are on TekTitans?', 'Tech freshers and early-career candidates (0–2 years) across India, in development, testing, data and related roles.'],
+  ['How quickly do jobs go live?', 'Most jobs go live as soon as you post them. Posts that look like they ask candidates for money are held for a quick review first.'],
+  ['Do we need to sign a contract?', 'No. Plans run for a fixed period and do not renew automatically. You can stop at any time.']
+];
+const COMPANY_FAQ_LD = () => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: COMPANY_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 
 const HOME_LD = () => [
   { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png`, email: CONTACT_EMAIL, sameAs: SOCIAL,
@@ -127,8 +139,13 @@ const PAGES = {
     body: '<h1>Earn a verified skill score employers trust</h1><p>Each test is 10 timed questions. Your best score becomes your verified score, shown on your profile and used to match you with jobs.</p><p><a href="/register">Create a free account</a> to start a test.</p>'
   }),
   '/employers': async () => ({
-    head: { path: '/employers', title: 'Hire pre-assessed tech freshers', desc: 'Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Faster, fairer hiring for startups and IT companies.' },
-    body: `<h1>Hire freshers on proven skills, not just resumes</h1><p>Post a job, set the minimum skill scores you need, and review a shortlist of candidates who have already passed.</p>${POINTS.map(([t, d]) => `<h2>${esc(t)}</h2><p>${esc(d)}</p>`).join('')}<p><a href="/register">Start free</a></p>`
+    head: { path: '/employers', title: 'Hire pre-assessed tech freshers', desc: 'Post fresher tech jobs and shortlist candidates who have already proved their skills in verified tests. Free to start. Faster, fairer hiring for startups and IT companies in India.', jsonLd: COMPANY_FAQ_LD() },
+    body: `<h1>Hire tech freshers on proven skills, not just resumes</h1><p>Post a job, set the minimum skill scores you need, and review a shortlist of candidates who have already passed a verified test. Free to start.</p>
+<h2>How it works</h2><ol><li>Post a job and set minimum scores</li><li>Candidates take the job test</li><li>Shortlist, interview, hire</li></ol>
+<h2>Features</h2>${POINTS.map(([t, d]) => `<h3>${esc(t)}</h3><p>${esc(d)}</p>`).join('')}
+<h2>Why companies choose TekTitans</h2><ul>${WHY_COMPANY.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+<h2>Questions companies ask</h2>${COMPANY_FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
+<p><a href="/register?role=employer">Post a job free</a> · <a href="/contact">Book a free demo</a></p>`
   }),
   '/register': async () => ({
     head: { path: '/register', title: 'Create your account', desc: 'Create a free TekTitans account. Candidates practise skill tests and apply to jobs; employers post jobs and hire pre-assessed freshers.' },
