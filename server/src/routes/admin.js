@@ -927,7 +927,7 @@ router.patch('/plans/:key', ah(async (req, res) => {
 const PROMO_CODE_RX = /^[A-Z0-9][A-Z0-9-]{3,29}$/;
 const SEND_GAP_MS = Number(process.env.PROMO_SEND_GAP_MS || 1200); // pause between emails, to stay inside SMTP limits
 const STALE_MS = 30 * 60 * 1000; // a send that has not finished in 30 minutes (server restart) may be started again
-const promoShape = (c) => ({ _id: c._id, code: c.code, days: c.days, audience: c.audience, expiresAt: c.expiresAt, active: c.active, redemptions: c.redemptions, emailedCount: c.emailedCount, lastEmailedAt: c.lastEmailedAt, sending: !!(c.sendingSince && Date.now() - c.sendingSince < STALE_MS), lastError: c.lastError, createdAt: c.createdAt });
+const promoShape = (c) => ({ _id: c._id, code: c.code, days: c.days, audience: c.audience, expiresAt: c.expiresAt, active: c.active, autoSend: !!c.autoSend, redemptions: c.redemptions, emailedCount: c.emailedCount, lastEmailedAt: c.lastEmailedAt, sending: !!(c.sendingSince && Date.now() - c.sendingSince < STALE_MS), lastError: c.lastError, createdAt: c.createdAt });
 
 // Who a promo email goes to: active, verified candidates and/or employers who have not had this code's email yet.
 async function promoRecipients(promo) {
@@ -955,7 +955,7 @@ router.get('/promos', ah(async (_req, res) => {
   res.json({ items: items.map(promoShape) });
 }));
 
-// POST /api/admin/promos { code, days, audience, expiresAt }
+// POST /api/admin/promos { code, days, audience, expiresAt, autoSend }
 router.post('/promos', ah(async (req, res) => {
   const b = req.body || {};
   const code = String(b.code || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -966,16 +966,26 @@ router.post('/promos', ah(async (req, res) => {
   let expiresAt;
   if (b.expiresAt) { expiresAt = new Date(b.expiresAt); if (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date()) throw new HttpError(400, 'The last date must be in the future'); }
   if (await PromoCode.exists({ code })) throw new HttpError(400, 'This code already exists');
-  const promo = await PromoCode.create({ code, days, audience, expiresAt, createdBy: req.user._id });
+  const autoSend = b.autoSend === true;
+  const promo = await PromoCode.create({ code, days, audience, expiresAt, autoSend, createdBy: req.user._id });
+  if (autoSend) await PromoCode.updateMany({ _id: { $ne: promo._id }, autoSend: true }, { $set: { autoSend: false } }); // only one default code
   res.status(201).json({ promo: promoShape(promo) });
 }));
 
-// PATCH /api/admin/promos/:id { active }
+// PATCH /api/admin/promos/:id { active, autoSend } — autoSend marks the code emailed to every new user after they verify
 router.patch('/promos/:id', ah(async (req, res) => {
   const promo = await PromoCode.findById(req.params.id);
   if (!promo) throw new HttpError(404, 'Promo code not found');
-  if ((req.body || {}).active !== undefined) promo.active = !!req.body.active;
+  const b = req.body || {};
+  if (b.active !== undefined) promo.active = !!b.active;
+  if (b.autoSend !== undefined) {
+    promo.autoSend = !!b.autoSend;
+    if (promo.autoSend && !promo.active) throw new HttpError(400, 'Turn the code on first');
+    if (promo.autoSend && promo.expiresAt && promo.expiresAt <= new Date()) throw new HttpError(400, 'This code has expired');
+  }
+  if (!promo.active) promo.autoSend = false; // a code that is off is never sent
   await promo.save();
+  if (promo.autoSend) await PromoCode.updateMany({ _id: { $ne: promo._id }, autoSend: true }, { $set: { autoSend: false } }); // only one default code
   res.json({ promo: promoShape(promo) });
 }));
 
