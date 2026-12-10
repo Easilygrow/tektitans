@@ -192,7 +192,6 @@ ${site}`;
           <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Verify Email Address</a>
         </td></tr></table>
       ${p(`This verification link will expire in <strong>${hours} hours</strong>.`)}
-      ${muted(`Button not working? Copy this link into your browser:<br><a href="${esc(link)}" style="color:${C.accent};word-break:break-all;">${esc(link)}</a>`)}
       ${muted('If you did not create an account with us, please ignore this email. No further action is required.')}
       ${p(`If you experience any issues, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`
   ,
