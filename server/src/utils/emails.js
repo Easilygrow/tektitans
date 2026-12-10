@@ -202,7 +202,8 @@ ${site}`;
   return { subject, text, html };
 }
 
-// Promo code email: the code in a big box and a button to the Plans page with the code filled in.
+// Promo code email, in the same look and wording style as the sign-up (verify) email:
+// greeting, the code in a box, a button to the Plans page with the code filled in, support line, signature.
 function promoEmail({ name, code, days, role, expiresAt }) {
   const site = siteUrl();
   const link = `${site}/plans?promo=${encodeURIComponent(code)}`;
@@ -210,21 +211,24 @@ function promoEmail({ name, code, days, role, expiresAt }) {
   const forWho = role === 'employer' ? 'your company' : 'you';
   const what = role === 'employer' ? 'post jobs, add job tests and track applicants' : 'apply to jobs, take skill tests and track your applications';
   const until = expiresAt ? new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
-  const subject = `A gift for ${forWho}: ${len} of ${BRAND} free`;
+  const email = supportEmail();
+  const subject = `Your promo code: ${len} free | ${BRAND}`;
   const text = `Hello ${name},
 
-Here is a promo code that gives ${forWho} ${len} of ${BRAND} free:
+Thank you for being part of ${BRAND}!
+
+Here is your promo code. It gives ${forWho} ${len} of ${BRAND} free:
 
 ${code}
 
-How to use it:
-1. Log in at ${site}/login
-2. Open ${link}
-3. The code is filled in. Click "Apply code".
+To apply it, log in and open this link (the code is filled in for you):
+${link}
 
-With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.
-${until ? `\nApply it by ${until}.\n` : ''}
+With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.${until ? `\n\nThis code can be applied until ${until}.` : ''}
+
 After the ${len}, you can continue by choosing a paid plan.
+
+If you experience any issues, please contact our support team at ${email}.
 
 Best regards,
 Team ${BRAND}
@@ -232,15 +236,18 @@ ${site}`;
   const html = layout({
     preheader: `Your promo code ${code} gives ${forWho} ${len} of ${BRAND} free.`,
     body: `${p(`Hello ${esc(name)},`)}
-      ${p(`Here is a promo code that gives ${forWho} <strong>${len} of ${BRAND} free</strong>.`)}
+      ${p(`Thank you for being part of <strong>${BRAND}</strong>!`)}
+      ${p(`Here is your promo code. It gives ${forWho} <strong>${len} of ${BRAND} free</strong>.`)}
       ${otpBox(code).replace('letter-spacing:10px', 'letter-spacing:4px')}
-      ${p(`With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.`)}
+      ${p('To apply it, log in and click the button below. The code is filled in for you.')}
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
         <td style="border-radius:10px;background:${C.accent};">
-          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Apply my code</a>
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Apply Promo Code</a>
         </td></tr></table>
-      ${muted(`Log in, and the code is filled in on the Plans page. Click <strong>Apply code</strong>.${until ? ` Apply it by <strong>${esc(until)}</strong>.` : ''}`)}
-      ${muted(`After the ${len}, you can continue by choosing a paid plan.`)}`,
+      ${p(`With it ${forWho === 'you' ? 'you can' : 'your team can'} ${what}.${until ? ` This code can be applied until <strong>${esc(until)}</strong>.` : ''}`)}
+      ${muted(`Button not working? Copy this link into your browser:<br><a href="${esc(link)}" style="color:${C.accent};word-break:break-all;">${esc(link)}</a>`)}
+      ${muted(`After the ${len}, you can continue by choosing a paid plan.`)}
+      ${p(`If you experience any issues, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`,
     team: `Team ${BRAND}`,
     footerLink: { href: site, label: site.replace(/^https?:\/\//, '') }
   });
