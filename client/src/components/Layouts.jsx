@@ -206,7 +206,7 @@ export function PublicLayout() {
             {user?.role === 'candidate' && <NotificationBell />}
             <ThemeToggle />
             {!user && <><Link className="pw-btn pw-btn--secondary pw-btn--sm hdr-login" to="/login">Login</Link><Link className="pw-btn pw-btn--primary pw-btn--sm hdr-signup" to="/register">Sign Up</Link></>}
-            {user && !isCandidate && <Link className="pw-btn pw-btn--primary pw-btn--sm" to={homeFor(user)}>Open dashboard</Link>}
+            {user && !isCandidate && <PanelUser user={user} dashboard={homeFor(user)} profileLabel="Company profile" onProfile={user.role === 'employer' && canOpen(user, { key: 'company' }) ? () => nav('/employer/company') : undefined} onLogout={doLogout} />}
             {isCandidate && <UserMenu user={user} onLogout={doLogout} />}
           </div>
           <div className="pw-header__mobile-end">{user?.role === 'candidate' && <NotificationBell />}<ThemeToggle />{isSite && !user && <Link className="pw-btn pw-btn--sm hdr-login" to="/login">Login</Link>}</div>
@@ -342,8 +342,8 @@ function PasswordModal({ onClose }) {
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; };
 
-// Top-right of the admin/employer panel: avatar, greeting and name. Opens on hover (or click/tap, or keyboard).
-function PanelUser({ user, onProfile, profileLabel, onLogout }) {
+// Top-right of the admin/employer panel (and of the site header when they are logged in): avatar, greeting and name. Opens on hover (or click/tap, or keyboard).
+function PanelUser({ user, onProfile, profileLabel, onLogout, dashboard }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const timer = useRef(null);
@@ -366,7 +366,8 @@ function PanelUser({ user, onProfile, profileLabel, onLogout }) {
       {open && (
         <div className="user-menu__list" role="menu">
           <div className="user-menu__who"><strong>{user.name}</strong><span>{user.email}</span></div>
-          <button role="menuitem" type="button" className="user-menu__item" onClick={pick(onProfile)}><Icon name={user.role === 'employer' ? 'building' : 'user'} size={18} />{profileLabel}</button>
+          {dashboard && <Link role="menuitem" className="user-menu__item" to={dashboard}><Icon name="home" size={18} />Dashboard</Link>}
+          {onProfile && <button role="menuitem" type="button" className="user-menu__item" onClick={pick(onProfile)}><Icon name={user.role === 'employer' ? 'building' : 'user'} size={18} />{profileLabel}</button>}
           {user.role === 'employer' && <Link role="menuitem" className="user-menu__item" to="/plans"><Icon name="star" size={18} />Company plan</Link>}
           <button role="menuitem" type="button" className="user-menu__item user-menu__item--danger" onClick={pick(onLogout)}><Icon name="logout" size={18} />Log out</button>
         </div>
