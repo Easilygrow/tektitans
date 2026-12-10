@@ -38,14 +38,14 @@ export default function Privacy() {
           'Zoho Mail (sending emails).',
           'Anthropic (writing and checking test questions; only question and answer text is sent, never your name or contact details).',
           'Google Analytics (site usage statistics).',
-          'Razorpay (payments, once online payment is live). We never see or store your full card or bank details.'
+          'Our third-party payment partner (payments, once online payment is live). We never see or store your full card or bank details.'
         ] },
         { h: 'Cookies and analytics', p: ['We use your browser\'s local storage to keep you logged in and remember your theme. Google Analytics uses cookies to count visits and see which pages are useful. You can block cookies in your browser settings; the site will still work, but you may need to log in again more often.'] },
         { h: 'How long we keep data', p: ['We keep your account data while your account is active. If you ask us to delete your account, we delete or anonymise your personal data within 30 days, except records we must keep by law (for example invoices, kept for 8 years) or to resolve disputes.'] },
         { h: 'Security', p: ['Data is sent over HTTPS, passwords are hashed, access to production systems is restricted and the database is backed up daily. No system is perfectly secure, so please use a strong password and keep it private.'] },
         { h: 'Your rights', p: [<>You can view and update most of your data from your profile. You can also ask us to access, correct or delete your personal data, or withdraw consent, by writing to <Mail />. We reply within 30 days.</>] },
         { h: 'Children', p: ['The platform is meant for people aged 18 and above. If you are under 18, use it only with the consent of a parent or guardian.'] },
-        { h: 'Grievance officer', p: [<>{BUSINESS.grievanceOfficer ? `${BUSINESS.grievanceOfficer}, ` : ''}Grievance Officer, {BUSINESS.legalName}{BUSINESS.address ? `, ${BUSINESS.address}` : ''}. Email: <Mail />. We acknowledge complaints within 48 hours and resolve them within 30 days.</>] },
+        { h: 'Grievance officer', p: [<>{BUSINESS.grievanceOfficer ? `${BUSINESS.grievanceOfficer}, ` : ''}Grievance Officer, {BUSINESS.legalName}{BUSINESS.address ? `, ${BUSINESS.address}` : ''}. Email: <Mail />{BUSINESS.phone ? `, phone: ${BUSINESS.phone}` : ''}. We acknowledge complaints within 48 hours and resolve them within 30 days.</>] },
         { h: 'Changes to this policy', p: ['If we make important changes, we will update the date at the top and, where needed, tell you by email or on the site.'] }
       ]}
     />

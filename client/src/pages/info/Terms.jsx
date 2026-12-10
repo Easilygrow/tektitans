@@ -27,7 +27,7 @@ export default function Terms() {
         ] },
         { h: 'Rules for everyone', p: ['Do not misuse the site: no fake accounts, spam, scraping, attempts to break security, or content that is unlawful, abusive or misleading.'] },
         { h: 'Plans and payments', p: [
-          <>Some features need a plan. Plan prices are shown on the <Link to="/employers#pricing">pricing section</Link> and before you pay. Prices are in Indian Rupees; any applicable taxes are shown before you pay. Payments are processed by Razorpay.</>,
+          <>Some features need a plan. Plan prices are shown on the <Link to="/employers#pricing">pricing section</Link> and before you pay. Prices are in Indian Rupees; any applicable taxes are shown before you pay. Payments are processed securely by our third-party payment partner; we never see or store your card or bank details.</>,
           <>A plan runs for the period shown and does not renew automatically. Refunds follow our <Link to="/refund-policy">Refund & Cancellation Policy</Link>.</>
         ] },
         { h: 'No guarantee of hiring', p: [`${B} connects candidates and employers. We do not guarantee that a candidate will get a job, or that an employer will hire a candidate. Hiring decisions, offers and employment terms are between the employer and the candidate.`] },

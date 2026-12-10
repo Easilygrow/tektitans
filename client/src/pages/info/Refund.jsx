@@ -24,8 +24,8 @@ export default function Refund() {
           'If the account was closed for breaking our Terms & Conditions (for example cheating in tests or fake job posts).',
           'For not getting a job or not finding a candidate: we do not guarantee hiring results.'
         ] },
-        { h: 'How to ask for a refund', p: [<>Email <Mail /> with your registered email, the payment ID (from your Razorpay receipt) and the reason. You can also use the <Link to="/contact">contact form</Link>. We reply within 2 working days.</>] },
-        { h: 'How long a refund takes', p: ['Approved refunds are sent back to the original payment method (card, UPI, net banking or wallet) through Razorpay within 5 to 7 working days. Your bank may take a few more days to show it.'] }
+        { h: 'How to ask for a refund', p: [<>Email <Mail /> with your registered email, the payment ID (from your payment receipt) and the reason. You can also use the <Link to="/contact">contact form</Link>. We reply within 2 working days.</>] },
+        { h: 'How long a refund takes', p: ['Approved refunds are sent back to the original payment method (card, UPI, net banking or wallet) through our payment partner within 5 to 7 working days. Your bank may take a few more days to show it.'] }
       ]}
     />
   );

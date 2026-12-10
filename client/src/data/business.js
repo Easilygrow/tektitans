@@ -5,7 +5,7 @@ export const BUSINESS = {
   brand: 'TekTitans',
   legalName: 'TekTitans', // registered business name, e.g. "Easily Grow Pvt. Ltd."
   email: 'info@tektitans.in',
-  phone: '', // e.g. '+91 98xxxxxxxx'
+  phone: '+91 92665 84111',
   whatsapp: '', // digits only with country code, e.g. '9198xxxxxxxx'
   address: '', // registered address, as on GST / bank / Razorpay
   grievanceOfficer: '', // name, for the Privacy Policy (DPDP Act 2023)

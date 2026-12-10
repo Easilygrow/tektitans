@@ -100,11 +100,12 @@ const POINTS = [
 
 // Keep in step with client/src/data/business.js.
 const CONTACT_EMAIL = 'info@tektitans.in';
+const CONTACT_PHONE = '+91 92665 84111';
 const SOCIAL = ['https://www.facebook.com/profile.php?id=61597046832346', 'https://www.instagram.com/tektitans_official', 'https://www.linkedin.com/company/tektitans/', 'https://x.com/tektitans_'];
 
 const HOME_LD = () => [
   { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: siteUrl(), logo: `${siteUrl()}/logo.png`, email: CONTACT_EMAIL, sameAs: SOCIAL,
-    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, areaServed: 'IN', availableLanguage: ['en', 'hi'] } },
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, areaServed: 'IN', availableLanguage: ['en', 'hi'], telephone: CONTACT_PHONE } },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: siteUrl() }
 ];
 
@@ -139,7 +140,7 @@ const PAGES = {
   }),
   '/contact': async () => ({
     head: { path: '/contact', title: 'Contact us', desc: `Contact TekTitans for hiring, partnerships, candidate help, payments or refunds. Email ${CONTACT_EMAIL}. We reply within one working day.` },
-    body: `<h1>Contact TekTitans</h1><p>Email: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. Monday to Saturday, 10 AM to 6 PM IST. We reply within one working day.</p>`
+    body: `<h1>Contact TekTitans</h1><p>Email: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. Phone: ${CONTACT_PHONE}. Monday to Saturday, 10 AM to 6 PM IST. We reply within one working day.</p>`
   }),
   '/privacy': async () => ({
     head: { path: '/privacy', title: 'Privacy Policy', desc: 'How TekTitans collects, uses, shares and protects the personal data of candidates and employers.' },
