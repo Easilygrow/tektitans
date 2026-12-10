@@ -140,12 +140,16 @@ function useHashScroll() {
   }, [loc.pathname, loc.hash]);
 }
 
+const SITE_PAGES = /^\/(about|contact|privacy|terms|refund-policy|faq|pricing|blog|employers)(\/|$)/;
+
 export function PublicLayout() {
   const { user, logout } = useAuth();
   const { theme } = useTheme();
   const nav = useNavigate();
   const loc = useLocation();
   const isHome = loc.pathname === '/';
+  // Info and marketing pages share the home page look (glass header, mint glow, glass cards).
+  const isSite = isHome || SITE_PAGES.test(loc.pathname);
   const [open, setOpen] = useState(false);
   const closeMenu = useCallback(() => setOpen(false), []);
   const meta = useApi('/meta/skills');
@@ -171,7 +175,7 @@ export function PublicLayout() {
   const doLogout = () => { logout(); nav('/'); };
 
   return (
-    <div className={`pw-root ${isHome ? 'pw-root--home' : ''}`} data-theme={theme}>
+    <div className={`pw-root ${isSite ? 'pw-root--home' : ''} ${isSite && !isHome ? 'pw-root--site' : ''}`} data-theme={theme}>
       <a href="#main" className="sr-only">Skip to content</a>
       <header className="pw-header">
         <div className="pw-container pw-header__inner">

@@ -3,6 +3,7 @@ import Seo, { SITE_NAME, SITE_URL } from '../../components/Seo';
 import { Icon } from '../../components/ui';
 import { POSTS, postBySlug, blocks, readMinutes, postDate } from '../../content';
 import NotFound from './NotFound';
+import { PageBanner } from '../../components/SiteBanner';
 
 export default function BlogPost() {
   const { slug } = useParams();
@@ -19,14 +20,14 @@ export default function BlogPost() {
   const more = POSTS.filter((p) => p.slug !== post.slug).slice(0, 2);
   const isCompany = post.tags.includes('Companies');
   return (
-    <section className="pw-section">
-      <Seo title={post.title} desc={post.description} type="article" jsonLd={ld} />
+    <>
+    <Seo title={post.title} desc={post.description} type="article" jsonLd={ld} />
+    <PageBanner eyebrow={post.tags.join(' · ')} title={post.title} lead={`${post.author} · ${postDate(post.date)} · ${readMinutes(post)} min read`} center compact>
+      <Link to="/blog" className="blog-back"><Icon name="arrowLeft" size={16} /> All articles</Link>
+    </PageBanner>
+    <section className="pw-section site-after-banner">
       <div className="pw-container">
-        <article className="legal blog-post">
-          <p><Link to="/blog" className="blog-back"><Icon name="arrowLeft" size={16} /> All articles</Link></p>
-          <div className="blog-card__tags">{post.tags.map((t) => <span key={t}>{t}</span>)}</div>
-          <h1 className="pw-h2">{post.title}</h1>
-          <p className="blog-meta">{post.author} · {postDate(post.date)} · {readMinutes(post)} min read</p>
+        <article className="legal blog-post pw-card">
           {blocks(post.body).map((b, i) => (
             b.type === 'h2' ? <h2 key={i} className="pw-h3">{b.text}</h2>
               : b.type === 'h3' ? <h3 key={i} className="pw-h4">{b.text}</h3>
@@ -42,5 +43,6 @@ export default function BlogPost() {
         </article>
       </div>
     </section>
+    </>
   );
 }

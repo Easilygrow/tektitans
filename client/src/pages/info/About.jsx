@@ -2,6 +2,7 @@ import Seo from '../../components/Seo';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { BUSINESS } from '../../data/business';
+import { PageBanner, CtaBanner } from '../../components/SiteBanner';
 
 const VALUES = [
   ['badge', 'Skills over resumes', 'A fresher with no big college name but strong Java should get the same chance as anyone else. A verified score makes that visible.'],
@@ -14,13 +15,11 @@ export default function About() {
   return (
     <>
       <Seo title="About us" desc={`${BUSINESS.brand} helps tech freshers prove their skills with verified tests and helps companies hire them faster. Our story, mission and what we stand for.`} />
-      <section className="pw-section pw-section--lg">
+      <PageBanner eyebrow="About us" title="Helping freshers get hired for what they can do" icon="users"
+        nodes={[['book', 'Learn'], ['badge', 'Get scored'], ['briefcase', 'Get hired']]}
+        lead={`Every year lakhs of tech graduates send hundreds of resumes and hear nothing back, while companies spend weeks reading resumes that all look the same. ${BUSINESS.brand} fixes both sides with one simple idea: prove the skill first.`} />
+      <section className="pw-section">
         <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group">
-            <p className="pw-eyebrow">About us</p>
-            <h1 className="pw-h1">Helping freshers get hired for what they can do</h1>
-            <p className="pw-lead">Every year lakhs of tech graduates send hundreds of resumes and hear nothing back, while companies spend weeks reading resumes that all look the same. {BUSINESS.brand} fixes both sides with one simple idea: prove the skill first.</p>
-          </div>
           <div className="pw-grid pw-grid--2">
             <article className="pw-card">
               <h2 className="pw-h4">Our mission</h2>
@@ -41,20 +40,9 @@ export default function About() {
           </div>
         </div>
       </section>
-      <section className="pw-section">
-        <div className="pw-container pw-section-inner">
-          <div className="pw-heading-group pw-heading-group--center">
-            <h2 className="pw-h2">Start today</h2>
-            <p className="pw-lead">Candidates can take their first test free. Companies can post a job free.</p>
-            <div className="pw-actions" style={{ justifyContent: 'center' }}>
-              <Link className="pw-btn pw-btn--primary pw-btn--lg" to="/register">Take a free test</Link>
-              <Link className="pw-btn pw-btn--secondary pw-btn--lg" to="/employers">Hire freshers</Link>
-              <Link className="pw-btn pw-btn--secondary pw-btn--lg" to="/contact">Contact us</Link>
-            </div>
-            <p className="pw-support">{BUSINESS.brand} is operated by {BUSINESS.legalName}{BUSINESS.address ? `, ${BUSINESS.address}` : ''}.</p>
-          </div>
-        </div>
-      </section>
+      <CtaBanner title="Start today, free." text="Candidates can take their first test free. Companies can post a job free."
+        primary={{ to: '/register', label: 'Take a free test' }} secondary={{ to: '/employers', label: 'Hire freshers' }} />
+      <p className="pw-support site-operator">{BUSINESS.brand} is operated by {BUSINESS.legalName}{BUSINESS.address ? `, ${BUSINESS.address}` : ''}. Questions? <Link to="/contact">Contact us</Link>.</p>
     </>
   );
 }

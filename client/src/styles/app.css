@@ -1438,3 +1438,95 @@ td .status { text-transform: capitalize; }
 .blog-more a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .blog-more a:hover { text-decoration: underline; }
 .price-note a { white-space: nowrap; font-weight: 600; }
+
+/* ---------- site pages (About, Contact, legal, FAQ, Pricing, Blog, For Companies, 404): the home page look ----------
+   Layouts.jsx puts .pw-root--home .pw-root--site on these pages, so they get the home colours, glow and glass header.
+   Banners come from components/SiteBanner.jsx. */
+.site-hero { padding-block: var(--space-6) var(--space-2); }
+.site-banner { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); align-items: center; gap: var(--space-8); padding: var(--space-10); border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--radius-lg); background: radial-gradient(420px 300px at 88% 50%, rgba(79, 247, 184, .16), transparent 70%), linear-gradient(135deg, rgba(58, 62, 73, .55) 0%, rgba(17, 21, 31, .78) 45%, rgba(17, 21, 31, .78) 70%, rgba(54, 58, 69, .5) 100%); }
+.site-banner--solo { grid-template-columns: minmax(0, 1fr); }
+.site-banner--center { text-align: center; }
+.site-banner--center .site-banner__text { align-items: center; margin-inline: auto; }
+.site-banner__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); max-width: 760px; }
+.site-banner h1 { margin: 0; font-size: clamp(32px, 2vw + 22px, 50px); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; color: var(--ink); }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .site-banner h1 { background: linear-gradient(95deg, #5cf59b 0%, #3fd0c4 48%, #3d8bff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+}
+.site-hero--compact .site-banner { padding-block: var(--space-8); }
+.site-hero--compact .site-banner h1 { font-size: clamp(28px, 1.4vw + 20px, 40px); }
+.site-banner__lead { margin: 0; max-width: 38em; font-size: 18px; line-height: 1.55; color: var(--ink-muted); }
+.site-banner__lead a { color: var(--accent); }
+.site-banner .faq-jump, .site-banner .emp-trust { justify-content: flex-start; }
+.site-banner--center .faq-jump { justify-content: center; }
+.site-banner .pw-actions { margin-top: var(--space-1); }
+/* picture: glowing icon in a ring with three floating step cards */
+.site-banner__art { container-type: inline-size; position: relative; width: 100%; max-width: 400px; aspect-ratio: 4 / 3; margin-inline: auto; }
+.site-banner__art::before { content: ''; position: absolute; left: 50%; top: 50%; width: 62cqi; height: 62cqi; transform: translate(-50%, -50%); border: 2px dashed rgba(79, 247, 184, .45); border-radius: 50%; }
+.site-banner__orb { position: absolute; left: 50%; top: 50%; display: inline-flex; align-items: center; justify-content: center; width: 32cqi; height: 32cqi; transform: translate(-50%, -50%); border: 1px solid rgba(160, 255, 220, .4); border-radius: 50%; background: linear-gradient(150deg, rgba(110, 160, 145, .7), rgba(22, 92, 76, .85)); box-shadow: 0 0 60px rgba(30, 200, 140, .35); color: #fff; }
+.site-banner__orb svg { width: 13cqi; height: 13cqi; }
+.site-banner .site-banner__node { width: 27cqi; height: 23cqi; gap: 1.6cqi; border-radius: 3.4cqi; font-size: 3.8cqi; }
+.site-banner .site-banner__node svg { width: 7cqi; height: 7cqi; }
+.site-banner__node--1 { left: 0; top: 4%; }
+.site-banner__node--2 { right: 0; top: 34%; animation-delay: -1.6s; }
+.site-banner__node--3 { left: 10%; bottom: 0; animation-delay: -3.2s; }
+@media (max-width: 900px) {
+  .site-banner { grid-template-columns: minmax(0, 1fr); padding: var(--space-8) var(--space-6); }
+  .site-banner__art { max-width: 320px; }
+}
+@media (max-width: 600px) {
+  .site-hero { padding-top: var(--space-4); }
+  .site-banner { padding: var(--space-6) var(--space-4); gap: var(--space-6); }
+  .site-banner__art { display: none; }
+  .site-banner__lead { font-size: 16px; }
+}
+.site-after-banner { padding-top: var(--space-6); }
+.site-operator { margin: 0; padding: 0 var(--space-4) var(--space-10); text-align: center; }
+
+/* section look on site pages */
+.pw-root--site .pw-section--subtle { background: transparent; }
+.pw-root--site .pw-section--lg, .pw-root--site .pw-section { padding-block: var(--space-12); }
+@media (max-width: 760px) { .pw-root--site .pw-section--lg, .pw-root--site .pw-section { padding-block: var(--space-8); } }
+.pw-root--site .site-after-banner { padding-top: var(--space-6); }
+.pw-root--site .pw-eyebrow { display: inline-flex; align-items: center; gap: var(--space-3); margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.pw-root--site .pw-eyebrow::after { content: ''; width: 28px; height: 2px; background: var(--accent); }
+.pw-root--site .pw-heading-group--center .pw-eyebrow { align-self: center; }
+.pw-root--site .pw-btn { border-radius: var(--radius-full); }
+.pw-root--site .pw-btn--primary { box-shadow: 0 0 22px rgba(79, 247, 184, .32); }
+.pw-root--site .pw-btn--secondary { border: 1px solid rgba(255, 255, 255, .28); background: linear-gradient(110deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .16)); color: var(--ink); }
+.pw-root--site .pw-btn--secondary:hover { border-color: var(--accent); }
+
+/* cards: the glass cards of the home "four steps" section */
+.pw-root--site .pw-card, .pw-root--site .home-why__col, .pw-root--site .compare { border: 1px solid rgba(255, 255, 255, .18); background: linear-gradient(135deg, #2e323d 0%, #171a23 38%, #161922 72%, #2c303b 100%); box-shadow: none; }
+.pw-root--site .pw-card { transition: border-color .15s, box-shadow .15s, transform .15s; }
+.pw-root--site .why-card:hover, .pw-root--site .blog-card:hover, .pw-root--site .emp-steps .pw-card:hover, .pw-root--site .pw-plan:hover { transform: translateY(-3px); border-color: rgba(79, 247, 184, .55); box-shadow: 0 0 26px rgba(79, 247, 184, .16); }
+.pw-root--site .pw-card__icon { width: 46px; height: 46px; border: 1.5px solid var(--accent); border-radius: var(--radius-full); background: transparent; box-shadow: 0 0 14px rgba(79, 247, 184, .35); }
+.pw-root--site .pw-plan--featured { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 30px rgba(79, 247, 184, .2); }
+.pw-root--site .compare thead th { background: rgba(255, 255, 255, .04); }
+.pw-root--site .compare th, .pw-root--site .compare td { border-color: rgba(255, 255, 255, .1); }
+.pw-root--site .legal.pw-card { gap: var(--space-4); }
+.pw-root--site .legal__toc { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .03); }
+.pw-root--site .price-switch { border-color: rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06); }
+.pw-root--site .faq-jump a { border-color: rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .05); }
+.pw-root--site .emp-offer { background: radial-gradient(ellipse 50% 120% at 100% 100%, rgba(255, 255, 255, .12), transparent 60%), linear-gradient(120deg, #1fc7ac 0%, #07857f 45%, #0a9183 70%, #35cfae 100%); }
+.pw-root--site .blog-cta { border-color: rgba(79, 247, 184, .3); background: rgba(79, 247, 184, .07); }
+
+/* site pages in the light theme: same as "home in the light theme" */
+.pw-root--home[data-theme="light"] .site-banner { border-color: var(--line); background: radial-gradient(420px 300px at 88% 50%, rgba(45, 212, 160, .18), transparent 70%), linear-gradient(135deg, #eafaf3 0%, #fff 42%, #fff 70%, #eefaf5 100%); box-shadow: var(--shadow-sm); }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .pw-root--home[data-theme="light"] .site-banner h1 { background-image: linear-gradient(95deg, #0b8a5c 0%, #0f7f86 48%, #1d5fd6 100%); }
+}
+.pw-root--home[data-theme="light"] .site-banner__art::before { border-color: rgba(18, 168, 122, .45); }
+.pw-root--home[data-theme="light"] .site-banner__orb { border-color: #fff; background: linear-gradient(150deg, #2f8f78, #0f5c4c); box-shadow: 0 18px 44px rgba(15, 92, 76, .28); }
+.pw-root--site[data-theme="light"] .pw-card, .pw-root--site[data-theme="light"] .home-why__col, .pw-root--site[data-theme="light"] .compare { border-color: var(--line); background: linear-gradient(135deg, #f0faf6 0%, #fff 40%, #fff 72%, #f0faf6 100%); box-shadow: var(--shadow-sm); }
+.pw-root--site[data-theme="light"] .why-card:hover, .pw-root--site[data-theme="light"] .blog-card:hover, .pw-root--site[data-theme="light"] .emp-steps .pw-card:hover, .pw-root--site[data-theme="light"] .pw-plan:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--shadow-md); }
+.pw-root--site[data-theme="light"] .pw-card__icon { background: var(--accent-soft); box-shadow: none; }
+.pw-root--site[data-theme="light"] .pw-plan--featured { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-md); }
+.pw-root--site[data-theme="light"] .pw-btn--primary { box-shadow: 0 6px 18px rgba(15, 118, 110, .25); }
+.pw-root--site[data-theme="light"] .pw-btn--secondary { border-color: var(--line-strong); background: rgba(255, 255, 255, .85); }
+.pw-root--site[data-theme="light"] .compare thead th { background: var(--surface-subtle); }
+.pw-root--site[data-theme="light"] .compare th, .pw-root--site[data-theme="light"] .compare td { border-color: var(--line); }
+.pw-root--site[data-theme="light"] .legal__toc { border-color: var(--line); background: rgba(255, 255, 255, .7); }
+.pw-root--site[data-theme="light"] .price-switch { border-color: var(--line); background: var(--surface-subtle); }
+.pw-root--site[data-theme="light"] .faq-jump a { border-color: var(--line-strong); background: #fff; }
+.pw-root--site[data-theme="light"] .emp-offer { background: linear-gradient(120deg, #0f8a7c 0%, #07756f 45%, #087a70 70%, #12907c 100%); }
+.pw-root--site[data-theme="light"] .blog-cta { border-color: color-mix(in srgb, var(--accent) 25%, transparent); background: color-mix(in srgb, var(--accent) 7%, #fff); }
