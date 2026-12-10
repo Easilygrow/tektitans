@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const { sendMail, isMailConfigured } = require('../utils/mail');
 const { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, siteUrl } = require('../utils/emails');
 const { User, Company } = require('../models');
+const { sendWelcomePromo } = require('../utils/promoAuto');
 const { ah, HttpError, isEmail } = require('../utils/http');
 const { signToken, requireAuth } = require('../middleware/auth');
 
@@ -175,8 +176,10 @@ router.post('/reset-password', limit(20), ah(async (req, res) => {
   user.resetOtp = undefined;
   user.loginOtp = undefined; // a login code sent before the reset stops working too
   user.passwordChangedAt = new Date();
-  if (user.emailVerified === false) { user.emailVerified = true; user.verifyToken = undefined; } // the emailed code proves the address too
+  const justVerified = user.emailVerified === false;
+  if (justVerified) { user.emailVerified = true; user.verifyToken = undefined; } // the emailed code proves the address too
   await user.save();
+  if (justVerified) sendWelcomePromo(user);
   res.json({ token: signToken(user), user: user.toSafeJSON() });
   sendLoginAlert(req, user);
 }));
@@ -244,6 +247,7 @@ router.post('/verify-email', limit(20), ah(async (req, res) => {
   user.verifyToken = undefined;
   await user.save();
   await sendSession(res, user);
+  sendWelcomePromo(user); // the default promo code, if the admin set one (in the background)
 }));
 
 // POST /api/auth/resend-verification { email } — always answers the same way, so it cannot reveal who has an account.

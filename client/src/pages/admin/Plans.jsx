@@ -22,12 +22,19 @@ function PromoCodes({ onChange }) {
   async function create(e) {
     e.preventDefault(); setBusy(true);
     try {
-      await api('/admin/promos', { method: 'POST', body: { code: form.code, days: Number(form.days), audience: form.audience, expiresAt: form.expiresAt ? `${form.expiresAt}T23:59:59+05:30` : undefined } });
+      await api('/admin/promos', { method: 'POST', body: { code: form.code, days: Number(form.days), audience: form.audience, autoSend: form.autoSend, expiresAt: form.expiresAt ? `${form.expiresAt}T23:59:59+05:30` : undefined } });
       toast(`Promo code ${form.code.toUpperCase()} created`); setForm(null); reload();
     } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
   }
   async function toggle(p) {
     try { await api(`/admin/promos/${p._id}`, { method: 'PATCH', body: { active: !p.active } }); reload(); } catch (err) { toast(err.message, 'error'); }
+  }
+  async function setAuto(p) {
+    try {
+      await api(`/admin/promos/${p._id}`, { method: 'PATCH', body: { autoSend: !p.autoSend } });
+      toast(p.autoSend ? `${p.code} will no longer go to new users` : `${p.code} will be emailed to every new user after they verify their email`);
+      reload();
+    } catch (err) { toast(err.message, 'error'); }
   }
   async function askSend(p) {
     try { setConfirm({ promo: p, ...(await api(`/admin/promos/${p._id}/recipients`)) }); } catch (err) { toast(err.message, 'error'); }
@@ -44,12 +51,12 @@ function PromoCodes({ onChange }) {
   return (
     <section className="pw-card dt promo-table" style={{ marginBottom: 'var(--space-6)' }}>
       <div className="dt__toolbar row-between">
-        <div className="stack-1"><h2 className="pw-h4">Promo codes</h2><span className="pw-support">A code gives a free plan for its days. Each candidate and each company can apply it once. After it ends they choose a paid plan.</span></div>
-        <button className="pw-btn pw-btn--primary" onClick={() => setForm({ code: randomCode(), days: 90, audience: 'all', expiresAt: '' })}><Icon name="plus" size={18} />New code</button>
+        <div className="stack-1"><h2 className="pw-h4">Promo codes</h2><span className="pw-support">A code gives a free plan for its days. Each candidate and each company can apply it once. After it ends they choose a paid plan. The code marked <strong>New users</strong> is emailed to everyone automatically right after they verify their email.</span></div>
+        <button className="pw-btn pw-btn--primary" onClick={() => setForm({ code: randomCode(), days: 90, audience: 'all', expiresAt: '', autoSend: !items.some((x) => x.autoSend) })}><Icon name="plus" size={18} />New code</button>
       </div>
       {error && !data ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Spinner /> : !items.length ? <Empty title="No promo codes yet" text="Make a code, then email it to your candidates and companies." /> : (
-        <div className="table-wrap"><table className="table" style={{ minWidth: 960 }}>
-          <thead><tr><th>Code</th><th>Free for</th><th>For</th><th>Apply by</th><th>Emailed</th><th>Applied</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+        <div className="table-wrap"><table className="table" style={{ minWidth: 1080 }}>
+          <thead><tr><th>Code</th><th>Free for</th><th>For</th><th>Apply by</th><th>Emailed</th><th>Applied</th><th>Status</th><th>New users</th><th aria-label="Actions" /></tr></thead>
           <tbody>{items.map((p) => (
             <tr key={p._id}>
               <td><span className="promo-code">{p.code}</span></td>
@@ -59,6 +66,9 @@ function PromoCodes({ onChange }) {
               <td style={{ fontVariantNumeric: 'tabular-nums' }}>{p.emailedCount}{p.sending ? ' · sending…' : ''}{p.lastError ? <span className="hint" style={{ display: 'block', color: 'var(--danger, #b42318)' }}>{p.lastError}</span> : null}</td>
               <td style={{ fontVariantNumeric: 'tabular-nums' }}>{p.redemptions}</td>
               <td><span className={`status status--dot status--${p.active ? 'active' : 'blocked'}`}>{p.active ? 'On' : 'Off'}</span></td>
+              <td><label className="row" style={{ gap: 'var(--space-2)', flexWrap: 'nowrap', whiteSpace: 'nowrap', cursor: p.active ? 'pointer' : 'not-allowed' }} title="Email this code to every new user after they verify their email">
+                <input type="checkbox" checked={!!p.autoSend} disabled={!p.active && !p.autoSend} onChange={() => setAuto(p)} />{p.autoSend ? 'Auto-sent' : 'Off'}
+              </label></td>
               <td><div className="row" style={{ gap: 'var(--space-2)', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                 <button className="pw-btn pw-btn--secondary pw-btn--sm" disabled={!p.active || p.sending} onClick={() => askSend(p)}><Icon name="mail" size={16} />Email to users</button>
                 <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => toggle(p)}>{p.active ? 'Turn off' : 'Turn on'}</button>
@@ -77,6 +87,7 @@ function PromoCodes({ onChange }) {
               <div className="field"><label htmlFor="pc-aud">For</label><select id="pc-aud" className="select" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })}>{Object.entries(AUDIENCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
             </div>
             <div className="field"><label htmlFor="pc-exp">Last date to apply</label><input id="pc-exp" className="input" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} /><span className="hint">Leave empty for no end date.</span></div>
+            <label style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'flex-start', flexWrap: 'nowrap', fontWeight: 400 }}><input type="checkbox" checked={!!form.autoSend} onChange={(e) => setForm({ ...form, autoSend: e.target.checked })} style={{ marginTop: 4, flex: 'none', width: 16 }} /><span style={{ flex: 1 }}>Email this code to every new user right after they verify their email<span className="hint" style={{ display: 'block' }}>Only one code can do this. Ticking it here moves it from any other code.</span></span></label>
           </form>
         </Modal>
       )}

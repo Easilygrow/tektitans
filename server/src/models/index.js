@@ -435,6 +435,7 @@ const promoCodeSchema = new Schema(
     audience: { type: String, enum: ['all', 'candidate', 'employer'], default: 'all' },
     expiresAt: Date, // last moment the code can be applied (empty = no end)
     active: { type: Boolean, default: true },
+    autoSend: { type: Boolean, default: false }, // emailed to each new user right after they verify their email (one code at a time)
     redemptions: { type: Number, default: 0 },
     emailed: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], select: false }, // who already got the email
     emailedCount: { type: Number, default: 0 },
