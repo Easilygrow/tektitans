@@ -193,7 +193,7 @@ export function PublicLayout() {
             <nav className="pw-nav" aria-label="Main">
               {candidateLinks.map(([to, label]) => <NavLink key={label} to={to} end={to === '/candidate'}>{label}</NavLink>)}
             </nav>
-          ) : (
+          ) : user ? <div className="pw-nav" aria-hidden="true" /> : (
             <nav className="pw-nav pw-nav--pill" aria-label="Main">
               <NavLink to="/" end>Home</NavLink>
               <NavLink to="/jobs">Jobs</NavLink>
@@ -213,8 +213,8 @@ export function PublicLayout() {
         </div>
       </header>
       <MobileDrawer open={open} onClose={closeMenu} home={user ? homeFor(user) : '/'}
-        links={isCandidate ? candidateLinks.map(([to, label], i) => ({ to, label, icon: CANDIDATE_ICONS[i], end: to === '/candidate' })) : PUBLIC_LINKS}
-        resources={isCandidate ? null : resourceItems}
+        links={isCandidate ? candidateLinks.map(([to, label], i) => ({ to, label, icon: CANDIDATE_ICONS[i], end: to === '/candidate' })) : user ? [] : PUBLIC_LINKS}
+        resources={user ? null : resourceItems}
         footer={!user
           ? <div className="drawer__cta"><Link className="pw-btn pw-btn--secondary" to="/login">Login</Link><Link className="pw-btn pw-btn--primary" to="/register">Sign Up</Link></div>
           : <>
