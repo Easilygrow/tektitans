@@ -98,6 +98,7 @@ const userSchema = new Schema(
     graduationYear: Number,
     experienceYears: { type: Number, default: 0 },
     skills: [String],
+    domain: String, // candidate's work area, from content/domains.json; its skills get tests too
     projectLink: String,
     resumeUrl: String, // older profiles: a link to the resume (replaced by the uploaded file below)
     // The uploaded resume's details; the file itself is in the ResumeFile collection. Needed to apply for jobs.

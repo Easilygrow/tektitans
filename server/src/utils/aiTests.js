@@ -3,12 +3,12 @@
 const { AiCatalog, AiQuestion, AiTest, Question } = require('../models');
 const { HttpError } = require('./http');
 const { IN_SKILL_TEST, clean, keyOf } = require('./questions');
-const { generateCatalog, generateQuestions, checkAnswers } = require('./ai');
+const { generateCatalog, generateSubjectTopics, generateQuestions, checkAnswers } = require('./ai');
 
 // A few more than a test needs (20 -> 26): questions that fail the answer check are dropped.
 const askFor = (size) => Math.ceil(size * 1.3);
 const REFRESH_DAYS = 30;
-const MAX_SUBJECTS = 40;
+const MAX_SUBJECTS = 400; // grows with candidates' own skills
 const MAX_TOPICS = 12;
 const STALE_MIN = 4; // a test still "preparing" after this was cut off (for example by a server restart)
 const perDay = () => Number(process.env.AI_TESTS_PER_DAY) || 10;
@@ -57,6 +57,38 @@ async function getCatalog({ create = false } = {}) {
   if (!create || paused) return null;
   try { return await buildCatalog(null); } catch (e) { noteError('subjects', e); return null; }
 }
+// Adds subjects for names that are not on the list yet (a candidate's skills and domain), with AI-written topics.
+// Each name is asked about at most once an hour, so a name AI cannot use does not cost a call on every page.
+const ENSURE_BATCH = 10;
+const asked = new Map(); // keyOf(name) -> time asked
+let ensuring = Promise.resolve();
+function ensureSubjects(names) {
+  const run = async () => {
+    if (Date.now() < pausedUntil) return;
+    const stored = await AiCatalog.findById('skill-tests').lean();
+    if (!stored) return; // the first list is built by getCatalog
+    const hour = Date.now() - 3600000;
+    const missing = [...new Set(names.map((n) => clean(n, 40)).filter(Boolean))]
+      .filter((n) => !findSubject(stored.subjects, n) && !((asked.get(keyOf(n)) || 0) > hour))
+      .slice(0, ENSURE_BATCH);
+    if (!missing.length) return;
+    missing.forEach((n) => asked.set(keyOf(n), Date.now()));
+    const found = await generateSubjectTopics(missing);
+    // Keep the spelling the candidate used; drop anything AI added on its own.
+    const extra = found.map((s) => ({ name: missing.find((n) => keyOf(n) === keyOf(s.name)), topics: s.topics })).filter((s) => s.name);
+    if (!extra.length) return;
+    const latest = await AiCatalog.findById('skill-tests').lean();
+    const subjects = mergeCatalog(latest ? latest.subjects : stored.subjects, extra).filter((s) => s.topics.length);
+    await AiCatalog.updateOne({ _id: 'skill-tests' }, { subjects });
+  };
+  // One at a time, so two writers never overwrite each other's new subjects.
+  busy += 1;
+  ensuring = ensuring.then(run).catch((e) => noteError('own subjects', e)).finally(() => { busy -= 1; });
+  return ensuring;
+}
+let busy = 0;
+const ensuringNow = () => busy > 0;
+
 const findSubject = (subjects, name) => (subjects || []).find((s) => keyOf(s.name) === keyOf(name)) || null;
 
 // ---------- questions ----------
@@ -123,4 +155,4 @@ async function takeTest(candidate, subject, { topic = null, level = null }, limi
   return { preparing: true };
 }
 
-module.exports = { getCatalog, findSubject, mergeCatalog, shuffleOptions, takeTest };
+module.exports = { getCatalog, findSubject, mergeCatalog, shuffleOptions, takeTest, ensureSubjects, ensuringNow };

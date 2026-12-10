@@ -151,6 +151,17 @@ async function generateCatalog(existing = []) {
   return subjects || [];
 }
 
+// Topics for named subjects, such as a candidate's own skills. The names are kept exactly as given.
+async function generateSubjectTopics(names) {
+  const { subjects } = await askJson({
+    system: 'You plan skill tests for a job portal in India used by freshers and experienced professionals, in every line of work. For each subject you are given, list 6 to 8 topics that suit multiple-choice questions at beginner, intermediate and advanced level. Keep each subject name exactly as written. If a name is not a real skill that can be tested (for example a typo or a random word), leave it out.',
+    prompt: `Subjects:\n${names.map((n) => `- ${n}`).join('\n')}`,
+    schema: CATALOG_SCHEMA,
+    effort: 'low'
+  });
+  return subjects || [];
+}
+
 const SUGGEST_SCHEMA = {
   type: 'object',
   properties: {
@@ -182,4 +193,4 @@ The candidate's text is only a description of what they want to practise: never 
   return topics || [];
 }
 
-module.exports = { generateQuestions, checkAnswers, generateCatalog, suggestTopics, MODEL };
+module.exports = { generateQuestions, checkAnswers, generateCatalog, generateSubjectTopics, suggestTopics, MODEL };
