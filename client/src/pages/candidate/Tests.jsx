@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
-import { Empty, ErrorBox, Icon, Spinner, usePaged } from '../../components/ui';
+import { Empty, ErrorBox, Icon, Pager, Spinner, usePaged } from '../../components/ui';
+import { InterviewPrep } from './MockInterview';
 import { date } from '../../utils';
 import { LEVEL_LABEL, runUrl, testTitle, topicsUrl } from './testLinks';
 import { useEffect, useState } from 'react';
@@ -15,7 +16,7 @@ export default function Tests() {
   const historyPaged = usePaged(history.data?.items);
   const [params] = useSearchParams();
   const focus = (params.get('skill') || '').toLowerCase();
-  const [tab, setTab] = useState('topics');
+  const [tab, setTab] = useState(['history', 'interview'].includes(params.get('tab')) ? params.get('tab') : 'topics');
   const nav = useNavigate();
 
   const all = data?.items || [];
@@ -108,13 +109,7 @@ export default function Tests() {
           </div>
         )}
 
-        {tab === 'interview' && (
-          <div className="pw-card stack-4">
-            <h2 className="pw-h4">AI mock interview</h2>
-            <p className="pw-support">Practise a spoken technical interview and get feedback on your answers. This arrives in Phase 3; for now, use the skill tests to prepare for technical rounds.</p>
-            <div><span className="status status--pending">Coming in Phase 3</span></div>
-          </div>
-        )}
+        {tab === 'interview' && <InterviewPrep />}
       </div>
     </div>
   );

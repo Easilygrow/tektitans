@@ -22,6 +22,7 @@ function createApp() {
   app.use('/api/jobs', require('./routes/jobs'));
   app.use('/api/candidate', require('./routes/candidate'));
   app.use('/api/tests', require('./routes/tests'));
+  app.use('/api/interviews', require('./routes/interviews'));
   app.use('/api/employer', require('./routes/employer'));
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api/meta', require('./routes/meta'));

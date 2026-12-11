@@ -1728,3 +1728,17 @@ td .status { text-transform: capitalize; }
 .sp-plan__tick svg { width: 14px !important; height: 14px !important; margin: 0 !important; }
 .sp-plan .pw-plan__cta { padding-top: var(--space-6); }
 @media (min-width: 1024px) { .sp-plan--featured { transform: translateY(-8px); } .pw-root--site .sp-plan--featured:hover { transform: translateY(-11px); } }
+
+/* ---------- AI mock interview ---------- */
+.iv-start { display: grid; grid-template-columns: minmax(200px, 1fr) auto auto; gap: var(--space-4); align-items: end; }
+.iv-start .select { width: 100%; }
+.iv-answer { min-height: 200px; }
+.iv-mic--on { animation: iv-pulse 1.4s ease-in-out infinite; }
+@keyframes iv-pulse { 50% { box-shadow: 0 0 0 6px var(--accent-soft); } }
+.iv-quote { margin: 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--line-strong); background: var(--surface-subtle); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); line-height: 1.55; }
+.iv-model summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.iv-model p { margin-top: var(--space-2); }
+@media (max-width: 767px) {
+  .iv-start { grid-template-columns: 1fr; align-items: stretch; }
+  .iv-start .pw-btn { width: 100%; justify-content: center; }
+}

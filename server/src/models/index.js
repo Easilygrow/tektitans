@@ -519,6 +519,24 @@ const aiTestSchema = new Schema(
 aiTestSchema.index({ candidate: 1, createdAt: -1 });
 aiTestSchema.index({ candidate: 1 }, { name: 'one_preparing', unique: true, partialFilterExpression: { status: 'preparing' } });
 
+// AI mock interview: open questions answered in the candidate's own words (typed or spoken), then marked by AI.
+const mockInterviewSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    skill: { type: String, required: true },
+    level: { type: String, enum: ['easy', 'medium', 'hard'], required: true },
+    status: { type: String, enum: ['in_progress', 'reviewing', 'completed', 'discarded'], default: 'in_progress' },
+    questions: [{ _id: false, text: String, topic: String }],
+    answers: [String],
+    feedback: [{ _id: false, score: Number, feedback: String, strengths: String, improve: String, sampleAnswer: String }],
+    score: { type: Number, default: null }, // 0-100
+    summary: String,
+    submittedAt: Date
+  },
+  { timestamps: true }
+);
+mockInterviewSchema.index({ candidate: 1, createdAt: -1 });
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
@@ -540,5 +558,6 @@ module.exports = {
   AiQuestion: mongoose.model('AiQuestion', questionSchema.clone()), // written by AI for one test; kept out of the question bank
   AiTest: mongoose.model('AiTest', aiTestSchema),
   AiCatalog: mongoose.model('AiCatalog', aiCatalogSchema),
-  TestAttempt: mongoose.model('TestAttempt', testAttemptSchema)
+  TestAttempt: mongoose.model('TestAttempt', testAttemptSchema),
+  MockInterview: mongoose.model('MockInterview', mockInterviewSchema)
 };
