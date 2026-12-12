@@ -537,6 +537,29 @@ const mockInterviewSchema = new Schema(
 );
 mockInterviewSchema.index({ candidate: 1, createdAt: -1 });
 
+// AI Resume Builder + ATS Checker (paid and promo plans): one AI run. kind: check (an uploaded or pasted resume),
+// tailor (a checked resume rewritten for a job) or build (made from the profile). resume is the structured resume,
+// which the candidate can edit and print; ats is the score and report for it.
+const resumeReviewSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    kind: { type: String, enum: ['check', 'tailor', 'build'], required: true },
+    status: { type: String, enum: ['done', 'deleted'], default: 'done' }, // deleted rows still count towards the daily limit
+    source: { type: String, enum: ['profile', 'upload', 'text', 'builder', 'review'] },
+    fileName: String,
+    job: { type: Schema.Types.ObjectId, ref: 'Job' }, // when the target job is a TekTitans job
+    jobTitle: String,
+    jobText: String,
+    parent: { type: Schema.Types.ObjectId, ref: 'ResumeReview' }, // the check a tailored resume came from
+    resume: Schema.Types.Mixed,
+    ats: Schema.Types.Mixed,
+    changes: [String],
+    notAdded: [String]
+  },
+  { timestamps: true }
+);
+resumeReviewSchema.index({ candidate: 1, createdAt: -1 });
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
@@ -559,5 +582,6 @@ module.exports = {
   AiTest: mongoose.model('AiTest', aiTestSchema),
   AiCatalog: mongoose.model('AiCatalog', aiCatalogSchema),
   TestAttempt: mongoose.model('TestAttempt', testAttemptSchema),
-  MockInterview: mongoose.model('MockInterview', mockInterviewSchema)
+  MockInterview: mongoose.model('MockInterview', mockInterviewSchema),
+  ResumeReview: mongoose.model('ResumeReview', resumeReviewSchema)
 };

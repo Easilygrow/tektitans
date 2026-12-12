@@ -179,7 +179,7 @@ export function PublicLayout() {
     { to: '/pricing', label: 'Pricing', text: 'Free trial, then simple plans', icon: 'rupee' },
     { to: '/faq', label: 'FAQ', text: 'Answers for candidates and companies', icon: 'info' }
   ];
-  const candidateLinks = [['/candidate', 'Dashboard'], ['/jobs', 'Jobs'], ['/candidate/tests', 'Skill tests'], ['/candidate/applications', 'Applications']];
+  const candidateLinks = [['/candidate', 'Dashboard'], ['/jobs', 'Jobs'], ['/candidate/tests', 'Skill tests'], ['/candidate/resume', 'Resume AI'], ['/candidate/applications', 'Applications']];
   const doLogout = () => { logout(); nav('/'); };
 
   return (
@@ -235,7 +235,7 @@ const PUBLIC_LINKS = [
   { to: '/practice', label: 'Practice', icon: 'code' },
   { to: '/employers', label: 'For Companies', icon: 'building' }
 ];
-const CANDIDATE_ICONS = ['home', 'briefcase', 'badge', 'file'];
+const CANDIDATE_ICONS = ['home', 'briefcase', 'badge', 'zap', 'file'];
 
 // Phone/tablet menu: slides in from the left. Closes on the scrim, the close button, Esc, or a route change.
 function MobileDrawer({ open, onClose, home, links, resources, footer }) {

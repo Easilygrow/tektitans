@@ -8,7 +8,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "seed": "node src/seed/seed.js",
-    "test": "node --test test/utils.test.js test/login-otp.test.js test/ai-tests.test.js test/contact.test.js test/content.test.js test/verify-email.test.js test/promo.test.js test/payment.test.js test/company-profile.test.js test/admin-users.test.js test/profile-domain.test.js test/company-controls.test.js test/promo-auto.test.js test/job-ai-test.test.js test/mock-interview.test.js",
+    "test": "node --test test/utils.test.js test/login-otp.test.js test/ai-tests.test.js test/contact.test.js test/content.test.js test/verify-email.test.js test/promo.test.js test/payment.test.js test/company-profile.test.js test/admin-users.test.js test/profile-domain.test.js test/company-controls.test.js test/promo-auto.test.js test/job-ai-test.test.js test/mock-interview.test.js test/resume-ai.test.js",
     "test:api": "node --test test/api.test.js",
     "test:reset": "node --test test/password-reset.test.js"
   },
@@ -24,6 +24,7 @@
     "express-rate-limit": "^7.4.1",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.13.1",
     "mongoose": "^8.8.1",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.10.1"
