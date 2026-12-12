@@ -36,6 +36,17 @@ const educationSchema = new Schema(
   { _id: false }
 );
 
+// A project the candidate built (Profile > Projects). The first project's link is mirrored into projectLink.
+const projectSchema = new Schema(
+  {
+    title: { type: String, trim: true, required: true },
+    link: { type: String, trim: true },
+    technologies: { type: String, trim: true }, // e.g. "React, Node.js, MongoDB"
+    description: { type: String, trim: true }
+  },
+  { _id: false }
+);
+
 // The plan a candidate (on the user) or a company (on the company) chose. Copied at the time of choosing,
 // so later price changes by the super admin do not change it.
 const subscriptionSchema = new Schema(
@@ -99,7 +110,8 @@ const userSchema = new Schema(
     experienceYears: { type: Number, default: 0 },
     skills: [String],
     domain: String, // candidate's work area, from content/domains.json; its skills get tests too
-    projectLink: String,
+    projectLink: String, // the first project's link (kept for search, matching and older screens)
+    projects: [projectSchema],
     resumeUrl: String, // older profiles: a link to the resume (replaced by the uploaded file below)
     // The uploaded resume's details; the file itself is in the ResumeFile collection. Needed to apply for jobs.
     resume: { name: String, mime: String, size: Number, uploadedAt: Date },
@@ -133,7 +145,7 @@ userSchema.methods.profileCompleteness = function () {
   if (this.role !== 'candidate') return 100;
   const checks = [
     !!this.name, !!this.phone, !!this.city, !!this.state, !!this.address, !!this.degree, !!this.college,
-    !!this.graduationYear, (this.skills || []).length > 0, !!this.projectLink,
+    !!this.graduationYear, (this.skills || []).length > 0, !!this.projectLink || (this.projects || []).length > 0,
     !!(this.resume && this.resume.name), (this.skillScores || []).length > 0
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);

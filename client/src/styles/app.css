@@ -1805,3 +1805,16 @@ td .status { text-transform: capitalize; }
   #rz-paper { position: absolute; left: 0; top: 0; width: 100%; padding: 0; border: 0; box-shadow: none; border-radius: 0; }
 }
 .rz-hint { font-size: 13px; color: var(--ink-subtle); line-height: 1.5; }
+
+/* Profile > Projects */
+.cp-span-all { grid-column: 1 / -1; }
+.cp-proj-intro { margin-top: calc(var(--space-2) * -1); font-size: 14px; }
+.cp-fields--3 .textarea { min-height: 96px; }
+@media (max-width: 900px) { .cp-fields--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .cp-fields--3 { grid-template-columns: 1fr; } }
+/* Projects in the applicant window and admin user details */
+.proj-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.proj-list li { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); display: grid; gap: var(--space-1); font-size: 15px; }
+.proj-list__head { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: baseline; }
+.proj-list__tech { font-size: 13px; color: var(--ink-muted); }
+.proj-list p { margin: 0; color: var(--ink-muted); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

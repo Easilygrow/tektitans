@@ -158,7 +158,8 @@ function profileText(u) {
     ...(u.workExperience || []).map((w) => `Work: ${w.designation || ''} at ${w.company} (${w.from || ''}–${w.to || 'Present'})`),
     ...(u.education || []).map((e) => `Education: ${e.qualification || ''}${e.specialization ? ` in ${e.specialization}` : ''}, ${e.institution || ''}${e.passingYear ? `, ${e.passingYear}` : ''}`),
     !(u.education || []).length && u.degree && `Education: ${u.degree}, ${u.college || ''}${u.graduationYear ? `, ${u.graduationYear}` : ''}`,
-    u.projectLink && `Project link: ${u.projectLink}`, u.githubUrl && `GitHub: ${u.githubUrl}`, u.linkedinUrl && `LinkedIn: ${u.linkedinUrl}`
+    ...(u.projects || []).map((p) => `Project: ${p.title}${p.technologies ? ` (${p.technologies})` : ''}${p.link ? `, ${p.link}` : ''}${p.description ? ` — ${p.description}` : ''}`),
+    !(u.projects || []).length && u.projectLink && `Project link: ${u.projectLink}`, u.githubUrl && `GitHub: ${u.githubUrl}`, u.linkedinUrl && `LinkedIn: ${u.linkedinUrl}`
   ];
   return lines.filter(Boolean).join('\n');
 }

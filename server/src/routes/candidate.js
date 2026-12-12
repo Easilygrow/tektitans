@@ -20,7 +20,7 @@ const year = (v) => { const n = Number(v); return v !== '' && Number.isInteger(n
 
 function nudgesFor(user) {
   const n = [];
-  if (!user.projectLink) n.push({ key: 'project', title: 'Add a project link', text: 'Show employers code you have built, e.g. on GitHub.', cta: 'Add project', to: '/candidate/profile' });
+  if (!user.projectLink && !(user.projects || []).length) n.push({ key: 'project', title: 'Add your projects', text: 'Show employers what you have built, with a GitHub or live link.', cta: 'Add project', to: '/candidate/profile#projects' });
   if (!(user.resume && user.resume.name)) n.push({ key: 'resume', title: 'Upload your resume', text: 'You need a resume (PDF or Word) to apply for jobs.', cta: 'Upload resume', to: '/candidate/profile#resume' });
   if (!user.skillScores.length) n.push({ key: 'test', title: 'Get your first verified score', text: 'Employers filter candidates by verified skill scores.', cta: 'Take a test', to: '/candidate/tests' });
   const unverified = (user.skills || []).find((s) => !user.skillScores.some((sc) => sc.skill.toLowerCase() === s.toLowerCase()));
@@ -91,6 +91,15 @@ router.put('/profile', ah(async (req, res) => {
     // Keep the flat fields that search, matching and exports read in step with the highest qualification.
     const top = update.education[0];
     if (top) Object.assign(update, { degree: top.qualification || undefined, college: top.institution || undefined, graduationYear: top.passingYear });
+  }
+  if (Array.isArray(body.projects)) {
+    update.projects = body.projects.slice(0, 10)
+      .map((p) => ({ title: str(p && p.title, 120), link: str(p && p.link, 300), technologies: str(p && p.technologies, 200), description: str(p && p.description, 1000) }))
+      .filter((p) => p.title || p.link || p.description);
+    if (update.projects.some((p) => !p.title)) throw new HttpError(400, 'Give every project a title');
+    if (update.projects.some((p) => p.link && !/^https?:\/\//i.test(p.link))) throw new HttpError(400, 'Project links must start with http:// or https://');
+    // Older screens, search and matching read projectLink: keep it as the first project link.
+    update.projectLink = (update.projects.find((p) => p.link) || {}).link || undefined;
   }
   if (update.domain !== undefined) {
     update.domain = clean(update.domain, 80) || undefined;

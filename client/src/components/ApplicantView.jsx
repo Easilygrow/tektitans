@@ -70,6 +70,18 @@ export default function ApplicantView({ app, job, apiBase, locked = false, onClo
           {/^https?:\/\//i.test(c.projectLink || '') && <a className="pw-btn pw-btn--ghost pw-btn--sm" href={c.projectLink} target="_blank" rel="noopener noreferrer"><Icon name="external" size={16} />Project</a>}
         </div>
       </div>
+      {(c.projects || []).length > 0 && (
+        <section className="stack-2">
+          <h3 className="pw-h4" style={{ fontSize: 17 }}>Projects</h3>
+          <ul className="proj-list">{c.projects.map((p, i) => (
+            <li key={i}>
+              <div className="proj-list__head"><strong>{p.title}</strong>{/^https?:\/\//i.test(p.link || '') && <a href={p.link} target="_blank" rel="noopener noreferrer">View project</a>}</div>
+              {p.technologies && <span className="proj-list__tech">{p.technologies}</span>}
+              {p.description && <p>{p.description}</p>}
+            </li>
+          ))}</ul>
+        </section>
+      )}
       {(c.skillScores || []).length > 0 && (
         <div className="chips">{c.skillScores.map((s) => <span key={s.skill} className="tag">{s.skill} · {s.score}</span>)}</div>
       )}

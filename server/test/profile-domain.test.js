@@ -56,3 +56,20 @@ test('tests list: own skills first, then domain skills, then the rest; missing s
   assert.ok(r.body.items.some((i) => i.skill === 'SEO' && i.source === 'domain'));
   assert.equal(r.body.domain, 'Digital Marketing');
 });
+
+test('profile projects: title needed, web links only, first link kept as projectLink', async () => {
+  const put = (projects) => auth(request(app).put('/api/candidate/profile')).send({ projects });
+  assert.equal((await put([{ link: 'https://github.com/a/b' }])).status, 400, 'a project needs a title');
+  assert.equal((await put([{ title: 'App', link: 'github.com/a/b' }])).status, 400, 'links start with http');
+  const r = await put([
+    { title: ' Notes app ', technologies: 'React', description: 'Notes for students' },
+    { title: 'Food app', link: 'https://github.com/a/food' },
+    { title: '', link: '', description: '' }
+  ]);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.user.projects.map((p) => p.title), ['Notes app', 'Food app'], 'empty rows dropped, text trimmed');
+  assert.equal(r.body.user.projectLink, 'https://github.com/a/food');
+  const cleared = await put([]);
+  assert.equal(cleared.body.user.projects.length, 0);
+  assert.equal(cleared.body.user.projectLink, undefined);
+});

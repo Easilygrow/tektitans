@@ -16,6 +16,22 @@ const QUALIFICATIONS = ['B.Tech', 'B.E.', 'BCA', 'B.Sc', 'Diploma', 'M.Tech', 'M
 const STATES = INDIA_STATES;
 const ABOUT_MAX = 800;
 const blankEdu = () => ({ qualification: '', institution: '', specialization: '', passingYear: '' });
+const blankProject = () => ({ title: '', link: '', technologies: '', description: '' });
+const PROJECT_DESC_MAX = 1000;
+const hasContent = (p) => !!(p.title.trim() || p.link.trim() || p.technologies.trim() || p.description.trim());
+// Older profiles have only a project link: it becomes the first project.
+const projectsOf = (u) => (u.projects?.length ? u.projects.map((p) => ({ ...blankProject(), ...p })) : u.projectLink ? [{ ...blankProject(), link: u.projectLink }] : [blankProject()]);
+
+// Projects with something filled in need a title, and links must be web addresses.
+function projectErrors(f) {
+  const e = {};
+  f.projects.forEach((p, i) => {
+    if (!hasContent(p)) return;
+    if (!p.title.trim()) e[`proj${i}.title`] = 'Enter the project title';
+    if (p.link.trim() && !/^https?:\/\//i.test(p.link.trim())) e[`proj${i}.link`] = 'Link must start with http:// or https://';
+  });
+  return e;
+}
 
 function fromUser(u) {
   const [first = '', ...rest] = (u.name || '').trim().split(/\s+/);
@@ -28,7 +44,7 @@ function fromUser(u) {
     experienceYears: String(u.experienceYears ?? 0), skills: u.skills || [], domain: u.domain || '',
     workExperience: u.workExperience || [],
     country: u.country || 'India', state: u.state || '', city: u.city || '', pinCode: u.pinCode || '', address: u.address || '',
-    education, projectLink: u.projectLink || '', resumeUrl: u.resumeUrl || '', about: u.about || ''
+    education, projects: projectsOf(u), resumeUrl: u.resumeUrl || '', about: u.about || ''
   };
 }
 
@@ -138,6 +154,11 @@ export default function Profile() {
     setF({ ...f, education: f.education.map((x, j) => (j === i ? { ...x, [k]: v } : x)) });
     if (i === 0 && errors[`edu0.${k}`]) setErrors({ ...errors, [`edu0.${k}`]: undefined });
   };
+  const setProject = (i, k) => (e) => {
+    setF({ ...f, projects: f.projects.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)) });
+    if (errors[`proj${i}.${k}`]) setErrors({ ...errors, [`proj${i}.${k}`]: undefined });
+  };
+  const removeProject = (i) => { const rest = f.projects.filter((_, j) => j !== i); setF({ ...f, projects: rest.length ? rest : [blankProject()] }); setErrors({}); };
   const setSkills = (skills) => { setF((cur) => ({ ...cur, skills })); if (errors.skills) setErrors({ ...errors, skills: undefined }); };
   function closeOthers() {
     setOthersOpen(false);
@@ -174,12 +195,21 @@ export default function Profile() {
 
   async function save(mode) {
     setErr(null);
+    const projErr = projectErrors(f);
+    if (mode !== 'submit' && Object.keys(projErr).length) {
+      setErrors(projErr);
+      const [k] = Object.keys(projErr); const [, i, field] = k.match(/^proj(\d+)\.(\w+)$/);
+      document.getElementById(`p-proj${i}-${field === 'title' ? 't' : 'l'}`)?.focus();
+      toast('Check your project details', 'error');
+      return;
+    }
     if (mode === 'submit') {
-      const found = requiredErrors(f);
+      const found = { ...requiredErrors(f), ...projErr };
       setErrors(found);
       const first = Object.keys(found)[0];
       if (first) {
-        const id = { 'edu0.qualification': 'p-edu0-q', 'edu0.institution': 'p-edu0-i', 'edu0.passingYear': 'p-edu0-y', skills: 'p-skills' }[first] || `p-${first}`;
+        const pm = first.match(/^proj(\d+)\.(\w+)$/);
+        const id = pm ? `p-proj${pm[1]}-${pm[2] === 'title' ? 't' : 'l'}` : { 'edu0.qualification': 'p-edu0-q', 'edu0.institution': 'p-edu0-i', 'edu0.passingYear': 'p-edu0-y', skills: 'p-skills' }[first] || `p-${first}`;
         document.getElementById(id)?.focus();
         toast('Fill in the required fields', 'error');
         return;
@@ -194,7 +224,8 @@ export default function Profile() {
         workExperience: f.workExperience,
         country: f.country, state: f.state, city: f.city.trim(), pinCode: f.pinCode.trim(), address: f.address,
         education: f.education.map((x) => ({ ...x, passingYear: x.passingYear ? Number(x.passingYear) : undefined })),
-        projectLink: f.projectLink.trim(), about: f.about
+        projects: f.projects.filter(hasContent).map((p) => ({ title: p.title.trim(), link: p.link.trim(), technologies: p.technologies.trim(), description: p.description.trim() })),
+        about: f.about
       };
       if (mode === 'submit') body.complete = true;
       const firstTime = !!authUser?.profilePending;
@@ -388,11 +419,46 @@ export default function Profile() {
           <section className="pw-card cp-card cp-span-5" aria-labelledby="h-add">
             <CardHead icon="info"><span id="h-add">Additional Information</span></CardHead>
             <ResumeUpload />
-            <Field id="p-proj" label="Project Link"><input id="p-proj" className="input" value={f.projectLink} onChange={set('projectLink')} placeholder="https://github.com/…" /></Field>
             <Field id="p-about" label="Add Other Details">
               <textarea id="p-about" className="textarea" value={f.about} onChange={set('about')} maxLength={ABOUT_MAX} placeholder="Any additional information about yourself…" />
               <span className="cp-count" aria-live="polite">{f.about.length}/{ABOUT_MAX}</span>
             </Field>
+          </section>
+
+          {/* ---------- projects ---------- */}
+          <section className="pw-card cp-card cp-span-12" id="projects" aria-labelledby="h-proj">
+            <CardHead icon="code"><span id="h-proj">Projects</span></CardHead>
+            <p className="pw-support cp-proj-intro">Add projects you have built: college, personal, internship or freelance. Employers and Resume AI use them.</p>
+            {f.projects.map((p, i) => {
+              const e = (k) => errors[`proj${i}.${k}`];
+              const id = (k) => `p-proj${i}-${k}`;
+              return (
+                <div key={i} className={i > 0 ? 'cp-edu-extra' : ''}>
+                  <div className="row-between cp-edu-extra__head">
+                    <span className="cp-subhead">Project {i + 1}</span>
+                    {(f.projects.length > 1 || hasContent(p)) && <button type="button" className="cp-link-btn cp-link-btn--danger" onClick={() => removeProject(i)}><Icon name="trash" size={15} />Remove</button>}
+                  </div>
+                  <div className="cp-fields cp-fields--3">
+                    <Field id={id('t')} label="Project Title" required={hasContent(p)} error={e('title')}>
+                      <input id={id('t')} className="input" maxLength={120} value={p.title} onChange={setProject(i, 'title')} placeholder="e.g. Food Delivery App" {...errProps(id('t'), e('title'))} />
+                    </Field>
+                    <Field id={id('l')} label="Project Link" error={e('link')}>
+                      <input id={id('l')} className="input" maxLength={300} value={p.link} onChange={setProject(i, 'link')} placeholder="https://github.com/…" {...errProps(id('l'), e('link'))} />
+                    </Field>
+                    <Field id={id('k')} label="Technologies Used">
+                      <input id={id('k')} className="input" maxLength={200} value={p.technologies} onChange={setProject(i, 'technologies')} placeholder="e.g. React, Node.js, MongoDB" />
+                    </Field>
+                    <Field id={id('d')} label="Description" className="cp-span-all">
+                      <textarea id={id('d')} className="textarea" maxLength={PROJECT_DESC_MAX} value={p.description} onChange={setProject(i, 'description')} placeholder="What does it do, what was your role, and what was the result? e.g. Built the order tracking screens; 200+ students used it in college." />
+                      <span className="cp-count" aria-live="polite">{p.description.length}/{PROJECT_DESC_MAX}</span>
+                    </Field>
+                  </div>
+                </div>
+              );
+            })}
+            {f.projects.length < 10 && (
+              <div><button type="button" className="pw-btn pw-btn--secondary pw-btn--sm cp-soft-btn" onClick={() => setF({ ...f, projects: [...f.projects, blankProject()] })}><Icon name="plus" size={16} />Add More Projects</button></div>
+            )}
           </section>
 
           {/* ---------- actions ---------- */}
