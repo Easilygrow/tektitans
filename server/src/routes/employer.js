@@ -49,10 +49,30 @@ router.get('/dashboard', ah(async (req, res) => {
   }
   const recent = await Application.find({ company: company._id }).sort({ createdAt: -1 }).limit(6)
     .populate('candidate', 'name city skillScores').populate('job', 'title');
+  // The dashboard cards: totals, and how many were added in the last 7 days (the small "↑ n" badges).
+  const weekAgo = new Date(Date.now() - 7 * 86400000);
+  const [candidates, newCandidates, moved] = await Promise.all([
+    Application.distinct('candidate', { company: company._id }),
+    Application.distinct('candidate', { company: company._id, createdAt: { $gte: weekAgo } }),
+    Application.aggregate([
+      { $match: { company: company._id, 'history.at': { $gte: weekAgo } } },
+      { $unwind: '$history' },
+      { $match: { 'history.at': { $gte: weekAgo }, 'history.status': { $in: ['shortlisted', 'offer'] } } },
+      { $group: { _id: '$history.status', apps: { $addToSet: '$_id' } } }
+    ])
+  ]);
+  const movedTo = (s) => ((moved.find((m) => m._id === s) || {}).apps || []).length;
   res.json({
     company,
     jobs: jobs.map((j) => ({ ...j.toObject(), counts: perJob[String(j._id)] || Object.fromEntries(APP_STATUSES.map((s) => [s, 0])) })),
     totals,
+    candidates: candidates.length,
+    week: {
+      activeJobs: jobs.filter((j) => j.status === 'approved' && j.createdAt >= weekAgo).length,
+      candidates: newCandidates.length,
+      shortlisted: movedTo('shortlisted'),
+      offer: movedTo('offer')
+    },
     recent
   });
 }));
