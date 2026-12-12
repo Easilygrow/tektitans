@@ -65,8 +65,8 @@ export default function Team() {
             </div>
             <label className="sr-only" htmlFor="tm-role">Role</label>
             <select id="tm-role" className="select" style={{ width: 'auto' }} value={role} onChange={(e) => reset(setRole)(e.target.value)}>
-              <option value="">All roles</option><option value="employer">Company admin (full access)</option>
-              {roles.length > 0 && <optgroup label="Roles">{roles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}
+              <option value="">All roles</option>
+              {roles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}
             </select>
             <label className="sr-only" htmlFor="tm-status">Status</label>
             <select id="tm-status" className="select" style={{ width: 'auto' }} value={status} onChange={(e) => reset(setStatus)(e.target.value)}>
@@ -112,7 +112,7 @@ export default function Team() {
               <div className="field"><label htmlFor="tm-des">Designation</label><input id="tm-des" className="input" maxLength={80} value={form.designation} onChange={set('designation')} placeholder="e.g. HR executive" /></div>
               <div className="field"><label htmlFor="tm-role-f">Role<span className="req" aria-hidden="true">*</span></label>
                 <select id="tm-role-f" className="select" required value={form.role} onChange={set('role')}>
-                  <option value="" disabled>Select role</option>
+                  <option value="">Select role</option>
                   {/* Only the roles. A user who is already a full company admin keeps that option while being edited. */}
                   {form._id && form.wasAdmin && <option value="employer">Company admin (full access)</option>}
                   {roles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}
