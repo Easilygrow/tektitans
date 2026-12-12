@@ -7,7 +7,7 @@ const { ah, HttpError } = require('../utils/http');
 const { LEVELS, clean, keyOf } = require('../utils/questions');
 const { getCatalog } = require('../utils/aiTests');
 const { personalSkills } = require('../utils/domains');
-const { generateInterviewQuestions, reviewInterview } = require('../utils/ai');
+const { generateInterviewQuestions, reviewInterview, COMMUNICATION } = require('../utils/ai');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const QUESTIONS = 5;
@@ -40,13 +40,13 @@ function publicInterview(iv) {
 router.get('/', ah(async (req, res) => {
   const items = await MockInterview.find({ candidate: req.user._id, status: { $ne: 'discarded' } }).sort({ createdAt: -1 }).limit(50)
     .select('skill level status score questions createdAt submittedAt').lean();
-  const own = personalSkills(req.user).map((o) => o.name);
+  const own = personalSkills(req.user).map((o) => o.name).filter((n) => keyOf(n) !== keyOf(COMMUNICATION));
   const catalog = (await getCatalog()) || [];
-  const seen = new Set(own.map(keyOf));
+  const seen = new Set([COMMUNICATION, ...own].map(keyOf));
   const others = catalog.map((s) => s.name).filter((n) => !seen.has(keyOf(n)));
   res.json({
     items: items.map((i) => ({ _id: i._id, skill: i.skill, level: i.level, status: i.status, score: i.status === 'completed' ? i.score : null, questionCount: i.questions.length, createdAt: i.createdAt, submittedAt: i.submittedAt || null })),
-    subjects: { own, others },
+    subjects: { general: [COMMUNICATION], own, others }, // Communication (HR round) is the default
     questionsPerInterview: QUESTIONS,
     perDay: perDay()
   });
@@ -59,7 +59,7 @@ router.post('/', ah(async (req, res) => {
   const asked = clean(req.body && req.body.skill, 40);
   if (!asked) throw new HttpError(400, 'Choose a subject');
   // Only the candidate's own skills or the skill test subjects: the name goes into the AI's instructions.
-  const known = [...personalSkills(req.user).map((o) => o.name), ...((await getCatalog()) || []).map((s) => s.name)];
+  const known = [COMMUNICATION, ...personalSkills(req.user).map((o) => o.name), ...((await getCatalog()) || []).map((s) => s.name)];
   const skill = known.find((n) => keyOf(n) === keyOf(asked));
   if (!skill) throw new HttpError(400, 'Pick a subject from the list, or add it to your profile skills first');
 

@@ -4,7 +4,7 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 process.env.ANTHROPIC_API_KEY = 'test-key';
 process.env.ANTHROPIC_MODEL = 'claude-sonnet-5-5'; // the interview must still use Haiku 5.5
-process.env.MOCK_INTERVIEWS_PER_DAY = '3';
+process.env.MOCK_INTERVIEWS_PER_DAY = '4';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -72,13 +72,17 @@ const call = (method, url, body) => request(app)[method](url).set('Authorization
 
 test('subjects are the candidate skills, then the skill test subjects', async () => {
   const r = await call('get', '/api/interviews');
-  assert.deepEqual(r.body.subjects, { own: ['Java'], others: ['SQL'] });
+  assert.deepEqual(r.body.subjects, { general: ['Communication'], own: ['Java'], others: ['SQL'] });
   assert.deepEqual(r.body.items, []);
 });
 
 test('an interview: AI (Haiku 5.5) asks, the candidate answers, AI marks it', async () => {
   asked.length = 0;
   assert.equal((await call('post', '/api/interviews', { skill: 'Cooking', level: 'easy' })).status, 400, 'only listed subjects');
+  const hr = await call('post', '/api/interviews', { skill: 'communication', level: 'easy' });
+  assert.equal(hr.body.interview.skill, 'Communication', 'the default HR round is always allowed');
+  assert.match(asked.at(-1).system, /HR interviewer/);
+  await call('delete', `/api/interviews/${hr.body.interview._id}`);
   const r = await call('post', '/api/interviews', { skill: 'java', level: 'medium' });
   assert.equal(r.status, 201);
   const iv = r.body.interview;
@@ -93,7 +97,7 @@ test('an interview: AI (Haiku 5.5) asks, the candidate answers, AI marks it', as
 
   mode = 'down';
   assert.equal((await call('post', `/api/interviews/${iv._id}/submit`, { answers: ['a'] })).status, 502);
-  assert.equal(interviews[0].status, 'in_progress', 'a failed review can be tried again');
+  assert.equal(interviews[1].status, 'in_progress', 'a failed review can be tried again');
   mode = 'ok';
 
   const done = await call('post', `/api/interviews/${iv._id}/submit`, { answers: ['a', 'b', '', 'd', 'e'] });

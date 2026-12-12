@@ -21,9 +21,10 @@ export function InterviewPrep() {
   const [startError, setStartError] = useState(null);
   const nav = useNavigate();
 
+  const general = data?.subjects.general || [];
   const own = data?.subjects.own || [];
   const others = data?.subjects.others || [];
-  useEffect(() => { if (!skill && (own[0] || others[0])) setSkill(own[0] || others[0]); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const first = general[0] || own[0] || others[0]; if (!skill && first) setSkill(first); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = data?.items.find((i) => i.status === 'in_progress' || i.status === 'reviewing');
   const done = (data?.items || []).filter((i) => i.status === 'completed');
 
@@ -45,13 +46,14 @@ export function InterviewPrep() {
           <h2 id="iv-title" className="pw-h4"><Icon name="message" size={18} /> AI mock interview</h2>
           <p className="pw-support">AI asks you {data?.questionsPerInterview || 5} interview questions on a subject. Answer each one in your own words: type it, or tap the mic and speak. When you finish, AI gives every answer a score out of 10, says what was good and what to improve, and shows a model answer.</p>
         </div>
-        {!own.length && !others.length ? (
+        {!general.length && !own.length && !others.length ? (
           <div className="callout callout--muted"><span>Add skills to your profile to practise interviews for them. <Link to="/candidate/profile">Go to profile</Link></span></div>
         ) : (
           <div className="iv-start">
             <div className="field">
               <label className="pw-label" htmlFor="iv-skill">Subject</label>
               <select id="iv-skill" className="select" value={skill} onChange={(e) => setSkill(e.target.value)}>
+                {general.length > 0 && <optgroup label="General">{general.map((s) => <option key={s} value={s}>{s === 'Communication' ? 'Communication (HR round)' : s}</option>)}</optgroup>}
                 {own.length > 0 && <optgroup label="Your skills">{own.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>}
                 {others.length > 0 && <optgroup label="Other subjects">{others.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>}
               </select>

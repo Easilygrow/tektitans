@@ -25,15 +25,15 @@ export default function Team() {
 
   function open(u) {
     setForm(u
-      ? { _id: u._id, name: u.name, email: u.email, phone: u.phone || '', designation: u.designation || '', role: u.accessRole ? `role:${u.accessRole._id}` : 'employer', status: u.status, password: '', confirmPassword: '' }
-      : { name: '', email: '', phone: '', designation: '', role: limited ? '' : 'employer', status: 'active', password: '', confirmPassword: '' });
+      ? { _id: u._id, name: u.name, email: u.email, phone: u.phone || '', designation: u.designation || '', role: u.accessRole ? `role:${u.accessRole._id}` : 'employer', wasAdmin: !u.accessRole, status: u.status, password: '', confirmPassword: '' }
+      : { name: '', email: '', phone: '', designation: '', role: '', status: 'active', password: '', confirmPassword: '' });
   }
   async function save(e) {
     e.preventDefault();
     if (form.password && form.password !== form.confirmPassword) { toast('Password and confirm password do not match', 'error'); return; }
     setBusy(true);
     try {
-      const body = { ...form }; delete body._id; delete body.confirmPassword; if (form._id) delete body.email;
+      const body = { ...form }; delete body._id; delete body.confirmPassword; delete body.wasAdmin; if (form._id) delete body.email;
       if (form._id && !body.password) delete body.password;
       if (form._id) await api(`/employer/team/${form._id}`, { method: 'PATCH', body });
       else await api('/employer/team', { method: 'POST', body });
@@ -113,8 +113,9 @@ export default function Team() {
               <div className="field"><label htmlFor="tm-role-f">Role<span className="req" aria-hidden="true">*</span></label>
                 <select id="tm-role-f" className="select" required value={form.role} onChange={set('role')}>
                   <option value="" disabled>Select role</option>
-                  {!limited && <option value="employer">Company admin (full access)</option>}
-                  {roles.length > 0 && <optgroup label="Roles">{roles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}
+                  {/* Only the roles. A user who is already a full company admin keeps that option while being edited. */}
+                  {form._id && form.wasAdmin && <option value="employer">Company admin (full access)</option>}
+                  {roles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}
                 </select>
                 <span className="hint">{roles.length ? 'Roles limit which menus a user can open. TekTitans manages the list of roles.' : 'No limited roles yet. Ask TekTitans to add one, e.g. Recruiter.'}</span>
               </div>

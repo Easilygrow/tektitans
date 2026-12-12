@@ -464,9 +464,11 @@ async function readUserForm(body, existing) {
   return { out, role, org };
 }
 
-// POST /api/admin/users — create a candidate, employer (with a new company) or super admin
+// POST /api/admin/users — create an employer (with a new company) or super admin. Candidates sign up themselves.
 router.post('/users', ah(async (req, res) => {
+  if (String((req.body && req.body.role) || '') === 'candidate') throw new HttpError(400, 'Candidates cannot be added here. They sign up themselves.');
   const { out, role, org } = await readUserForm(req.body);
+  if (role === 'candidate') throw new HttpError(400, 'Candidates cannot be added here. They sign up themselves.');
   if (role === 'superadmin' && !isFullAdmin(req.user)) throw new HttpError(403, 'Only a full super admin can add admins');
   const u = new User({ ...out, role });
   if (role === 'candidate' && org) u.college = org;

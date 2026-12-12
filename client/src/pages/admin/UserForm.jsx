@@ -66,7 +66,8 @@ export default function UserForm({ user, me, onClose, onSaved, title }) {
   const fullAdmin = !me || me.access?.full !== false;
   const baseOf = (choice) => (choice.startsWith('role:') ? ((customRoles.find((r) => `role:${r._id}` === choice) || {}).base === 'admin' ? 'superadmin' : 'employer') : choice);
   const sameType = (b) => creating || b === user.role;
-  const builtIns = ROLE_OPTIONS.filter(([v]) => sameType(v) && (fullAdmin || v !== 'superadmin'));
+  // Candidates sign up themselves: a new user here is an employer or an admin. An existing candidate can still be edited.
+  const builtIns = ROLE_OPTIONS.filter(([v]) => sameType(v) && (fullAdmin || v !== 'superadmin') && !(creating && v === 'candidate'));
   const empRoles = customRoles.filter((r) => r.base === 'employer' && sameType('employer'));
   const admRoles = customRoles.filter((r) => r.base === 'admin' && sameType('superadmin') && fullAdmin);
   const currentRoleName = user?.accessRole?.name || user?.access?.role;

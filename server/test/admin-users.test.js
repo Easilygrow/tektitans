@@ -45,3 +45,10 @@ test('details: candidate data with counts; owner is hidden', async () => {
   assert.equal((await get(`/api/admin/users/${owner._id}/details`)).status, 404);
   assert.equal((await get('/api/admin/users/nope/details')).status, 404);
 });
+
+test('candidates cannot be created from Manage users', async () => {
+  const r = await request(app).post('/api/admin/users').set('Authorization', `Bearer ${signToken(owner)}`)
+    .send({ name: 'New Cand', email: 'newcand@t.in', role: 'candidate', password: 'secret123' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /sign up themselves/);
+});
