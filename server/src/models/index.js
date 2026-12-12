@@ -572,6 +572,28 @@ const resumeReviewSchema = new Schema(
 );
 resumeReviewSchema.index({ candidate: 1, createdAt: -1 });
 
+// Coding practice (HackerRank-style): one AI-written problem; the candidate's code runs in their browser.
+// Practice only: scores are not shown to employers.
+const codingAttemptSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    skill: { type: String, required: true },
+    level: { type: String, enum: ['easy', 'medium', 'hard'], required: true },
+    language: { type: String, enum: ['javascript', 'python'], default: 'javascript' }, // last one used
+    status: { type: String, enum: ['open', 'discarded'], default: 'open' }, // discarded rows still count towards the daily limit
+    problem: Schema.Types.Mixed, // title, statement, functionName, params, examples, tests (with expected outputs)
+    code: { javascript: String, python: String },
+    submissions: { type: Number, default: 0 },
+    lastScore: { type: Number, default: null }, // 0-100, tests passed in the last submission
+    bestScore: { type: Number, default: null },
+    solved: { type: Boolean, default: false },
+    lastResults: [Boolean],
+    submittedAt: Date
+  },
+  { timestamps: true }
+);
+codingAttemptSchema.index({ candidate: 1, createdAt: -1 });
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
@@ -595,5 +617,6 @@ module.exports = {
   AiCatalog: mongoose.model('AiCatalog', aiCatalogSchema),
   TestAttempt: mongoose.model('TestAttempt', testAttemptSchema),
   MockInterview: mongoose.model('MockInterview', mockInterviewSchema),
-  ResumeReview: mongoose.model('ResumeReview', resumeReviewSchema)
+  ResumeReview: mongoose.model('ResumeReview', resumeReviewSchema),
+  CodingAttempt: mongoose.model('CodingAttempt', codingAttemptSchema)
 };

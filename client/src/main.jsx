@@ -28,6 +28,7 @@ import TestResult from './pages/candidate/TestResult';
 import MockInterview from './pages/candidate/MockInterview';
 import ResumeAi, { ResumeReport } from './pages/candidate/ResumeAi';
 import ProfileResume from './pages/candidate/ProfileResume';
+import CodingProblem from './pages/candidate/Coding';
 
 import EmployerDashboard from './pages/employer/Dashboard';
 import EmployerJobs from './pages/employer/Jobs';
@@ -121,6 +122,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/candidate/interviews/:id" element={<MockInterview />} />
                 <Route path="/candidate/resume" element={<ResumeAi />} />
                 <Route path="/candidate/resume-builder" element={<ProfileResume />} />
+                <Route path="/candidate/coding/:id" element={<CodingProblem />} />
                 <Route path="/candidate/resume/:id" element={<ResumeReport />} />
               </Route>
             </Route>

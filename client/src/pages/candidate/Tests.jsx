@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { Empty, ErrorBox, Icon, Pager, Spinner, usePaged } from '../../components/ui';
 import { InterviewPrep } from './MockInterview';
+import { CodingPractice } from './Coding';
 import { date } from '../../utils';
 import { LEVEL_LABEL, runUrl, testTitle, topicsUrl } from './testLinks';
 import { useEffect, useState } from 'react';
@@ -16,7 +17,7 @@ export default function Tests() {
   const historyPaged = usePaged(history.data?.items);
   const [params] = useSearchParams();
   const focus = (params.get('skill') || '').toLowerCase();
-  const [tab, setTab] = useState(['history', 'interview'].includes(params.get('tab')) ? params.get('tab') : 'topics');
+  const [tab, setTab] = useState(['history', 'interview', 'coding'].includes(params.get('tab')) ? params.get('tab') : 'topics');
   const nav = useNavigate();
 
   const all = data?.items || [];
@@ -72,7 +73,7 @@ export default function Tests() {
         )}
         {missing && <div className="callout callout--muted">A {params.get('skill')} test is not available yet. Try a related skill below.</div>}
         <div className="tabs" role="tablist">
-          {[['topics', 'Skill tests'], ['history', 'My results'], ['interview', 'Interview prep']].map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+          {[['topics', 'Skill tests'], ['coding', 'Coding'], ['history', 'My results'], ['interview', 'Interview prep']].map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
         </div>
 
         {tab === 'topics' && <>
@@ -109,6 +110,7 @@ export default function Tests() {
           </div>
         )}
 
+        {tab === 'coding' && <CodingPractice />}
         {tab === 'interview' && <InterviewPrep />}
       </div>
     </div>
