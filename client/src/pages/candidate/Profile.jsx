@@ -419,6 +419,11 @@ export default function Profile() {
           <section className="pw-card cp-card cp-span-5" aria-labelledby="h-add">
             <CardHead icon="info"><span id="h-add">Additional Information</span></CardHead>
             <ResumeUpload />
+            <Link className="cp-resume-ai cp-resume-ai--free" to="/candidate/resume-builder">
+              <span className="cp-resume-ai__icon"><Icon name="file" size={20} /></span>
+              <span className="cp-resume-ai__text"><strong>Generate resume from profile</strong><span>A ready resume from your details. Edit it, download PDF or use it to apply.</span></span>
+              <Icon name="chevronRight" size={18} />
+            </Link>
             <Link className="cp-resume-ai" to="/candidate/resume">
               <span className="cp-resume-ai__icon"><Icon name="zap" size={20} /></span>
               <span className="cp-resume-ai__text"><strong>AI Resume Builder + ATS Checker <span className="rz-pro">PRO</span></strong><span>Check your ATS score, find missing keywords, tailor or build your resume.</span></span>

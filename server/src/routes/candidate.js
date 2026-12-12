@@ -3,6 +3,7 @@ const multer = require('multer');
 const { Job, Application, TestAttempt, ResumeFile } = require('../models');
 const { closeOverdue } = require('../utils/attempts');
 const { readResume } = require('../utils/resume');
+const { profileResume, renderPdf, fileNameFor } = require('../utils/resumePdf');
 const { ah, HttpError, pick, toList } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch } = require('../utils/match');
@@ -119,6 +120,35 @@ router.put('/profile', ah(async (req, res) => {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 router.post('/resume', upload.single('file'), ah(async (req, res) => {
   const file = readResume(req.file);
+  await ResumeFile.findOneAndUpdate({ user: req.user._id }, { ...file, user: req.user._id }, { upsert: true, setDefaultsOnInsert: true });
+  req.user.resume = { name: file.name, mime: file.mime, size: file.size, uploadedAt: new Date() };
+  await req.user.save();
+  res.json({ user: req.user.toSafeJSON() });
+}));
+
+// ---------- Resume from profile (free for every candidate) ----------
+// GET /api/candidate/resume/from-profile — the profile as a structured resume, and what is missing for a better one.
+router.get('/resume/from-profile', ah(async (req, res) => res.json(profileResume(req.user))));
+
+const resumeOf = (body) => {
+  const r = body && body.resume;
+  if (!r || typeof r !== 'object' || !String(r.name || '').trim()) throw new HttpError(400, 'Your resume needs your name');
+  return r;
+};
+
+// POST /api/candidate/resume/pdf { resume } — the resume as a PDF file to download.
+router.post('/resume/pdf', ah(async (req, res) => {
+  const resume = resumeOf(req.body);
+  const pdf = await renderPdf(resume);
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Length': pdf.length, 'Content-Disposition': `attachment; filename="${fileNameFor(resume)}"`, 'Cache-Control': 'private, no-store' });
+  res.send(pdf);
+}));
+
+// POST /api/candidate/resume/generate { resume } — makes the PDF and sets it as the profile resume (the one used to apply for jobs).
+router.post('/resume/generate', ah(async (req, res) => {
+  const resume = resumeOf(req.body);
+  const data = await renderPdf(resume);
+  const file = { name: fileNameFor(resume), mime: 'application/pdf', size: data.length, data };
   await ResumeFile.findOneAndUpdate({ user: req.user._id }, { ...file, user: req.user._id }, { upsert: true, setDefaultsOnInsert: true });
   req.user.resume = { name: file.name, mime: file.mime, size: file.size, uploadedAt: new Date() };
   await req.user.save();
