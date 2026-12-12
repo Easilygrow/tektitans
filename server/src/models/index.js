@@ -36,6 +36,17 @@ const educationSchema = new Schema(
   { _id: false }
 );
 
+// A project the candidate built (Profile > Projects). The first project's link is mirrored into projectLink.
+const projectSchema = new Schema(
+  {
+    title: { type: String, trim: true, required: true },
+    link: { type: String, trim: true },
+    technologies: { type: String, trim: true }, // e.g. "React, Node.js, MongoDB"
+    description: { type: String, trim: true }
+  },
+  { _id: false }
+);
+
 // The plan a candidate (on the user) or a company (on the company) chose. Copied at the time of choosing,
 // so later price changes by the super admin do not change it.
 const subscriptionSchema = new Schema(
@@ -99,7 +110,8 @@ const userSchema = new Schema(
     experienceYears: { type: Number, default: 0 },
     skills: [String],
     domain: String, // candidate's work area, from content/domains.json; its skills get tests too
-    projectLink: String,
+    projectLink: String, // the first project's link (kept for search, matching and older screens)
+    projects: [projectSchema],
     resumeUrl: String, // older profiles: a link to the resume (replaced by the uploaded file below)
     // The uploaded resume's details; the file itself is in the ResumeFile collection. Needed to apply for jobs.
     resume: { name: String, mime: String, size: Number, uploadedAt: Date },
@@ -133,7 +145,7 @@ userSchema.methods.profileCompleteness = function () {
   if (this.role !== 'candidate') return 100;
   const checks = [
     !!this.name, !!this.phone, !!this.city, !!this.state, !!this.address, !!this.degree, !!this.college,
-    !!this.graduationYear, (this.skills || []).length > 0, !!this.projectLink,
+    !!this.graduationYear, (this.skills || []).length > 0, !!this.projectLink || (this.projects || []).length > 0,
     !!(this.resume && this.resume.name), (this.skillScores || []).length > 0
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
@@ -537,6 +549,51 @@ const mockInterviewSchema = new Schema(
 );
 mockInterviewSchema.index({ candidate: 1, createdAt: -1 });
 
+// AI Resume Builder + ATS Checker (paid and promo plans): one AI run. kind: check (an uploaded or pasted resume),
+// tailor (a checked resume rewritten for a job) or build (made from the profile). resume is the structured resume,
+// which the candidate can edit and print; ats is the score and report for it.
+const resumeReviewSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    kind: { type: String, enum: ['check', 'tailor', 'build'], required: true },
+    status: { type: String, enum: ['done', 'deleted'], default: 'done' }, // deleted rows still count towards the daily limit
+    source: { type: String, enum: ['profile', 'upload', 'text', 'builder', 'review'] },
+    fileName: String,
+    job: { type: Schema.Types.ObjectId, ref: 'Job' }, // when the target job is a TekTitans job
+    jobTitle: String,
+    jobText: String,
+    parent: { type: Schema.Types.ObjectId, ref: 'ResumeReview' }, // the check a tailored resume came from
+    resume: Schema.Types.Mixed,
+    ats: Schema.Types.Mixed,
+    changes: [String],
+    notAdded: [String]
+  },
+  { timestamps: true }
+);
+resumeReviewSchema.index({ candidate: 1, createdAt: -1 });
+
+// Coding practice (HackerRank-style): one AI-written problem; the candidate's code runs in their browser.
+// Practice only: scores are not shown to employers.
+const codingAttemptSchema = new Schema(
+  {
+    candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    skill: { type: String, required: true },
+    level: { type: String, enum: ['easy', 'medium', 'hard'], required: true },
+    language: { type: String, enum: ['javascript', 'python', 'sql'], default: 'javascript' }, // last one used (sql for SQL problems)
+    status: { type: String, enum: ['open', 'discarded'], default: 'open' }, // discarded rows still count towards the daily limit
+    problem: Schema.Types.Mixed, // DSA: functionName, params, examples, tests; SQL (kind 'sql'): tables, tests with datasets. Expected outputs included.
+    code: { javascript: String, python: String, sql: String },
+    submissions: { type: Number, default: 0 },
+    lastScore: { type: Number, default: null }, // 0-100, tests passed in the last submission
+    bestScore: { type: Number, default: null },
+    solved: { type: Boolean, default: false },
+    lastResults: [Boolean],
+    submittedAt: Date
+  },
+  { timestamps: true }
+);
+codingAttemptSchema.index({ candidate: 1, createdAt: -1 });
+
 module.exports = {
   ROLES, APP_STATUSES, WORK_MODES,
   Skill: mongoose.model('Skill', skillSchema),
@@ -559,5 +616,7 @@ module.exports = {
   AiTest: mongoose.model('AiTest', aiTestSchema),
   AiCatalog: mongoose.model('AiCatalog', aiCatalogSchema),
   TestAttempt: mongoose.model('TestAttempt', testAttemptSchema),
-  MockInterview: mongoose.model('MockInterview', mockInterviewSchema)
+  MockInterview: mongoose.model('MockInterview', mockInterviewSchema),
+  ResumeReview: mongoose.model('ResumeReview', resumeReviewSchema),
+  CodingAttempt: mongoose.model('CodingAttempt', codingAttemptSchema)
 };

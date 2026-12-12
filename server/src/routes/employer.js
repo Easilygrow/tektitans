@@ -178,7 +178,7 @@ async function applicantQuery(req, job) {
   const filter = { job: job._id };
   if (req.query.status) filter.status = req.query.status;
   let apps = await Application.find(filter).sort({ match: -1, createdAt: 1 })
-    .populate('candidate', 'name email phone city degree college graduationYear skills skillScores projectLink resumeUrl resume experienceYears')
+    .populate('candidate', 'name email phone city degree college graduationYear skills skillScores projectLink projects resumeUrl resume experienceYears')
     .populate('jobTest.attempt', 'startedAt submittedAt correct questions');
   // Job test marks filter: ?minTest=60
   const minTest = Number(req.query.minTest);

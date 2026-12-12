@@ -41,7 +41,10 @@ const isActive = (sub, now = new Date()) => !!(sub && sub.plan && !sub.paymentDu
 // Any running plan (trial, promo or paid) unlocks job tests.
 const unlocksJobTest = (sub) => isActive(sub);
 
+// Premium AI tools (AI Resume Builder + ATS Checker): a running paid plan or a promo code plan. The free trial does not count.
+const isPremium = (sub, now = new Date()) => isActive(sub, now) && (sub.plan === 'promo' || Number(sub.price) > 0);
+
 // "90 days" -> "3 months", for plan names.
 const lengthText = (days) => (days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`);
 
-module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, unlocksJobTest, lengthText };
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, lengthText };

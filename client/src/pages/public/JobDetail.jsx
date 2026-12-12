@@ -147,6 +147,11 @@ function ScoreCard({ job, user, onApplied, id }) {
         )}
         <span className="jd-score__hint">{mode === 'test' && (job.testQuestions || untested.length) ? 'Tests are timed. Find a quiet moment before you start.' : mode === 'direct' && gap ? 'Apply now, or take the test first: a verified score helps employers shortlist you.' : 'One tap. Your profile and verified scores are shared.'}</span>
       </>}
+      {isCandidate && (
+        <Link className="pw-btn pw-btn--ghost pw-btn--block jd-resume-btn" to={`/candidate/resume?job=${job._id}`}>
+          <Icon name="zap" size={18} />Check my resume for this job <span className="jd-optional">Pro</span>
+        </Link>
+      )}
       {dialog}
     </section>
   );

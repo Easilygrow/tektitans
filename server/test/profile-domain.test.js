@@ -56,3 +56,45 @@ test('tests list: own skills first, then domain skills, then the rest; missing s
   assert.ok(r.body.items.some((i) => i.skill === 'SEO' && i.source === 'domain'));
   assert.equal(r.body.domain, 'Digital Marketing');
 });
+
+test('profile projects: title needed, web links only, first link kept as projectLink', async () => {
+  const put = (projects) => auth(request(app).put('/api/candidate/profile')).send({ projects });
+  assert.equal((await put([{ link: 'https://github.com/a/b' }])).status, 400, 'a project needs a title');
+  assert.equal((await put([{ title: 'App', link: 'github.com/a/b' }])).status, 400, 'links start with http');
+  const r = await put([
+    { title: ' Notes app ', technologies: 'React', description: 'Notes for students' },
+    { title: 'Food app', link: 'https://github.com/a/food' },
+    { title: '', link: '', description: '' }
+  ]);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.user.projects.map((p) => p.title), ['Notes app', 'Food app'], 'empty rows dropped, text trimmed');
+  assert.equal(r.body.user.projectLink, 'https://github.com/a/food');
+  const cleared = await put([]);
+  assert.equal(cleared.body.user.projects.length, 0);
+  assert.equal(cleared.body.user.projectLink, undefined);
+});
+
+test('resume from profile: structured resume, PDF download, and set as profile resume (no plan needed)', async () => {
+  const { ResumeFile } = require('../src/models');
+  let saved;
+  ResumeFile.findOneAndUpdate = async (_q, u) => { saved = u; return u; };
+  Object.assign(user, { phone: '9876543210', about: 'Fresher who builds web apps.', education: [{ qualification: 'B.Tech', specialization: 'CSE', institution: 'AKTU', passingYear: 2025 }],
+    projects: [{ title: 'Food app', link: 'https://github.com/a/food', technologies: 'React', description: 'Order tracking.\n200 users.' }] });
+  const r = await auth(request(app).get('/api/candidate/resume/from-profile'));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.resume.name, 'Asha');
+  assert.deepEqual(r.body.resume.projects[0].bullets, ['Order tracking.', '200 users.', 'Technologies: React']);
+  assert.equal(r.body.resume.education[0].degree, 'B.Tech in CSE');
+  assert.ok(r.body.missing.includes('LinkedIn link'));
+
+  assert.equal((await auth(request(app).post('/api/candidate/resume/pdf')).send({ resume: { name: '' } })).status, 400);
+  const pdf = await auth(request(app).post('/api/candidate/resume/pdf')).send({ resume: r.body.resume }).buffer(true).parse((res, cb) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers['content-type'], 'application/pdf');
+  assert.equal(pdf.body.slice(0, 5).toString(), '%PDF-');
+
+  const g = await auth(request(app).post('/api/candidate/resume/generate')).send({ resume: r.body.resume });
+  assert.equal(g.status, 200);
+  assert.equal(g.body.user.resume.name, 'Asha_Resume.pdf');
+  assert.equal(saved.mime, 'application/pdf');
+});

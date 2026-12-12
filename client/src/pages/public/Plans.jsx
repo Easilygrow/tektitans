@@ -6,18 +6,18 @@ import { homeFor, useAuth } from '../../api/auth';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
 import Seo from '../../components/Seo';
 import { PageBanner } from '../../components/SiteBanner';
-import { date, planLength, rupees } from '../../utils';
+import { calendarDaysBetween, date, planLength, rupees } from '../../utils';
 
-const DAY = 24 * 60 * 60 * 1000;
-// Time left on a plan, updated every minute: days (and hours/minutes in the last day).
+// Time left on a plan, updated every minute. days: calendar days from today to the end date (India time), so it
+// drops by one each midnight and matches the dates shown. hours/minutes: for the last day.
 function useTimeLeft(endsAt) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60 * 1000); return () => clearInterval(t); }, []);
   if (!endsAt) return null;
   const ms = new Date(endsAt).getTime() - now;
-  return { ms, days: Math.ceil(ms / DAY), hours: Math.floor(ms / 3600000), minutes: Math.max(0, Math.floor((ms % 3600000) / 60000)) };
+  return { ms, now, days: Math.max(0, calendarDaysBetween(now, endsAt)), hours: Math.floor(ms / 3600000), minutes: Math.max(0, Math.floor((ms % 3600000) / 60000)) };
 }
-const leftText = (t) => (!t ? '' : t.ms <= 0 ? 'Expired' : t.ms < DAY ? `${t.hours}h ${t.minutes}m left` : `${t.days} ${t.days === 1 ? 'day' : 'days'} left`);
+const leftText = (t) => (!t ? '' : t.ms <= 0 ? 'Expired' : t.days === 0 ? `${t.hours}h ${t.minutes}m left` : `${t.days} ${t.days === 1 ? 'day' : 'days'} left`);
 
 function CurrentBadge({ endsAt }) { const t = useTimeLeft(endsAt); return <span className="pw-badge">Current plan{t ? ` · ${leftText(t)}` : ''}</span>; }
 
@@ -25,11 +25,12 @@ function CurrentBadge({ endsAt }) { const t = useTimeLeft(endsAt); return <span 
 function PlanCountdown({ sub }) {
   const t = useTimeLeft(sub.endsAt);
   if (!t) return null;
-  const total = (sub.days || 1) * DAY;
-  const pct = Math.min(100, Math.max(0, (t.ms / total) * 100));
+  // Plan length and days used, in calendar days between the dates shown (Started, Ends, today).
+  const totalDays = sub.startedAt ? Math.max(1, calendarDaysBetween(sub.startedAt, sub.endsAt)) : Math.max(1, sub.days || 1);
   const expired = t.ms <= 0;
+  const used = expired ? totalDays : Math.min(totalDays, Math.max(0, totalDays - t.days));
+  const pct = expired ? 0 : Math.min(100, Math.max(0, (t.days / totalDays) * 100));
   const soon = !expired && t.days <= 7;
-  const used = Math.min(sub.days || 0, Math.max(0, (sub.days || 0) - Math.max(0, t.days)));
   const R = 52; const C = 2 * Math.PI * R;
   const state = expired ? ['Expired', 'is-expired'] : soon ? ['Ending soon', 'is-soon'] : ['Active', ''];
   return (
@@ -40,8 +41,8 @@ function PlanCountdown({ sub }) {
           <circle cx="60" cy="60" r={R} className="sp-countdown__arc" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 60 60)" />
         </svg>
         <div className="sp-countdown__num">
-          {expired ? <strong className="is-word">0</strong> : t.ms < DAY ? <strong>{t.hours}<small>h</small></strong> : <strong>{t.days}</strong>}
-          <span>{expired ? 'days left' : t.ms < DAY ? `${t.minutes}m left` : t.days === 1 ? 'day left' : 'days left'}</span>
+          {expired ? <strong className="is-word">0</strong> : t.days === 0 ? <strong>{t.hours}<small>h</small></strong> : <strong>{t.days}</strong>}
+          <span>{expired ? 'days left' : t.days === 0 ? `${t.minutes}m left` : t.days === 1 ? 'day left' : 'days left'}</span>
         </div>
       </div>
       <div className="sp-countdown__body">
@@ -54,7 +55,7 @@ function PlanCountdown({ sub }) {
         <div className="sp-countdown__stats">
           <div><span>Started</span><strong>{sub.startedAt ? date(sub.startedAt) : '—'}</strong></div>
           <div><span>{expired ? 'Ended' : 'Ends'}</span><strong>{date(sub.endsAt)}</strong></div>
-          <div><span>Used</span><strong>{used} of {sub.days} days</strong></div>
+          <div><span>Used</span><strong>{used} of {totalDays} days</strong></div>
         </div>
       </div>
     </div>
@@ -94,8 +95,10 @@ export default function Plans() {
   const expired = !!(current?.endsAt && new Date(current.endsAt) <= new Date());
   // The super admin marked this company's payment as due: only paid plans, no trial or promo code.
   const due = !!current?.paymentDue;
-  // A paid or promo plan that is still running locks the other plans until it ends; a free trial can be upgraded.
-  const paidLock = !!(current && !due && (current.price > 0 || current.plan === 'promo') && !expired);
+  // A running paid plan locks the other plans until it ends. A free plan (trial or promo) can switch to a paid plan
+  // at any time; the paid plan starts at once and replaces it. Other free plans are closed while a free plan runs.
+  const paidLock = !!(current && !due && current.price > 0 && !expired);
+  const onFree = !!(current && !due && !(current.price > 0) && !expired && current.plan !== 'none');
   // Promo code: from the email link (?promo=CODE), or kept from before login.
   const [code, setCode] = useState(() => new URLSearchParams(loc.search).get('promo') || sessionStorage.getItem('tt_promo') || '');
   const [applying, setApplying] = useState(false);
@@ -172,7 +175,8 @@ export default function Plans() {
         {current && !due && <PlanCountdown sub={current} />}
         {due && <div className="callout" role="status"><Icon name="alert" /><span>Free trial and promo codes are not available for your company now. Choose a paid plan below.</span></div>}
 
-        {!due && <form className="pw-card promo-box" onSubmit={applyCode}>
+        {onFree && <div className="callout sp-upgrade-note" role="note"><Icon name="zap" /><span>You are on a free plan. <strong>Upgrade to a paid plan any time</strong>: it starts today and replaces your free plan.</span></div>}
+        {!due && <form id="promo" className="pw-card promo-box" onSubmit={applyCode}>
           <div className="promo-box__text"><Icon name="gift" size={20} /><div><strong>Have a promo code?</strong><span className="pw-support">Apply it to get your free months.</span></div></div>
           <label className="sr-only" htmlFor="promo-code">Promo code</label>
           <input id="promo-code" className="input promo-box__input" placeholder="Enter code" autoComplete="off" maxLength={40} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
@@ -187,6 +191,7 @@ export default function Plans() {
             const isCurrent = current?.plan === p.key && !expired && !due;
             const trialGone = p.key === 'trial' && data.trialUsed && !isCurrent;
             const locked = paidLock && !isCurrent;
+            const freeBlocked = onFree && !isCurrent && !priceOf(p);
             return (
               <article key={p.key} className={`pw-card pw-plan sp-plan ${featured ? 'pw-plan--featured sp-plan--featured' : ''} ${isCurrent ? 'sp-current' : ''}`}>
                 {(isCurrent || featured) && <span className="sp-plan__ribbon">{isCurrent ? <CurrentBadge endsAt={current.endsAt} /> : <><Icon name="star" size={14} />Best value</>}</span>}
@@ -200,8 +205,8 @@ export default function Plans() {
                 </div>
                 <ul className="pw-plan__features sp-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><span className="sp-plan__tick"><Icon name="check" size={14} /></span>{t}</li>)}</ul>
                 <div className="pw-plan__cta">
-                  <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
-                    {busy === p.key ? (price && payments ? 'Opening payment…' : 'Activating…') : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : price ? (payments ? `Pay ${rupees(price)}` : `Choose ${planLength(p.days)}`) : 'Start free trial'}
+                  <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked || freeBlocked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
+                    {busy === p.key ? (price && payments ? 'Opening payment…' : 'Activating…') : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : freeBlocked ? 'You are on a free plan' : price ? (onFree ? (payments ? `Upgrade · Pay ${rupees(price)}` : `Upgrade to ${planLength(p.days)}`) : payments ? `Pay ${rupees(price)}` : `Choose ${planLength(p.days)}`) : 'Start free trial'}
                   </button>
                 </div>
               </article>
