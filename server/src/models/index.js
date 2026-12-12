@@ -579,10 +579,10 @@ const codingAttemptSchema = new Schema(
     candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     skill: { type: String, required: true },
     level: { type: String, enum: ['easy', 'medium', 'hard'], required: true },
-    language: { type: String, enum: ['javascript', 'python'], default: 'javascript' }, // last one used
+    language: { type: String, enum: ['javascript', 'python', 'sql'], default: 'javascript' }, // last one used (sql for SQL problems)
     status: { type: String, enum: ['open', 'discarded'], default: 'open' }, // discarded rows still count towards the daily limit
-    problem: Schema.Types.Mixed, // title, statement, functionName, params, examples, tests (with expected outputs)
-    code: { javascript: String, python: String },
+    problem: Schema.Types.Mixed, // DSA: functionName, params, examples, tests; SQL (kind 'sql'): tables, tests with datasets. Expected outputs included.
+    code: { javascript: String, python: String, sql: String },
     submissions: { type: Number, default: 0 },
     lastScore: { type: Number, default: null }, // 0-100, tests passed in the last submission
     bestScore: { type: Number, default: null },

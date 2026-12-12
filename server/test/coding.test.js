@@ -110,3 +110,33 @@ test('save code, submit results, best score; daily limit', async () => {
   assert.equal((await call('post', '/api/coding', { level: 'medium' })).status, 201);
   assert.equal((await call('post', '/api/coding', { level: 'hard' })).status, 429);
 });
+
+test('SQL track: expected results come from running the reference query on every dataset', async () => {
+  const tables = [{ name: 'employees', columns: [{ name: 'id', type: 'INTEGER' }, { name: 'name', type: 'TEXT' }, { name: 'dept', type: 'TEXT' }, { name: 'salary', type: 'INTEGER' }] }];
+  reply = {
+    title: 'Top earners', topic: 'GROUP BY', statement: 'Return `dept` and the highest `salary`, sorted by `dept`.', tables, orderMatters: true, explanation: 'IT has 90000.',
+    datasets: [
+      { rows: JSON.stringify({ employees: [[1, 'Asha', 'IT', 90000], [2, 'Ravi', 'HR', 40000], [3, 'Meena', 'IT', 70000]] }) },
+      { rows: JSON.stringify({ employees: [[1, 'A', 'X', 1], [2, 'B', 'X', null]] }) },
+      { rows: JSON.stringify({ employees: [] }) },
+      { rows: 'not json' }
+    ],
+    solutionSql: 'SELECT dept, MAX(salary) AS top_salary FROM employees GROUP BY dept ORDER BY dept'
+  };
+  // The daily limit was reached in the test above.
+  attempts.forEach((r) => { r.createdAt = new Date(Date.now() - 2 * 86400000); });
+  const r = await call('post', '/api/coding', { level: 'medium', language: 'sql' });
+  assert.equal(r.status, 201);
+  const a = r.body.attempt;
+  assert.equal(a.track, 'sql');
+  assert.equal(a.problem.compare, 'ordered');
+  assert.deepEqual(a.problem.tests[0].expected, { columns: ['dept', 'top_salary'], rows: [['HR', 40000], ['IT', 90000]] });
+  assert.deepEqual(a.problem.tests[2].expected.rows, [], 'an empty table gives no rows');
+  assert.equal(a.problem.tests.length, 3, 'unreadable dataset dropped');
+  assert.equal(a.problem.solutionSql, undefined, 'the reference query is not sent to the browser');
+  assert.ok(a.starters.sql.includes('SELECT'));
+  assert.equal((await call('put', `/api/coding/${a._id}/code`, { language: 'python', code: 'x' })).status, 400, 'a SQL problem takes SQL');
+  assert.equal((await call('put', `/api/coding/${a._id}/code`, { language: 'sql', code: 'SELECT 1' })).status, 200);
+  const s = await call('post', `/api/coding/${a._id}/submit`, { language: 'sql', code: 'SELECT 1', results: [true, true, true] });
+  assert.equal(s.body.attempt.solved, true);
+});
