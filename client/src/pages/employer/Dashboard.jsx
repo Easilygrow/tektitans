@@ -102,7 +102,7 @@ export default function EmployerDashboard() {
           {jobs.length > 0 && <Link className="cd-link" to="/employer/jobs">View All<Icon name="arrowRight" size={16} /></Link>}
         </div>
         {!jobs.length ? <Empty title="No jobs yet" text="Post your first job. It goes live right away." action={can('post') && <Link className="pw-btn pw-btn--primary" to="/employer/jobs/new">Post a job</Link>} /> : (
-          <div className="table-wrap"><table className="table cd-table" style={{ minWidth: 820 }}>
+          <div className="table-wrap"><table className="table ed-table" style={{ minWidth: 820 }}>
             <thead><tr><th>Job Title</th><th>Status</th><th>Applied</th><th>Shortlisted</th><th>Interview</th><th>Offer</th><th>Manage Jobs</th></tr></thead>
             <tbody>{jobs.slice(0, JOBS_SHOWN).map((j) => (
               <tr key={j._id}>
@@ -126,7 +126,7 @@ export default function EmployerDashboard() {
             {recent.length > 0 && <Link className="cd-link" to="/employer/jobs">View All<Icon name="arrowRight" size={16} /></Link>}
           </div>
           {!recent.length ? <p className="pw-support">New applicants appear here.</p> : (
-            <div className="table-wrap"><table className="table cd-table" style={{ minWidth: 620 }}>
+            <div className="table-wrap"><table className="table ed-table" style={{ minWidth: 620 }}>
               <thead><tr><th>Candidate Name</th><th>Job Title</th><th>Applied On</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>{recent.map((a) => (
                 <tr key={a._id}>
