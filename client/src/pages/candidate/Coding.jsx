@@ -7,9 +7,11 @@ import { useApi } from '../../api/hooks';
 import { Empty, ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
 import { date } from '../../utils';
 import { LEVEL_LABEL } from './testLinks';
-import { runCode, same } from './codeRunner';
+import { runCode, same, sameTable } from './codeRunner';
 
 const LANG = { javascript: 'JavaScript', python: 'Python 3' };
+const TRACKS = { dsa: 'DSA', sql: 'SQL' };
+const stored = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const problemUrl = (id) => `/candidate/coding/${id}`;
 const show = (v) => JSON.stringify(v);
 const argsText = (p, args) => p.params.map((x, i) => `${x.name} = ${show(args[i])}`).join('\n');
@@ -18,15 +20,16 @@ const argsText = (p, args) => p.params.map((x, i) => `${x.name} = ${show(args[i]
 export function CodingPractice() {
   const { data, loading, error, reload } = useApi('/coding');
   const [level, setLevel] = useState('easy');
-  const [language, setLanguage] = useState(() => { try { return localStorage.getItem('tt_code_lang') || 'javascript'; } catch { return 'javascript'; } });
+  const [track, setTrack] = useState(() => (stored('tt_code_track', 'dsa') === 'sql' ? 'sql' : 'dsa'));
+  const [language, setLanguage] = useState(() => (LANG[stored('tt_code_lang', 'javascript')] ? stored('tt_code_lang', 'javascript') : 'javascript'));
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState(null);
   const nav = useNavigate();
 
   async function start() {
     setBusy(true); setStartError(null);
-    try { localStorage.setItem('tt_code_lang', language); } catch { /* storage off */ }
-    try { const r = await api('/coding', { method: 'POST', body: { level, language } }); nav(problemUrl(r.attempt._id)); }
+    try { localStorage.setItem('tt_code_track', track); localStorage.setItem('tt_code_lang', language); } catch { /* storage off */ }
+    try { const r = await api('/coding', { method: 'POST', body: { level, language: track === 'sql' ? 'sql' : language } }); nav(problemUrl(r.attempt._id)); }
     catch (e) { setStartError(e); setBusy(false); }
   }
 
@@ -39,15 +42,21 @@ export function CodingPractice() {
       <section className="pw-card stack-4" aria-labelledby="cd-title">
         <div className="stack-2">
           <h2 id="cd-title" className="pw-h4"><Icon name="code" size={18} /> Coding practice</h2>
-          <p className="pw-support">Solve data structures and algorithms problems, like on HackerRank. Write one function in JavaScript or Python, run it on the sample tests, then submit to check it against the hidden tests. Your code runs in your browser.</p>
+          <p className="pw-support">Practise like on HackerRank. <strong>DSA:</strong> write one function in JavaScript or Python. <strong>SQL:</strong> write one query on the given tables. Run it on the sample, then submit to check it against hidden tests. Your code runs in your browser.</p>
         </div>
         <div className="cd-start">
             <div className="field">
+              <span className="pw-label">Track</span>
+              <div className="chips" role="group" aria-label="Track">
+                {Object.entries(TRACKS).map(([k, l]) => <button key={k} type="button" className="chip" aria-pressed={track === k} onClick={() => setTrack(k)}>{l}</button>)}
+              </div>
+            </div>
+            {track === 'dsa' && <div className="field">
               <label className="pw-label" htmlFor="cd-lang">Language</label>
               <select id="cd-lang" className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
                 {Object.entries(LANG).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
-            </div>
+            </div>}
             <div className="field">
               <span className="pw-label">Level</span>
               <div className="chips" role="group" aria-label="Level">
@@ -65,11 +74,11 @@ export function CodingPractice() {
         <div className="row-between"><h2 id="cd-list" className="pw-h4">Your problems</h2>{items.length > 0 && <span className="pw-label" style={{ fontWeight: 500 }}>{solved} of {items.length} solved</span>}</div>
         {!items.length ? <Empty title="No problems yet" text="Start a problem above. It stays here so you can come back to it." /> : (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Problem</th><th>Language</th><th>Level</th><th>Best score</th><th>Date</th><th /></tr></thead>
+            <thead><tr><th>Problem</th><th>Track</th><th>Level</th><th>Best score</th><th>Date</th><th /></tr></thead>
             <tbody>{items.map((i) => (
               <tr key={i._id}>
                 <td><div className="cell-title"><strong>{i.title}</strong>{i.topic && <span>{i.topic}</span>}</div></td>
-                <td>{LANG[i.language] || i.language}</td><td>{LEVEL_LABEL[i.level]}</td>
+                <td>{i.track === 'sql' ? 'SQL' : `DSA · ${LANG[i.language] || i.language}`}</td><td>{LEVEL_LABEL[i.level]}</td>
                 <td>{i.solved ? <span className="cd-badge is-pass"><Icon name="check" size={14} />Solved</span> : i.bestScore != null ? `${i.bestScore}%` : <span className="muted">Not submitted</span>}</td>
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(i.createdAt)}</td>
                 <td className="cd-act">{i.solved
@@ -89,6 +98,39 @@ function Rich({ text }) {
   return String(text || '').split(/\n{2,}/).map((para, i) => (
     <p key={i}>{para.split(/(`[^`]+`)/).map((part, k) => (part.startsWith('`') && part.endsWith('`') ? <code key={k}>{part.slice(1, -1)}</code> : part))}</p>
   ));
+}
+
+// ---------- a SQL table or query result ----------
+function DataTable({ columns, rows, max = 50 }) {
+  if (!columns.length) return <p className="cd-console__hint">No columns returned.</p>;
+  return (
+    <div className="cd-table-wrap"><table className="cd-table">
+      <thead><tr>{columns.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
+      <tbody>
+        {rows.slice(0, max).map((r, i) => <tr key={i}>{r.map((v, k) => <td key={k} className={v === null ? 'is-null' : ''}>{v === null ? 'NULL' : String(v)}</td>)}</tr>)}
+        {!rows.length && <tr><td colSpan={columns.length} className="is-null">No rows</td></tr>}
+      </tbody>
+    </table>{rows.length > max && <p className="cd-console__hint">Showing {max} of {rows.length} rows.</p>}</div>
+  );
+}
+
+function SqlProblem({ p }) {
+  const sample = p.tests.find((t) => t.sample) || p.tests[0];
+  return (
+    <>
+      <h2 className="cd-sub">Tables</h2>
+      {p.tables.map((t) => (
+        <div key={t.name} className="stack-2">
+          <div className="cd-schema"><code>{t.name}</code><span>{t.columns.map((c) => `${c.name} ${c.type}`).join(', ')}</span></div>
+          <DataTable columns={t.columns.map((c) => c.name)} rows={sample.data[t.name] || []} max={12} />
+        </div>
+      ))}
+      <h2 className="cd-sub">Expected output for this data</h2>
+      <DataTable columns={sample.expected.columns} rows={sample.expected.rows} max={12} />
+      {p.explanation && <p className="cd-text cd-explain"><strong>Explanation:</strong> {p.explanation}</p>}
+      <p className="pw-support" style={{ fontSize: 13 }}>1 sample and {p.tests.length - 1} hidden datasets · {p.compare === 'ordered' ? 'row order is checked' : 'any row order is accepted'} · column names are not checked · SQLite.</p>
+    </>
+  );
 }
 
 // ---------- code editor: line numbers, Tab indents, Enter keeps the indent ----------
@@ -151,11 +193,17 @@ function Results({ run, problem }) {
       <div className="cd-cases" role="tablist">
         {rows.map((r, i) => (
           <button key={i} type="button" role="tab" aria-selected={open === i} className={`cd-case ${r.pass ? 'is-pass' : 'is-fail'}`} onClick={() => setOpen(i)}>
-            <Icon name={r.pass ? 'check' : 'close'} size={14} />{r.sample ? `Sample ${i + 1}` : `Test ${i + 1}`}{!r.sample && <Icon name="key" size={12} />}
+            <Icon name={r.pass ? 'check' : 'close'} size={14} />{r.sample ? (problem.kind === 'sql' ? 'Sample data' : `Sample ${i + 1}`) : `Test ${i + 1}`}{!r.sample && <Icon name="key" size={12} />}
           </button>
         ))}
       </div>
-      {cur && (cur.sample ? (
+      {cur && cur.sample && problem.kind === 'sql' && (
+        <div className="cd-io">
+          <div><span className="pw-label">Your output</span>{cur.error ? <pre className="cd-pre cd-pre--err">{cur.error}</pre> : <DataTable columns={cur.value.columns} rows={cur.value.rows} />}</div>
+          <div><span className="pw-label">Expected output</span><DataTable columns={cur.expected.columns} rows={cur.expected.rows} /></div>
+        </div>
+      )}
+      {cur && (problem.kind === 'sql' && cur.sample ? null : cur.sample ? (
         <div className="cd-io">
           <div><span className="pw-label">Input</span><pre className="cd-pre">{argsText(problem, cur.args)}</pre></div>
           <div><span className="pw-label">Your output</span><pre className={`cd-pre ${cur.pass ? '' : 'cd-pre--err'}`}>{cur.error ? cur.error : show(cur.value)}</pre></div>
@@ -179,8 +227,9 @@ export default function CodingProblem() {
 
 function Solve({ a }) {
   const p = a.problem;
-  const [language, setLanguage] = useState(a.language || 'javascript');
-  const [code, setCode] = useState(() => ({ javascript: a.code.javascript || a.starters.javascript, python: a.code.python || a.starters.python }));
+  const isSql = p.kind === 'sql';
+  const [language, setLanguage] = useState(isSql ? 'sql' : (LANG[a.language] ? a.language : 'javascript'));
+  const [code, setCode] = useState(() => (isSql ? { sql: a.code.sql || a.starters.sql } : { javascript: a.code.javascript || a.starters.javascript, python: a.code.python || a.starters.python }));
   const [run, setRun] = useState(null);
   const [running, setRunning] = useState(false);
   const [stats, setStats] = useState({ bestScore: a.bestScore, solved: a.solved, submissions: a.submissions });
@@ -198,15 +247,15 @@ function Solve({ a }) {
   async function exec(submit) {
     const tests = submit ? p.tests : samples;
     setRunning(true);
-    setRun({ status: language === 'python' ? 'Running your Python code…' : 'Running your code…' });
+    setRun({ status: language === 'python' ? 'Running your Python code…' : isSql ? 'Running your query…' : 'Running your code…' });
     const out = await runCode({
-      language, code: code[language], fn: p.functionName, cases: tests.map((t) => t.args),
+      language, code: code[language], fn: p.functionName, cases: isSql ? undefined : tests.map((t) => t.args), tables: p.tables, datasets: isSql ? tests.map((t) => t.data) : undefined,
       onStatus: (s) => setRun({ status: s === 'loading-python' ? 'Loading Python in your browser (first run only, about 10 MB)…' : 'Running your Python code…' })
     });
     if (!out.results) { setRun(out); setRunning(false); return; }
     const rows = tests.map((t, i) => {
       const r = out.results[i] || {};
-      return { ...t, ...r, pass: !!r.ok && same(r.value, t.expected, p.compare) };
+      return { ...t, ...r, pass: !!r.ok && (isSql ? sameTable(r.value, t.expected, p.compare) : same(r.value, t.expected, p.compare)) };
     });
     setRun({ rows, submit });
     if (submit) {
@@ -234,6 +283,7 @@ function Solve({ a }) {
         <section className="cd-problem" aria-labelledby="cd-h">
           <h1 id="cd-h" className="pw-h3">{p.title}</h1>
           <div className="cd-text"><Rich text={p.statement} /></div>
+          {isSql ? <SqlProblem p={p} /> : <>
           <h2 className="cd-sub">Function</h2>
           <div className="cd-text">
             <p>Complete <code>{p.functionName}</code>. It has these parameters:</p>
@@ -252,14 +302,16 @@ function Solve({ a }) {
             </div>
           ))}
           <p className="pw-support" style={{ fontSize: 13 }}>{samples.length} sample and {hidden} hidden tests{p.compare === 'unordered' ? ' · any order of the list is accepted' : p.compare === 'float' ? ' · decimals are checked to 6 places' : ''}.</p>
+          </>}
         </section>
 
         <section className="cd-workspace" aria-label="Your code">
           <div className="cd-toolbar">
+            {isSql ? <span className="cd-toolbar__fixed"><Icon name="layers" size={16} />SQL (SQLite)</span> : <>
             <label className="sr-only" htmlFor="cd-language">Language</label>
             <select id="cd-language" className="select cd-toolbar__lang" value={language} disabled={running} onChange={(e) => { setLanguage(e.target.value); setRun(null); }}>
               {Object.entries(LANG).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select>
+            </select></>}
             <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" onClick={resetCode} disabled={running}><Icon name="close" size={14} />Reset code</button>
           </div>
           <CodeEditor value={code[language]} language={language} onChange={(v) => setCode((c) => ({ ...c, [language]: v }))} />

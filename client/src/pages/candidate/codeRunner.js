@@ -81,7 +81,10 @@ json.dumps(__res)
 const workers = {};
 const urlFor = (src) => URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
 function getWorker(language) {
-  if (!workers[language]) workers[language] = { w: new Worker(urlFor(language === 'python' ? PY_WORKER : JS_WORKER)), loaded: language !== 'python' };
+  if (!workers[language]) {
+    const w = language === 'sql' ? new Worker(new URL('./sqlWorker.js', import.meta.url), { type: 'module' }) : new Worker(urlFor(language === 'python' ? PY_WORKER : JS_WORKER));
+    workers[language] = { w, loaded: language !== 'python' };
+  }
   return workers[language];
 }
 function reset(language) {
@@ -90,8 +93,9 @@ function reset(language) {
 }
 
 // Runs the code on the cases. Returns { results: [{ ok, value, error, stdout, ms }] } or { compileError } or { timeout } or { loadError }.
+// SQL: pass tables and datasets instead of fn and cases; each value is { columns, rows }.
 // onStatus('loading-python') is called while Pyodide downloads.
-export function runCode({ language, code, fn, cases, onStatus }) {
+export function runCode({ language, code, fn, cases, tables, datasets, onStatus }) {
   const slot = getWorker(language);
   return new Promise((resolve) => {
     let limit = slot.loaded ? RUN_LIMIT_MS : PY_LOAD_LIMIT_MS;
@@ -111,8 +115,19 @@ export function runCode({ language, code, fn, cases, onStatus }) {
       stop(e.data);
     };
     slot.w.onerror = (e) => stop({ compileError: e.message || 'Your code could not run' });
-    slot.w.postMessage({ code, fn, cases });
+    slot.w.postMessage(language === 'sql' ? { code, tables, datasets } : { code, fn, cases });
   });
+}
+
+// Compares a SQL result with the expected one: same number of columns (names are not checked), same rows;
+// row order counts only when compare is 'ordered'. Decimals are compared to 6 places.
+export function sameTable(got, want, compare = 'unordered') {
+  if (!got || !want || got.columns.length !== want.columns.length || got.rows.length !== want.rows.length) return false;
+  const cell = (v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
+  const key = (r) => JSON.stringify(r.map(cell));
+  const a = got.rows.map(key); const b = want.rows.map(key);
+  if (compare !== 'ordered') { a.sort(); b.sort(); }
+  return a.every((x, i) => x === b[i]);
 }
 
 // Compares a returned value with the expected one: exact, unordered (lists in any order) or float (1e-6).

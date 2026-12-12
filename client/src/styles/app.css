@@ -1833,8 +1833,8 @@ td .status { text-transform: capitalize; }
 .rz-pro-card > .stack-1 { flex: 1 1 320px; align-items: flex-start; }
 
 /* ---------- Coding practice (HackerRank-style) ---------- */
-.cd-start { display: grid; grid-template-columns: minmax(160px, 220px) auto auto; justify-content: start; gap: var(--space-4); align-items: end; }
-.cd-start .select { width: 100%; }
+.cd-start { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); gap: var(--space-4); align-items: end; }
+.cd-start .select { width: 200px; }
 .cd-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px 10px; border-radius: var(--radius-full); background: var(--surface-subtle); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .cd-badge.is-pass { background: color-mix(in srgb, #12a150 14%, transparent); color: #0e8a44; }
 .cd-page { --cd-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace; padding: var(--space-4) var(--space-6) var(--space-8); max-width: 1600px; margin-inline: auto; }
@@ -1883,3 +1883,15 @@ td .status { text-transform: capitalize; }
 }
 @media (max-width: 760px) { .cd-start { grid-template-columns: 1fr; } .cd-start .pw-btn { width: 100%; justify-content: center; } .cd-editor { height: 360px; } }
 .cd-act { text-align: right; white-space: nowrap; }
+/* Coding practice: SQL track */
+.cd-start .chips { flex-wrap: nowrap; }
+.cd-toolbar__fixed { display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-3); font-weight: 600; font-size: 14px; }
+.cd-schema { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: 14px; color: var(--ink-muted); }
+.cd-schema code { font-family: var(--cd-mono); font-size: 14px; font-weight: 700; color: var(--ink); }
+.cd-schema span { font-family: var(--cd-mono); font-size: 12.5px; }
+.cd-table-wrap { overflow: auto; max-height: 320px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.cd-table { width: 100%; border-collapse: collapse; font: 13px/1.4 var(--cd-mono, ui-monospace, monospace); }
+.cd-table th { position: sticky; top: 0; background: var(--surface-subtle); text-align: left; font-weight: 700; color: var(--ink); }
+.cd-table th, .cd-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cd-table tr:last-child td { border-bottom: 0; }
+.cd-table .is-null { color: var(--ink-subtle); font-style: italic; }
