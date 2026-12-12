@@ -96,3 +96,12 @@ export function jobPath(job) {
 }
 // The job id at the end of a /jobs/:id param (old id-only links work too).
 export const idFromParam = (param) => (String(param || '').match(/[a-f0-9]{24}$/i) || [String(param || '')])[0];
+
+// Calendar days in India time (Asia/Kolkata), so "days left" matches the dates people see: a plan that started on
+// 10 Dec and ends on 10 Mar has used 2 days and has 88 left on 12 Dec, whatever the time of day.
+const IST_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+export function istDayNumber(d) {
+  const [y, m, day] = IST_DAY.format(new Date(d)).split('-').map(Number);
+  return Date.UTC(y, m - 1, day) / 86400000;
+}
+export const calendarDaysBetween = (from, to) => istDayNumber(to) - istDayNumber(from);

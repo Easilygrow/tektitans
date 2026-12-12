@@ -6,18 +6,18 @@ import { homeFor, useAuth } from '../../api/auth';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
 import Seo from '../../components/Seo';
 import { PageBanner } from '../../components/SiteBanner';
-import { date, planLength, rupees } from '../../utils';
+import { calendarDaysBetween, date, planLength, rupees } from '../../utils';
 
-const DAY = 24 * 60 * 60 * 1000;
-// Time left on a plan, updated every minute: days (and hours/minutes in the last day).
+// Time left on a plan, updated every minute. days: calendar days from today to the end date (India time), so it
+// drops by one each midnight and matches the dates shown. hours/minutes: for the last day.
 function useTimeLeft(endsAt) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60 * 1000); return () => clearInterval(t); }, []);
   if (!endsAt) return null;
   const ms = new Date(endsAt).getTime() - now;
-  return { ms, days: Math.ceil(ms / DAY), hours: Math.floor(ms / 3600000), minutes: Math.max(0, Math.floor((ms % 3600000) / 60000)) };
+  return { ms, now, days: Math.max(0, calendarDaysBetween(now, endsAt)), hours: Math.floor(ms / 3600000), minutes: Math.max(0, Math.floor((ms % 3600000) / 60000)) };
 }
-const leftText = (t) => (!t ? '' : t.ms <= 0 ? 'Expired' : t.ms < DAY ? `${t.hours}h ${t.minutes}m left` : `${t.days} ${t.days === 1 ? 'day' : 'days'} left`);
+const leftText = (t) => (!t ? '' : t.ms <= 0 ? 'Expired' : t.days === 0 ? `${t.hours}h ${t.minutes}m left` : `${t.days} ${t.days === 1 ? 'day' : 'days'} left`);
 
 function CurrentBadge({ endsAt }) { const t = useTimeLeft(endsAt); return <span className="pw-badge">Current plan{t ? ` · ${leftText(t)}` : ''}</span>; }
 
@@ -25,11 +25,12 @@ function CurrentBadge({ endsAt }) { const t = useTimeLeft(endsAt); return <span 
 function PlanCountdown({ sub }) {
   const t = useTimeLeft(sub.endsAt);
   if (!t) return null;
-  const total = (sub.days || 1) * DAY;
-  const pct = Math.min(100, Math.max(0, (t.ms / total) * 100));
+  // Plan length and days used, in calendar days between the dates shown (Started, Ends, today).
+  const totalDays = sub.startedAt ? Math.max(1, calendarDaysBetween(sub.startedAt, sub.endsAt)) : Math.max(1, sub.days || 1);
   const expired = t.ms <= 0;
+  const used = expired ? totalDays : Math.min(totalDays, Math.max(0, totalDays - t.days));
+  const pct = expired ? 0 : Math.min(100, Math.max(0, (t.days / totalDays) * 100));
   const soon = !expired && t.days <= 7;
-  const used = Math.min(sub.days || 0, Math.max(0, (sub.days || 0) - Math.max(0, t.days)));
   const R = 52; const C = 2 * Math.PI * R;
   const state = expired ? ['Expired', 'is-expired'] : soon ? ['Ending soon', 'is-soon'] : ['Active', ''];
   return (
@@ -40,8 +41,8 @@ function PlanCountdown({ sub }) {
           <circle cx="60" cy="60" r={R} className="sp-countdown__arc" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 60 60)" />
         </svg>
         <div className="sp-countdown__num">
-          {expired ? <strong className="is-word">0</strong> : t.ms < DAY ? <strong>{t.hours}<small>h</small></strong> : <strong>{t.days}</strong>}
-          <span>{expired ? 'days left' : t.ms < DAY ? `${t.minutes}m left` : t.days === 1 ? 'day left' : 'days left'}</span>
+          {expired ? <strong className="is-word">0</strong> : t.days === 0 ? <strong>{t.hours}<small>h</small></strong> : <strong>{t.days}</strong>}
+          <span>{expired ? 'days left' : t.days === 0 ? `${t.minutes}m left` : t.days === 1 ? 'day left' : 'days left'}</span>
         </div>
       </div>
       <div className="sp-countdown__body">
@@ -54,7 +55,7 @@ function PlanCountdown({ sub }) {
         <div className="sp-countdown__stats">
           <div><span>Started</span><strong>{sub.startedAt ? date(sub.startedAt) : '—'}</strong></div>
           <div><span>{expired ? 'Ended' : 'Ends'}</span><strong>{date(sub.endsAt)}</strong></div>
-          <div><span>Used</span><strong>{used} of {sub.days} days</strong></div>
+          <div><span>Used</span><strong>{used} of {totalDays} days</strong></div>
         </div>
       </div>
     </div>
