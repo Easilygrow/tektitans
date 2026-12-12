@@ -45,7 +45,7 @@ M.User.findById = () => chain(() => user);
 
 let reply;
 const PROBLEM = {
-  suitable: true, title: 'Sum of evens', topic: 'Arrays', statement: 'Return the sum of the even numbers in `nums`.', functionName: 'sum_evens',
+  title: 'Sum of evens', topic: 'Arrays', statement: 'Return the sum of the even numbers in `nums`.', functionName: 'sum_evens',
   params: [{ name: 'nums', type: 'integer[]', description: 'The numbers' }], returnType: 'integer', returnDescription: 'The sum',
   constraints: ['0 <= nums.length <= 10^5'], compare: 'exact',
   examples: [{ args: '[[1,2,3,4]]', explanation: '2 + 4 = 6' }, { args: '[[]]', explanation: 'Nothing to add' }],
@@ -72,11 +72,11 @@ const call = (method, url, body) => request(app)[method](url).set('Authorization
 
 test('a problem: expected outputs come from running the reference solution; broken tests are dropped', async () => {
   reply = { ...PROBLEM };
-  assert.equal((await call('post', '/api/coding', { skill: 'Cooking', level: 'easy' })).status, 400);
-  const r = await call('post', '/api/coding', { skill: 'java', level: 'easy', language: 'python' });
+  assert.equal((await call('post', '/api/coding', { level: 'expert' })).status, 400);
+  const r = await call('post', '/api/coding', { level: 'easy', language: 'python' });
   assert.equal(r.status, 201);
   const a = r.body.attempt;
-  assert.equal(a.skill, 'Java');
+  assert.equal(a.skill, 'Python', 'no skill to choose: stored as the language');
   assert.equal(a.language, 'python');
   assert.deepEqual(a.problem.tests.map((t) => t.expected), [6, 0, 2, 0, -6], 'boom, wrong arg count and bad JSON dropped');
   assert.deepEqual(a.problem.examples.map((e) => e.expected), [6, 0]);
@@ -84,10 +84,9 @@ test('a problem: expected outputs come from running the reference solution; brok
   assert.ok(a.starters.javascript.includes('function sum_evens(nums)'));
 });
 
-test('a skill with nothing to code is refused', async () => {
-  reply = { ...PROBLEM, suitable: false };
-  const r = await call('post', '/api/coding', { skill: 'SQL', level: 'easy' });
-  assert.equal(r.status, 400);
+test('no skill list: problems are general, by language and level', async () => {
+  const list = await call('get', '/api/coding');
+  assert.equal(list.body.subjects, undefined);
 });
 
 test('save code, submit results, best score; daily limit', async () => {
@@ -106,8 +105,8 @@ test('save code, submit results, best score; daily limit', async () => {
   const list = await call('get', '/api/coding');
   assert.equal(list.body.items[0].title, 'Sum of evens');
   reply = { ...PROBLEM };
-  assert.equal((await call('post', '/api/coding', { skill: 'Java', level: 'medium' })).status, 201);
+  assert.equal((await call('post', '/api/coding', { level: 'medium' })).status, 201);
   assert.equal((await call('delete', `/api/coding/${id}`)).status, 200);
-  assert.equal((await call('post', '/api/coding', { skill: 'Java', level: 'medium' })).status, 201);
-  assert.equal((await call('post', '/api/coding', { skill: 'Java', level: 'hard' })).status, 429);
+  assert.equal((await call('post', '/api/coding', { level: 'medium' })).status, 201);
+  assert.equal((await call('post', '/api/coding', { level: 'hard' })).status, 429);
 });
