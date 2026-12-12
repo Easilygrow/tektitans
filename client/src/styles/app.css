@@ -1882,3 +1882,4 @@ td .status { text-transform: capitalize; }
   .cd-page { padding-inline: var(--space-4); }
 }
 @media (max-width: 760px) { .cd-start { grid-template-columns: 1fr; } .cd-start .pw-btn { width: 100%; justify-content: center; } .cd-editor { height: 360px; } }
+.cd-act { text-align: right; white-space: nowrap; }

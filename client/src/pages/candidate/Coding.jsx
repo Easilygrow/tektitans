@@ -72,7 +72,9 @@ export function CodingPractice() {
                 <td>{LANG[i.language] || i.language}</td><td>{LEVEL_LABEL[i.level]}</td>
                 <td>{i.solved ? <span className="cd-badge is-pass"><Icon name="check" size={14} />Solved</span> : i.bestScore != null ? `${i.bestScore}%` : <span className="muted">Not submitted</span>}</td>
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(i.createdAt)}</td>
-                <td><Link to={problemUrl(i._id)}>{i.solved ? 'Open' : 'Solve'}</Link></td>
+                <td className="cd-act">{i.solved
+                  ? <Link className="pw-btn pw-btn--secondary pw-btn--sm" to={problemUrl(i._id)}><Icon name="eye" size={16} />Open</Link>
+                  : <Link className="pw-btn pw-btn--primary pw-btn--sm" to={problemUrl(i._id)}><Icon name="play" size={16} />{i.submissions ? 'Continue test' : 'Start test'}</Link>}</td>
               </tr>
             ))}</tbody>
           </table></div>
