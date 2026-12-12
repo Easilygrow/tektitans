@@ -1818,3 +1818,12 @@ td .status { text-transform: capitalize; }
 .proj-list__head { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: baseline; }
 .proj-list__tech { font-size: 13px; color: var(--ink-muted); }
 .proj-list p { margin: 0; color: var(--ink-muted); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Profile > Additional Information: the way into Resume AI */
+.cp-resume-ai { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--ink); text-decoration: none; }
+.cp-resume-ai:hover { box-shadow: 0 0 0 1px var(--accent); }
+.cp-resume-ai__icon { display: inline-flex; flex-shrink: 0; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: #fff; }
+.cp-resume-ai__text { flex: 1; display: grid; gap: var(--space-1); min-width: 0; }
+.cp-resume-ai__text strong { font-size: 15px; }
+.cp-resume-ai__text .rz-pro { margin-left: var(--space-1); font-size: 11px; }
+.cp-resume-ai__text > span { font-size: 13px; color: var(--ink-muted); line-height: 1.45; }
+.cp-resume-ai > svg { color: var(--accent); flex-shrink: 0; }

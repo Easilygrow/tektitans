@@ -190,6 +190,7 @@ export default function ResumeAi() {
             <h1 className="pw-h2">Resume AI <span className="rz-pro">PRO</span></h1>
             <p className="pw-support">Check your ATS score, find missing keywords, tailor your resume to a job, or build a new one.</p>
           </div>
+          <Link className="pw-btn pw-btn--secondary" to="/candidate/profile#resume"><Icon name="arrowLeft" size={18} />My profile</Link>
         </div>
         <ErrorBox error={error} onRetry={reload} />
         {loading && !data ? <Spinner /> : data && (!data.access.allowed ? <Locked access={data.access} /> : (

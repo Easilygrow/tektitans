@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
@@ -419,6 +419,11 @@ export default function Profile() {
           <section className="pw-card cp-card cp-span-5" aria-labelledby="h-add">
             <CardHead icon="info"><span id="h-add">Additional Information</span></CardHead>
             <ResumeUpload />
+            <Link className="cp-resume-ai" to="/candidate/resume">
+              <span className="cp-resume-ai__icon"><Icon name="zap" size={20} /></span>
+              <span className="cp-resume-ai__text"><strong>AI Resume Builder + ATS Checker <span className="rz-pro">PRO</span></strong><span>Check your ATS score, find missing keywords, tailor or build your resume.</span></span>
+              <Icon name="chevronRight" size={18} />
+            </Link>
             <Field id="p-about" label="Add Other Details">
               <textarea id="p-about" className="textarea" value={f.about} onChange={set('about')} maxLength={ABOUT_MAX} placeholder="Any additional information about yourself…" />
               <span className="cp-count" aria-live="polite">{f.about.length}/{ABOUT_MAX}</span>
