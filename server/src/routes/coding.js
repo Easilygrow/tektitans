@@ -1,14 +1,12 @@
-// Coding practice for tech candidates (the Coding tab of the practice hub). AI writes a function-based problem for a
-// skill and level; the candidate solves it in JavaScript or Python in the browser, where their code also runs
+// Coding practice for tech candidates (the Coding tab of the practice hub). AI writes a function-based problem
+// (data structures and algorithms) for a level; the candidate solves it in JavaScript or Python in the browser, where their code also runs
 // against the tests. The server keeps the problem, the code and the scores. Practice only: not shown to employers.
 const router = require('express').Router();
 const mongoose = require('mongoose');
 const { CodingAttempt } = require('../models');
 const { ah, HttpError } = require('../utils/http');
-const { LEVELS, clean, keyOf } = require('../utils/questions');
-const { getCatalog } = require('../utils/aiTests');
-const { personalSkills } = require('../utils/domains');
-const { LANGUAGES, generateProblem, starters } = require('../utils/coding');
+const { LEVELS } = require('../utils/questions');
+const { LANGUAGES, LANGUAGE_NAMES, generateProblem, starters } = require('../utils/coding');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const perDay = () => Number(process.env.CODING_PER_DAY) || 10;
@@ -33,29 +31,22 @@ const full = (a) => ({
   ...shape(a), problem: a.problem, starters: starters(a.problem), code: { javascript: (a.code && a.code.javascript) || '', python: (a.code && a.code.python) || '' }, lastResults: a.lastResults || []
 });
 
-// GET /api/coding — subjects to pick, the candidate's problems and the daily limit.
+// GET /api/coding — the candidate's problems and the daily limit.
 router.get('/', ah(async (req, res) => {
   const items = await CodingAttempt.find({ candidate: req.user._id, status: 'open' }).sort({ createdAt: -1 }).limit(100)
     .select('skill level language problem.title problem.topic submissions lastScore bestScore solved createdAt submittedAt').lean();
-  const own = personalSkills(req.user).map((o) => o.name);
-  const seen = new Set(own.map(keyOf));
-  const others = ((await getCatalog()) || []).map((s) => s.name).filter((n) => !seen.has(keyOf(n)));
   const used = await CodingAttempt.countDocuments({ candidate: req.user._id, createdAt: { $gt: new Date(Date.now() - 86400000) } });
-  res.json({ items: items.map(shape), subjects: { own, others }, languages: LANGUAGES, perDay: perDay(), usedToday: used });
+  res.json({ items: items.map(shape), languages: LANGUAGES, perDay: perDay(), usedToday: used });
 }));
 
-// POST /api/coding { skill, level, language } — AI writes a new problem.
+// POST /api/coding { level, language } — AI writes a new problem.
 router.post('/', ah(async (req, res) => {
   const b = req.body || {};
   const level = String(b.level || 'easy');
   if (!LEVELS.includes(level)) throw new HttpError(400, 'Choose a level');
   const language = LANGUAGES.includes(b.language) ? b.language : 'javascript';
-  const asked = clean(b.skill, 40);
-  if (!asked) throw new HttpError(400, 'Choose a subject');
-  // Only the candidate's skills or the skill test subjects: the name goes into the AI's instructions.
-  const known = [...personalSkills(req.user).map((o) => o.name), ...((await getCatalog()) || []).map((s) => s.name)];
-  const skill = known.find((n) => keyOf(n) === keyOf(asked));
-  if (!skill) throw new HttpError(400, 'Pick a subject from the list, or add it to your profile skills first');
+  // No skill to choose: general problem solving (data structures and algorithms), like HackerRank. Stored as the language.
+  const skill = LANGUAGE_NAMES[language];
   const key = String(req.user._id);
   if (generating.has(key)) throw new HttpError(409, 'Your last problem is still being written. Wait a few seconds.');
   if (await CodingAttempt.countDocuments({ candidate: req.user._id, createdAt: { $gt: new Date(Date.now() - 86400000) } }) >= perDay()) {
@@ -63,8 +54,8 @@ router.post('/', ah(async (req, res) => {
   }
   generating.add(key);
   try {
-    const before = await CodingAttempt.find({ candidate: req.user._id, skill }).sort({ createdAt: -1 }).limit(15).select('problem.title').lean();
-    const problem = await generateProblem({ skill, level, existing: before.map((x) => x.problem && x.problem.title).filter(Boolean) });
+    const before = await CodingAttempt.find({ candidate: req.user._id }).sort({ createdAt: -1 }).limit(20).select('problem.title').lean();
+    const problem = await generateProblem({ level, language, existing: before.map((x) => x.problem && x.problem.title).filter(Boolean) });
     const a = await CodingAttempt.create({ candidate: req.user._id, skill, level, language, problem });
     res.status(201).json({ attempt: full(a) });
   } finally { generating.delete(key); }

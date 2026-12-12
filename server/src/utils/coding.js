@@ -1,4 +1,4 @@
-// Coding practice (HackerRank-style): AI writes a function-based problem for a skill and level, with a reference
+// Coding practice (HackerRank-style): AI writes a function-based problem (data structures and algorithms) for a level, with a reference
 // solution in JavaScript. The reference runs on the server (codeRunner) to work out the expected output of every
 // test, so expected answers never come from the AI's guess. Candidates' own code runs in their browser.
 const { askJson } = require('./ai');
@@ -6,12 +6,12 @@ const { HttpError } = require('./http');
 const { runJs } = require('./codeRunner');
 
 const LANGUAGES = ['javascript', 'python'];
+const LANGUAGE_NAMES = { javascript: 'JavaScript', python: 'Python' };
 const MIN_TESTS = 5;
 
 const str = { type: 'string' };
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const SCHEMA = obj({
-  suitable: { type: 'boolean' },
   title: str, topic: str, statement: str,
   functionName: str,
   params: { type: 'array', items: obj({ name: str, type: str, description: str }) },
@@ -32,13 +32,13 @@ const LEVEL_WORDS = {
 const SYSTEM = `You write coding practice problems, like HackerRank or LeetCode, for a job portal in India used by tech students and freshers.
 The candidate writes ONE function in JavaScript or Python. Inputs come as the function's arguments and the answer is its return value (no reading input, no printing).
 - functionName is snake_case and the same in both languages. params use plain JSON types only: integer, number, string, boolean, arrays of these, or arrays of arrays. returnType is one of those types too.
-- statement explains the task clearly in two to five short paragraphs, with the context of the skill where it fits (for example a SQL skill gets a data-processing problem, a React skill gets a JavaScript logic problem). Use \`backticks\` for names and values. Do not include the examples in the statement.
+- The problem is general problem solving (data structures and algorithms: arrays, strings, hashing, sorting, searching, stacks, queues, recursion, dynamic programming, graphs, math), like HackerRank. Vary the topic between problems.
+- statement explains the task clearly in two to five short paragraphs, often with a short real-life story. Use \`backticks\` for names and values. Do not include the examples in the statement.
 - constraints: input sizes and value ranges (three to five short lines).
 - compare: exact (default), unordered (the answer is a list whose order does not matter) or float (decimal answer, compared to 1e-6).
 - examples: two or three. args is a JSON array of the arguments, for example [[2,7,11,15], 9]. explanation is one or two sentences.
 - tests: ten more hidden tests as JSON arrays of arguments, covering edge cases (empty input, one element, duplicates, negatives, large values within the constraints).
 - solutionJs: a correct, efficient JavaScript solution: one plain function declaration named functionName (helpers may be declared inside it), with no imports, console calls or I/O.
-- suitable is false only when the skill has nothing to do with programming (for example sales or accounting); then fill the other fields with empty values.
 Make every problem different from the ones listed as already used.`;
 
 const parseArgs = (s) => {
@@ -46,16 +46,15 @@ const parseArgs = (s) => {
 };
 const clip = (v, n) => String(v || '').trim().slice(0, n);
 
-// A new problem for this skill and level. existing: titles the candidate already had.
-async function generateProblem({ skill, level, existing = [] }) {
+// A new problem for this level. language: the one the candidate will use first. existing: titles the candidate already had.
+async function generateProblem({ level, language = 'javascript', existing = [] }) {
   const out = await askJson({
     system: SYSTEM,
-    prompt: [`Skill: ${skill}`, `Level: ${LEVEL_WORDS[level] || LEVEL_WORDS.easy}`,
+    prompt: [`The candidate will solve it in ${LANGUAGE_NAMES[language] || 'JavaScript'}.`, `Level: ${LEVEL_WORDS[level] || LEVEL_WORDS.easy}`,
       existing.length ? `Already used (write a different problem):\n${existing.map((t) => `- ${t}`).join('\n')}` : ''].filter(Boolean).join('\n\n'),
     schema: SCHEMA,
     effort: 'medium'
   });
-  if (!out.suitable) throw new HttpError(400, `${skill} is not a programming skill. Choose a programming skill for coding practice.`);
   const fn = String(out.functionName || '').trim();
   if (!/^[a-z_][a-z0-9_]{0,40}$/.test(fn)) throw new HttpError(502, 'The AI wrote an unusable problem. Try again.');
   const params = (out.params || []).slice(0, 6).map((p) => ({ name: clip(p.name, 30).replace(/[^\w]/g, '') || 'x', type: clip(p.type, 40), description: clip(p.description, 200) }));
@@ -92,4 +91,4 @@ function starters(p) {
   };
 }
 
-module.exports = { LANGUAGES, generateProblem, starters, LEVEL_WORDS };
+module.exports = { LANGUAGES, LANGUAGE_NAMES, generateProblem, starters, LEVEL_WORDS };

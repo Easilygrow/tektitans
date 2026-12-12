@@ -1,5 +1,5 @@
 // Coding practice (HackerRank-style) for tech candidates: the Coding tab of the practice hub, and the solve page.
-// AI writes a function problem for a skill and level; the candidate's JavaScript or Python runs in their browser.
+// AI writes a function problem (data structures and algorithms) for a level; the candidate's JavaScript or Python runs in their browser.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -17,20 +17,16 @@ const argsText = (p, args) => p.params.map((x, i) => `${x.name} = ${show(args[i]
 // ---------- the Coding tab ----------
 export function CodingPractice() {
   const { data, loading, error, reload } = useApi('/coding');
-  const [skill, setSkill] = useState('');
   const [level, setLevel] = useState('easy');
   const [language, setLanguage] = useState(() => { try { return localStorage.getItem('tt_code_lang') || 'javascript'; } catch { return 'javascript'; } });
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState(null);
   const nav = useNavigate();
-  const own = data?.subjects.own || [];
-  const others = data?.subjects.others || [];
-  useEffect(() => { if (!skill && (own[0] || others[0])) setSkill(own[0] || others[0]); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function start() {
     setBusy(true); setStartError(null);
     try { localStorage.setItem('tt_code_lang', language); } catch { /* storage off */ }
-    try { const r = await api('/coding', { method: 'POST', body: { skill, level, language } }); nav(problemUrl(r.attempt._id)); }
+    try { const r = await api('/coding', { method: 'POST', body: { level, language } }); nav(problemUrl(r.attempt._id)); }
     catch (e) { setStartError(e); setBusy(false); }
   }
 
@@ -43,19 +39,9 @@ export function CodingPractice() {
       <section className="pw-card stack-4" aria-labelledby="cd-title">
         <div className="stack-2">
           <h2 id="cd-title" className="pw-h4"><Icon name="code" size={18} /> Coding practice</h2>
-          <p className="pw-support">Solve a coding problem made for your skill, like on HackerRank. Write one function in JavaScript or Python, run it on the sample tests, then submit to check it against the hidden tests. Your code runs in your browser.</p>
+          <p className="pw-support">Solve data structures and algorithms problems, like on HackerRank. Write one function in JavaScript or Python, run it on the sample tests, then submit to check it against the hidden tests. Your code runs in your browser.</p>
         </div>
-        {!own.length && !others.length ? (
-          <div className="callout callout--muted"><span>Add programming skills to your profile to practise coding. <Link to="/candidate/profile">Go to profile</Link></span></div>
-        ) : (
-          <div className="cd-start">
-            <div className="field">
-              <label className="pw-label" htmlFor="cd-skill">Skill</label>
-              <select id="cd-skill" className="select" value={skill} onChange={(e) => setSkill(e.target.value)}>
-                {own.length > 0 && <optgroup label="Your skills">{own.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>}
-                {others.length > 0 && <optgroup label="Other subjects">{others.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>}
-              </select>
-            </div>
+        <div className="cd-start">
             <div className="field">
               <label className="pw-label" htmlFor="cd-lang">Language</label>
               <select id="cd-lang" className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
@@ -68,9 +54,8 @@ export function CodingPractice() {
                 {Object.entries(LEVEL_LABEL).map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={level === v} onClick={() => setLevel(v)}>{l}</button>)}
               </div>
             </div>
-            <button type="button" className="pw-btn pw-btn--primary" disabled={busy || !skill} onClick={start}><Icon name="play" size={16} />{busy ? 'Writing problem…' : 'New problem'}</button>
-          </div>
-        )}
+            <button type="button" className="pw-btn pw-btn--primary" disabled={busy} onClick={start}><Icon name="play" size={16} />{busy ? 'Writing problem…' : 'New problem'}</button>
+        </div>
         {busy && <p className="pw-support" role="status">AI is writing your problem and checking its tests. This takes 15 to 30 seconds.</p>}
         <ErrorBox error={startError} />
         <p className="pw-support" style={{ fontSize: 14 }}>Up to {data?.perDay || 10} new problems in 24 hours ({data?.usedToday || 0} used). Coding scores are for practice and are not shown to employers.</p>
@@ -80,11 +65,11 @@ export function CodingPractice() {
         <div className="row-between"><h2 id="cd-list" className="pw-h4">Your problems</h2>{items.length > 0 && <span className="pw-label" style={{ fontWeight: 500 }}>{solved} of {items.length} solved</span>}</div>
         {!items.length ? <Empty title="No problems yet" text="Start a problem above. It stays here so you can come back to it." /> : (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Problem</th><th>Skill</th><th>Level</th><th>Best score</th><th>Date</th><th /></tr></thead>
+            <thead><tr><th>Problem</th><th>Language</th><th>Level</th><th>Best score</th><th>Date</th><th /></tr></thead>
             <tbody>{items.map((i) => (
               <tr key={i._id}>
                 <td><div className="cell-title"><strong>{i.title}</strong>{i.topic && <span>{i.topic}</span>}</div></td>
-                <td>{i.skill}</td><td>{LEVEL_LABEL[i.level]}</td>
+                <td>{LANG[i.language] || i.language}</td><td>{LEVEL_LABEL[i.level]}</td>
                 <td>{i.solved ? <span className="cd-badge is-pass"><Icon name="check" size={14} />Solved</span> : i.bestScore != null ? `${i.bestScore}%` : <span className="muted">Not submitted</span>}</td>
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(i.createdAt)}</td>
                 <td><Link to={problemUrl(i._id)}>{i.solved ? 'Open' : 'Solve'}</Link></td>
@@ -239,14 +224,13 @@ function Solve({ a }) {
       <div className="cd-top">
         <Link to="/candidate/tests?tab=coding" className="cd-back"><Icon name="arrowLeft" size={18} />Coding practice</Link>
         <div className="cd-top__meta">
-          <span className="pw-badge">{a.skill}</span><span className="pw-badge">{LEVEL_LABEL[a.level]}</span>
+          {p.topic && <span className="pw-badge">{p.topic}</span>}<span className="pw-badge">{LEVEL_LABEL[a.level]}</span>
           {stats.solved ? <span className="cd-badge is-pass"><Icon name="check" size={14} />Solved</span> : stats.bestScore != null && <span className="cd-badge">Best {stats.bestScore}%</span>}
         </div>
       </div>
       <div className="cd-split">
         <section className="cd-problem" aria-labelledby="cd-h">
           <h1 id="cd-h" className="pw-h3">{p.title}</h1>
-          {p.topic && <span className="pw-label" style={{ fontWeight: 500 }}>{p.topic}</span>}
           <div className="cd-text"><Rich text={p.statement} /></div>
           <h2 className="cd-sub">Function</h2>
           <div className="cd-text">
