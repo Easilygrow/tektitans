@@ -44,6 +44,17 @@ function Candidate({ u, extra, toast }) {
           ? u.education.map((e, i) => <Row key={i} label={e.passingYear || '—'}><strong>{e.qualification}</strong>{e.specialization ? `, ${e.specialization}` : ''}<span className="ud__sub">{e.institution}</span></Row>)
           : <Row label={u.graduationYear || '—'}>{u.degree || u.college ? <><strong>{u.degree || '—'}</strong><span className="ud__sub">{u.college}</span></> : dash()}</Row>}
       </Section>
+      {u.projects?.length > 0 && (
+        <section className="ud__section"><h3 className="ud__h">Projects</h3>
+          <ul className="proj-list">{u.projects.map((p, i) => (
+            <li key={i}>
+              <div className="proj-list__head"><strong>{p.title}</strong>{p.link && link(p.link)}</div>
+              {p.technologies && <span className="proj-list__tech">{p.technologies}</span>}
+              {p.description && <p>{p.description}</p>}
+            </li>
+          ))}</ul>
+        </section>
+      )}
       <Section title="Work experience">
         {u.workExperience?.length
           ? u.workExperience.map((w, i) => <Row key={i} label={[w.from, w.to || 'Now'].filter(Boolean).join(' – ')}><strong>{w.designation}</strong><span className="ud__sub">{w.company}</span></Row>)

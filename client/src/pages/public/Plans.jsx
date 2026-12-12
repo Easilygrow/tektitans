@@ -172,7 +172,7 @@ export default function Plans() {
         {current && !due && <PlanCountdown sub={current} />}
         {due && <div className="callout" role="status"><Icon name="alert" /><span>Free trial and promo codes are not available for your company now. Choose a paid plan below.</span></div>}
 
-        {!due && <form className="pw-card promo-box" onSubmit={applyCode}>
+        {!due && <form id="promo" className="pw-card promo-box" onSubmit={applyCode}>
           <div className="promo-box__text"><Icon name="gift" size={20} /><div><strong>Have a promo code?</strong><span className="pw-support">Apply it to get your free months.</span></div></div>
           <label className="sr-only" htmlFor="promo-code">Promo code</label>
           <input id="promo-code" className="input promo-box__input" placeholder="Enter code" autoComplete="off" maxLength={40} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
