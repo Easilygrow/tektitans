@@ -139,9 +139,9 @@ export default function UserForm({ user, me, onClose, onSaved, title }) {
             {isSelf ? <input id="uf-role" className="input" disabled value={currentRoleName || (ROLE_OPTIONS.find(([v]) => v === f.role) || [, f.role])[1]} /> : (
               <select id="uf-role" className="select" value={f.choice} onChange={pickRole} {...inv('role')}>
                 <option value="">Select role</option>
-                <optgroup label="Built-in roles (full access)">{builtIns.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
-                {empRoles.length > 0 && <optgroup label="Employer roles">{empRoles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}
-                {admRoles.length > 0 && <optgroup label="Admin roles">{admRoles.map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}</optgroup>}
+                {/* One plain list of roles, no group headings. */}
+                {builtIns.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {[...empRoles, ...admRoles].map((r) => <option key={r._id} value={`role:${r._id}`}>{r.name}</option>)}
               </select>
             )}
           </Field>
