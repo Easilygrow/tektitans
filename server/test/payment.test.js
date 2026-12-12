@@ -79,3 +79,21 @@ test('signature check', () => {
   assert.equal(validSignature('o', 'p', sign('o', 'x')), false);
   assert.equal(validSignature('o', '', 'x'), false);
 });
+
+test('a free plan (promo or trial) can switch to a paid plan any time; a running paid plan locks the others', async () => {
+  const soon = new Date(Date.now() + 60 * 86400000);
+  user.subscription = { plan: 'promo', name: '3 months free (promo)', price: 0, days: 90, startedAt: new Date(), endsAt: soon, payment: 'free' };
+  const up = await as(request(app).post('/api/subscription/order')).send({ plan: 'half' });
+  assert.equal(up.status, 200, 'promo users can upgrade to paid straight away');
+  const down = await as(request(app).post('/api/subscription')).send({ plan: 'trial' });
+  assert.equal(down.status, 400, 'a free plan cannot replace a running free plan');
+  assert.match(down.body.error, /paid plan to upgrade/);
+
+  user.subscription = { plan: 'trial', name: '30 days free trial', price: 0, days: 30, startedAt: new Date(), endsAt: soon, payment: 'free' };
+  assert.equal((await as(request(app).post('/api/subscription/order')).send({ plan: 'half' })).status, 200, 'trial users can upgrade');
+
+  user.subscription = { plan: 'half', name: '6 months', price: 499, days: 182, startedAt: new Date(), endsAt: soon, payment: 'paid' };
+  const locked = await as(request(app).post('/api/subscription/order')).send({ plan: 'half' });
+  assert.equal(locked.status, 400);
+  assert.match(locked.body.error, /active until/);
+});

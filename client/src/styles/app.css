@@ -1895,3 +1895,4 @@ td .status { text-transform: capitalize; }
 .cd-table th, .cd-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .cd-table tr:last-child td { border-bottom: 0; }
 .cd-table .is-null { color: var(--ink-subtle); font-style: italic; }
+.sp-upgrade-note { max-width: 760px; margin: 0 auto var(--space-4); }

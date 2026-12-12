@@ -31,15 +31,19 @@ async function checkPlan(u, key) {
   if (u.role === 'employer' && !u.company) throw new HttpError(400, 'Your account is not linked to a company');
   const plan = (await listPlans()).find((p) => p.key === String(key || ''));
   if (!plan) throw new HttpError(400, 'Choose one of the plans');
-  // A paid or promo plan that is still running locks the other plans until it ends; a free trial can be upgraded any time.
+  // A running paid plan locks the other plans until it ends. A free plan (trial or promo) can be upgraded to a paid
+  // plan at any time: the paid plan starts now and replaces it. Free plans cannot replace a running free plan.
   const current = await subscriptionOf(u);
+  const price = u.role === 'employer' ? plan.employerPrice : plan.candidatePrice;
   if (current && current.paymentDue && !(u.role === 'employer' ? plan.employerPrice > 0 : plan.candidatePrice > 0)) throw new HttpError(400, 'Your company needs to buy a paid plan. Free trial and promo plans are not available.');
-  if (current && !current.paymentDue && (current.price > 0 || current.plan === 'promo') && current.endsAt && new Date(current.endsAt) > new Date()) {
+  const running = current && !current.paymentDue && current.endsAt && new Date(current.endsAt) > new Date();
+  if (running && !(current.price > 0) && !(price > 0)) throw new HttpError(400, 'You are on a free plan. Choose a paid plan to upgrade.');
+  if (running && current.price > 0) {
     const until = new Date(current.endsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
     throw new HttpError(400, `Your ${current.name} plan is active until ${until}. You can choose another plan after it ends.`);
   }
   if (plan.key === 'trial' && await trialUsed(u)) throw new HttpError(400, 'The free trial can be used only once. Choose a paid plan.');
-  return { plan, price: u.role === 'employer' ? plan.employerPrice : plan.candidatePrice };
+  return { plan, price };
 }
 
 async function activate(u, { key, name, days, price, payment, paymentRef }) {
