@@ -1827,3 +1827,7 @@ td .status { text-transform: capitalize; }
 .cp-resume-ai__text .rz-pro { margin-left: var(--space-1); font-size: 11px; }
 .cp-resume-ai__text > span { font-size: 13px; color: var(--ink-muted); line-height: 1.45; }
 .cp-resume-ai > svg { color: var(--accent); flex-shrink: 0; }
+.cp-resume-ai--free { border-color: var(--line-strong); background: var(--surface-raised); }
+.cp-resume-ai--free .cp-resume-ai__icon { background: var(--surface-subtle); color: var(--accent); }
+.rz-pro-card { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center !important; text-align: left; gap: var(--space-4); border-color: var(--accent); background: var(--accent-soft); }
+.rz-pro-card > .stack-1 { flex: 1 1 320px; align-items: flex-start; }

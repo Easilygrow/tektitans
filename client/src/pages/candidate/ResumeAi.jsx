@@ -5,16 +5,29 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useApi } from '../../api/hooks';
+import { useAuth } from '../../api/auth';
 import { Empty, ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
 import { date } from '../../utils';
 
 const reportUrl = (id) => `/candidate/resume/${id}`;
+
+// The resume as a PDF file (made on the server), downloaded by the browser.
+export async function downloadPdf(resume) {
+  const res = await api('/candidate/resume/pdf', { method: 'POST', body: { resume }, raw: true });
+  const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'Resume.pdf';
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// Makes the PDF and sets it as the profile resume (the one sent when applying for jobs).
+export const setAsProfileResume = (resume) => api('/candidate/resume/generate', { method: 'POST', body: { resume } });
 const KIND = { check: 'ATS check', tailor: 'Tailored', build: 'Built by AI' };
 const tone = (s) => (s >= 75 ? 'good' : s >= 50 ? 'ok' : 'low');
 const MAX = 2 * 1024 * 1024;
 
 // ---------- locked: free trial or no plan ----------
-function Locked({ access }) {
+export function Locked({ access }) {
   const why = access.reason === 'trial'
     ? 'Your free trial does not include Resume AI.'
     : 'You need an active paid plan or a promo code plan to use Resume AI.';
@@ -312,7 +325,7 @@ function TailorBox({ report }) {
 }
 
 // The resume as it prints: one plain column that ATS software reads well.
-function Paper({ r }) {
+export function Paper({ r }) {
   const contact = [r.email, r.phone, r.location, ...(r.links || [])].filter(Boolean);
   const Sec = ({ title, children }) => <section className="rz-sec"><h3>{title}</h3>{children}</section>;
   return (
@@ -340,7 +353,7 @@ const lines = (v) => String(v || '').split('\n').map((s) => s.trim()).filter(Boo
 const csv = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 // Edits the resume. Bullets and lists are one item per line; skills are separated by commas.
-function Editor({ r, onSave, onCancel, saving }) {
+export function Editor({ r, onSave, onCancel, saving, saveLabel = 'Save changes' }) {
   const [d, setD] = useState(() => ({
     ...r, links: (r.links || []).join('\n'), skills: (r.skills || []).join(', '), certifications: (r.certifications || []).join('\n'), achievements: (r.achievements || []).join('\n'),
     experience: (r.experience || []).map((x) => ({ ...x, bullets: x.bullets.join('\n') })),
@@ -418,7 +431,7 @@ function Editor({ r, onSave, onCancel, saving }) {
         {F({ id: 'e-ach', label: 'Achievements (one per line)', children: <textarea id="e-ach" className="textarea" value={d.achievements} onChange={set('achievements')} /> })}
       </div>
       <div className="row">
-        <button type="button" className="pw-btn pw-btn--primary" disabled={saving} onClick={save}><Icon name="save" size={18} />{saving ? 'Saving…' : 'Save changes'}</button>
+        <button type="button" className="pw-btn pw-btn--primary" disabled={saving} onClick={save}><Icon name="save" size={18} />{saving ? 'Saving…' : saveLabel}</button>
         <button type="button" className="pw-btn pw-btn--secondary" onClick={onCancel}>Cancel</button>
       </div>
     </div>
@@ -452,12 +465,17 @@ export function ResumeReport() {
     try { await api(`/resume-ai/${id}`, { method: 'DELETE' }); toast('Deleted'); nav('/candidate/resume?tab=reports'); }
     catch (e) { setActionError(e); }
   }
-  const print = () => {
-    const before = document.title;
-    document.title = `${(rep.resume.name || 'Resume').replace(/[^\w ]+/g, '')} Resume`;
-    window.print();
-    setTimeout(() => { document.title = before; }, 500);
-  };
+  const [pdfBusy, setPdfBusy] = useState('');
+  const { setUser } = useAuth();
+  async function pdf() {
+    setPdfBusy('download'); setActionError(null);
+    try { await downloadPdf(rep.resume); } catch (e) { setActionError(e); } finally { setPdfBusy(''); }
+  }
+  async function useForProfile() {
+    if (!window.confirm('Use this resume as your profile resume? It replaces the resume you send when you apply for jobs.')) return;
+    setPdfBusy('profile'); setActionError(null);
+    try { const { user } = await setAsProfileResume(rep.resume); setUser(user); toast('Saved as your profile resume'); } catch (e) { setActionError(e); } finally { setPdfBusy(''); }
+  }
 
   if (loading && !data) return <Spinner />;
   if (error) {
@@ -495,11 +513,12 @@ export function ResumeReport() {
             {!editing && <div className="row" style={{ flexWrap: 'wrap' }}>
               <button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setEditing(true)}><Icon name="edit" size={16} />Edit</button>
               <button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={recheck}><Icon name="zap" size={16} />Check score again</button>
-              <button type="button" className="pw-btn pw-btn--primary pw-btn--sm" onClick={print}><Icon name="download" size={16} />Download PDF</button>
+              <button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" disabled={!!pdfBusy} onClick={useForProfile}><Icon name="user" size={16} />{pdfBusy === 'profile' ? 'Saving…' : 'Set as profile resume'}</button>
+              <button type="button" className="pw-btn pw-btn--primary pw-btn--sm" disabled={!!pdfBusy} onClick={pdf}><Icon name="download" size={16} />{pdfBusy === 'download' ? 'Preparing…' : 'Download PDF'}</button>
             </div>}
           </div>
           {editing ? <Editor r={rep.resume} saving={saving} onSave={save} onCancel={() => setEditing(false)} /> : <Paper r={rep.resume} />}
-          {!editing && <p className="hint rz-hint rz-noprint">Download PDF opens your browser’s print window: choose “Save as PDF”. Check every detail before you send it.</p>}
+          {!editing && <p className="hint rz-hint rz-noprint">Check every detail before you send it. “Set as profile resume” makes this the resume employers get when you apply.</p>}
         </section>
         <div className="row rz-noprint" style={{ justifyContent: 'center' }}><button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" onClick={remove}><Icon name="trash" size={16} />Delete this resume</button></div>
       </div>
