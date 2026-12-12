@@ -24,9 +24,25 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 *
 const page = (req) => ({ p: Math.max(1, parseInt(req.query.page, 10) || 1), l: Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20)) });
 
 // ---------- KPIs ----------
+// Daily counts for the dashboard charts, in India time: [{ date: 'YYYY-MM-DD', n }], oldest first.
+const TREND_DAYS = [7, 14, 30];
+async function dailySeries(Model, match, days) {
+  const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - (days - 1));
+  const rows = await Model.aggregate([
+    { $match: { ...match, createdAt: { $gte: since } } },
+    { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } }, n: { $sum: 1 } } }
+  ]);
+  const m = new Map(rows.map((r) => [r._id, r.n]));
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(since); d.setDate(since.getDate() + i);
+    const key = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    return { date: key, n: m.get(key) || 0 };
+  });
+}
+const TRENDS = { applications: () => [Application, {}], signups: () => [User, { role: { $ne: 'superadmin' } }] };
+
 router.get('/stats', ah(async (_req, res) => {
   const days = 14;
-  const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - (days - 1));
   const [candidates, employers, activeJobs, pendingJobs, applications, tests, pendingCompanies, plans] = await Promise.all([
     User.countDocuments({ role: 'candidate' }),
     User.countDocuments({ role: 'employer' }),
@@ -37,26 +53,22 @@ router.get('/stats', ah(async (_req, res) => {
     Company.countDocuments({ verification: 'pending' }),
     SubscriptionLog.aggregate([{ $group: { _id: '$plan', n: { $sum: 1 }, amount: { $sum: '$price' } } }])
   ]);
-  const series = async (Model, match = {}) => {
-    const rows = await Model.aggregate([
-      { $match: { ...match, createdAt: { $gte: since } } },
-      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } }, n: { $sum: 1 } } }
-    ]);
-    const m = new Map(rows.map((r) => [r._id, r.n]));
-    return Array.from({ length: days }, (_, i) => {
-      const d = new Date(since); d.setDate(since.getDate() + i);
-      const key = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      return { date: key, n: m.get(key) || 0 };
-    });
-  };
   res.json({
     kpis: { candidates, employers, activeJobs, pendingJobs, applications, tests, pendingCompanies },
     // Subscriptions chosen per plan, and the amount they add up to (not collected until online payment is added).
     plans: Object.fromEntries(plans.map((p) => [p._id, p.n])),
     revenue: plans.reduce((s, p) => s + (p.amount || 0), 0),
     paidSubscriptions: plans.filter((p) => p._id !== 'trial').reduce((s, p) => s + p.n, 0),
-    trend: { applications: await series(Application), signups: await series(User, { role: { $ne: 'superadmin' } }) }
+    trend: { applications: await dailySeries(...TRENDS.applications(), days), signups: await dailySeries(...TRENDS.signups(), days) }
   });
+}));
+
+// GET /api/admin/stats/trend?kind=applications|signups&days=7|14|30 — one dashboard chart for another range.
+router.get('/stats/trend', ah(async (req, res) => {
+  const kind = TRENDS[req.query.kind] ? req.query.kind : null;
+  const days = Number(req.query.days);
+  if (!kind || !TREND_DAYS.includes(days)) throw new HttpError(400, 'Choose applications or signups, and 7, 14 or 30 days');
+  res.json({ kind, days, series: await dailySeries(...TRENDS[kind](), days) });
 }));
 
 // ---------- job approval ----------
