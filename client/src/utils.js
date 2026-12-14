@@ -105,3 +105,6 @@ export function istDayNumber(d) {
   return Date.UTC(y, m - 1, day) / 86400000;
 }
 export const calendarDaysBetween = (from, to) => istDayNumber(to) - istDayNumber(from);
+
+// The job has its own test: AI-written (newer jobs) or picked from the question bank (older jobs).
+export const hasJobTest = (job) => !!(job && ((job.aiTest && (job.aiTest.key || job.aiTest.skills?.length)) || (job.testBlocks || []).length));

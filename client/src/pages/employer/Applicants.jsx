@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
-import { date } from '../../utils';
+import { date, hasJobTest } from '../../utils';
 import ApplicantView from '../../components/ApplicantView';
 import ComposeMessage from '../../components/ComposeMessage';
 import { ResumeDownload } from '../../components/ResumeUpload';
@@ -44,7 +44,7 @@ export default function Applicants({ admin = false }) {
   const isLocked = (a) => a.status === 'rejected';
   const allIds = paged.items.filter((a) => !isLocked(a)).map((a) => a._id);
   const allOn = allIds.length > 0 && allIds.every((x) => selected.includes(x));
-  const hasJobTest = (job.testBlocks || []).length > 0;
+  const hasTest = hasJobTest(job);
   const cutoff = job.testCutoff ?? 60;
 
   async function update(ids, newStatus, extra = {}) {
@@ -70,7 +70,7 @@ export default function Applicants({ admin = false }) {
           <select id="job-pick" className="select" style={{ maxWidth: 420, fontWeight: 600 }} value={id} onChange={(e) => { setSelected([]); setMinTest(''); setStatus(''); nav(`${pageBase}/${e.target.value}/applicants`); }}>
             {(jobs.data?.items || [job]).map((j) => <option key={j._id} value={j._id}>{j.title} ({j.location})</option>)}
           </select>
-          <p className="pw-support">{hasJobTest ? `Job test · pass mark ${cutoff}%${job.testMinutes ? ` · ${job.testMinutes} min` : ''}${job.testAutoReject ? ' · auto-reject on' : ''}` : job.minScores?.length ? `Minimum scores: ${job.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}` : 'No minimum scores set'} · <Status value={job.status} /></p>
+          <p className="pw-support">{hasTest ? `Job test · pass mark ${cutoff}%${job.testMinutes ? ` · ${job.testMinutes} min` : ''}${job.testAutoReject ? ' · auto-reject on' : ''}` : job.minScores?.length ? `Minimum scores: ${job.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}` : 'No minimum scores set'} · <Status value={job.status} /></p>
         </div>
         <button className="pw-btn pw-btn--secondary" onClick={() => download(`${apiBase}/jobs/${id}/applicants.csv${query}`, `applicants-${job.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`).catch((e) => toast(e.message, 'error'))}><Icon name="download" size={18} />Export CSV</button>
       </div>
@@ -92,7 +92,7 @@ export default function Applicants({ admin = false }) {
               <label className="sr-only" htmlFor="ap-q">Search candidates</label>
               <input id="ap-q" className="input" placeholder="Search name, college, city" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            {hasJobTest && (
+            {hasTest && (
               <label className="ap-filter">Test marks ≥
                 <input className="input" type="number" min="0" max="100" value={minTest} onChange={(e) => setMinTest(e.target.value)} placeholder="0" aria-label="Minimum job test marks (%)" />
               </label>
@@ -110,7 +110,7 @@ export default function Applicants({ admin = false }) {
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => update(selected, 'shortlisted')}>Shortlist</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setSchedule({ ids: selected, at: '', note: '' })}>Schedule interview</button>
             <button className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => setCompose(items.filter((a) => selected.includes(a._id)))}><Icon name="mail" size={16} />Message</button>
-            {data?.job?.rejectStep !== false && <button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => setReject(selected)}>Reject</button>}
+            {<button className="pw-btn pw-btn--ghost pw-btn--sm" style={{ color: 'var(--danger)' }} onClick={() => setReject(selected)}>Reject</button>}
           </div>
         )}
 
@@ -123,7 +123,7 @@ export default function Applicants({ admin = false }) {
             <tbody>{paged.items.map((a) => {
               const t = a.jobTest;
               const at = t?.attempt && typeof t.attempt === 'object' ? t.attempt : null;
-              const hasResult = hasJobTest && t?.score != null;
+              const hasResult = hasTest && t?.score != null;
               const below = hasResult && t.score < cutoff;
               return (
               <tr key={a._id}>
@@ -136,7 +136,7 @@ export default function Applicants({ admin = false }) {
                     <span className={`status status--dot status--${below ? 'blocked' : 'active'}`}>{below ? 'Failed' : 'Passed'}</span>
                     {['tab-switch', 'fullscreen-exit'].includes(t.endReason) && <span className="jt-auto" title={t.endReason === 'tab-switch' ? 'Auto-submitted: switched tabs' : 'Auto-submitted: left full screen'}><Icon name="alert" size={14} label="Auto-submitted" /></span>}
                   </div>
-                ) : <span className="muted" title={hasJobTest ? 'Applied before the test was added' : 'This job has no test'}>NA</span>}</td>
+                ) : <span className="muted" title={hasTest ? 'Applied before the test was added' : 'This job has no test'}>NA</span>}</td>
                 <td style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{hasResult && at?.submittedAt ? duration(at.startedAt, at.submittedAt) : <span className="muted">NA</span>}</td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{a.match ?? '—'}%</td>
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(a.createdAt)}</td>

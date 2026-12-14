@@ -92,7 +92,9 @@ export default function AdminJobs() {
           <p className="prose">{open.description}</p>
           <div className="callout callout--muted" style={{ flexDirection: 'column', gap: 'var(--space-1)' }}>
             <strong>How candidates apply: {APPLY_LABEL[applyModeOf(open)]}</strong>
-            {applyModeOf(open) === 'test' && (open.testBlocks?.length
+            {applyModeOf(open) === 'test' && (open.aiTest?.skills?.length
+              ? <span>Job test written by AI: {open.aiTest.skills.join(', ')} · {open.aiTest.skills.length * (open.aiTest.perSkill || 10)} questions · pass mark {open.testCutoff ?? 60}%{open.testAutoReject ? ' · auto-reject on' : ''}</span>
+              : open.testBlocks?.length
               ? <span>Job test: {new Set(open.testBlocks.flatMap((b) => b.questions)).size} questions from the question bank in {open.testBlocks.length} {open.testBlocks.length === 1 ? 'part' : 'parts'} · pass mark {open.testCutoff ?? 60}%</span>
               : <span>Tests before applying: {(open.minScores || []).map((m) => `${m.skill} (cutoff ${m.score})`).join(', ')}</span>)}
             {applyModeOf(open) === 'direct' && open.minScores?.length > 0 && <span>Minimum scores (highlight only): {open.minScores.map((m) => `${m.skill} ${m.score}`).join(', ')}</span>}
