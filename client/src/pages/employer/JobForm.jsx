@@ -32,9 +32,9 @@ const APPLY_METHODS = [
 ];
 // The job test is part of every company plan (free trial included).
 const TEST_PLAN_TIP = 'Choose a plan to use the job test';
-// Eligibility is chosen from this list (older jobs keep their free text as an extra option).
-const ELIGIBILITY = ['Any graduate', 'Any post graduate', 'B.Tech / B.E.', 'B.Tech / M.Tech', 'B.Tech / BCA / MCA', 'BCA / MCA', 'BCA', 'MCA', 'M.Tech / M.E.',
-  'B.Sc / M.Sc', 'B.Com / M.Com', 'BBA / MBA', 'MBA / PGDM', 'Diploma', '12th pass', 'Any qualification'];
+// Eligibility is one of these (no overlaps), or Others with the employer's own text (older jobs' free text shows there too).
+const ELIGIBILITY = ['Any graduate', 'Any post graduate', 'B.Tech / B.E.', 'M.Tech / M.E.', 'BCA', 'MCA', 'B.Sc', 'M.Sc', 'B.Com', 'BBA', 'MBA / PGDM', 'Diploma', '12th pass'];
+const OTHER = '__other';
 const JOINING = ['Immediate', 'Within 15 days', 'Within 30 days', 'Within 60 days'];
 const lines = (a) => (Array.isArray(a) ? a.join('\n') : a || '');
 const toLakh = (v) => (v === '' || v === null || v === undefined ? '' : String(v / 100000));
@@ -63,6 +63,7 @@ export default function JobForm({ admin = false }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(null);
+  const [eligOther, setEligOther] = useState(false);
 
   useEffect(() => {
     if (existing.data) {
@@ -91,6 +92,8 @@ export default function JobForm({ admin = false }) {
   }, [existing.data]);
   if (!f) return existing.error ? <ErrorBox error={existing.error} /> : <Spinner />;
 
+  // Others: picked by the employer, or an older job's text that is not in the list.
+  const otherElig = eligOther || (!!f.eligibility && !ELIGIBILITY.includes(f.eligibility));
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   function closeOthers() {
     setOthersOpen(false); setSkillInput('');
@@ -187,11 +190,14 @@ export default function JobForm({ admin = false }) {
               </div>
               <div className="field">
                 <label htmlFor="j-elig">Eligibility</label>
-                <select id="j-elig" className="select" value={f.eligibility || ''} onChange={set('eligibility')}>
+                <select id="j-elig" className="select" value={otherElig ? OTHER : f.eligibility || ''}
+                  onChange={(e) => { const v = e.target.value; setEligOther(v === OTHER); setF((p) => ({ ...p, eligibility: v === OTHER ? (otherElig ? p.eligibility : '') : v })); if (v === OTHER) setTimeout(() => document.getElementById('j-elig-other')?.focus(), 0); }}>
                   <option value="">Select qualification</option>
-                  {f.eligibility && !ELIGIBILITY.includes(f.eligibility) && <option value={f.eligibility}>{f.eligibility}</option>}
                   {ELIGIBILITY.map((v) => <option key={v} value={v}>{v}</option>)}
+                  <option value={OTHER}>Others</option>
                 </select>
+                {otherElig && <input id="j-elig-other" className="input" aria-label="Other eligibility" value={f.eligibility} maxLength={120}
+                  onChange={(e) => { setEligOther(true); setF((p) => ({ ...p, eligibility: e.target.value })); }} placeholder="e.g. B.Tech CSE, 2025–2026 batch" />}
               </div>
             </div>
             {othersOpen && (
