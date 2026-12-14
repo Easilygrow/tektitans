@@ -117,7 +117,7 @@ export default function JobForm({ admin = false }) {
   // AI writes one field from the details above it. The employer can edit the text, or press again for a new version.
   const aiLocked = !admin && aiAccess.data && !aiAccess.data.allowed;
   async function aiWrite(field) {
-    if (aiLocked) { toast(aiAccess.data.reason === 'limit' ? (aiAccess.data.promo ? `Your promo plan includes AI writing on ${aiAccess.data.limit} job posts, and all are used. Choose a paid plan to keep using it.` : `Your plan includes AI writing on ${aiAccess.data.limit} job posts, and all are used. Upgrade your plan for more.`) : 'AI writing is for 6 months, 1 year and promo code plans. Upgrade your plan to use it.', 'error'); return; }
+    if (aiLocked) { toast(aiAccess.data.reason === 'limit' ? `All ${aiAccess.data.limit} job posts on your plan are used. Buy more job posts or upgrade your plan to write a new job with AI.` : 'Choose a plan for your company to use AI writing.', 'error'); return; }
     if (!f.title.trim()) { toast('Enter the job title first, then AI can write this', 'error'); document.getElementById('j-title')?.focus(); return; }
     setAiBusy(field);
     try {
@@ -240,9 +240,8 @@ export default function JobForm({ admin = false }) {
               <div className="field"><label htmlFor="j-dl">Apply by</label><input id="j-dl" className="input" type="date" value={f.deadline} onChange={set('deadline')} min={new Date().toISOString().slice(0, 10)} /></div>
             </div>
             <div className="field"><div className="row-between"><label htmlFor="j-desc">Description</label>{aiBtn('description')}</div><textarea id="j-desc" className="textarea" required value={f.description} onChange={set('description')} style={{ minHeight: 180 }} />
-              {!admin && aiAccess.data && (aiAccess.data.limit === null ? null : aiAccess.data.allowed
-                ? <span className="hint">AI writing: {aiAccess.data.used} of {aiAccess.data.limit} job posts used on your plan.</span>
-                : <span className="hint">{aiAccess.data.reason === 'limit' ? `AI writing: all ${aiAccess.data.limit} job posts on your ${aiAccess.data.promo ? 'promo plan are used. Choose a paid plan to keep using it' : 'plan are used'}.` : 'AI writing is for 6 months, 1 year and promo code plans.'} <Link to="/plans">Upgrade plan</Link></span>)}
+              {!admin && aiAccess.data && !aiAccess.data.allowed && (
+                <span className="hint">{aiAccess.data.reason === 'limit' ? 'AI writing works on every job post your plan allows, and all are used.' : 'Choose a plan to use AI writing.'} <Link to="/plans">Upgrade plan</Link></span>)}
             </div>
           </section>
 

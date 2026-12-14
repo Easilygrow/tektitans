@@ -22,10 +22,10 @@ const people = {
 };
 const chain = (get) => { const c = { populate: () => c, select: () => c, lean: () => c, then: (a, b) => Promise.resolve().then(get).then(a, b) }; return c; };
 M.User.findById = (id) => chain(() => Object.values(people).find((u) => String(u._id) === String(id)) || null);
-M.Company.findById = () => chain(() => ({ status: 'active' }));
-// Jobs that used AI writing, per company.
+M.Company.findById = (id) => chain(() => ({ status: 'active', ...(Object.values(people).find((u) => u.company && String(u.company._id) === String(id))?.company || {}) }));
+// Jobs posted, per company.
 const aiJobs = [];
-const match = (j, q) => String(j.company) === String(q.company) && j.aiWrittenAt >= q.aiWrittenAt.$gte && (!q._id || String(j._id) === String(q._id));
+const match = (j, q) => String(j.company) === String(q.company) && (!q.createdAt || j.createdAt >= q.createdAt.$gte) && (!q._id || String(j._id) === String(q._id));
 M.Job.countDocuments = async (q) => aiJobs.filter((j) => match(j, q)).length;
 M.Job.exists = async (q) => (aiJobs.some((j) => match(j, q)) ? { _id: q._id } : null);
 
@@ -77,33 +77,29 @@ test('needs a job title and a known field; candidates cannot use it', async () =
   assert.equal(asked.length, n, 'no AI call');
 });
 
-test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo 5 (then a paid plan); super admin unlimited', async () => {
-  const n = asked.length;
-  const trial = await gen('trial', { field: 'description', job: JOB });
-  assert.equal(trial.status, 403);
-  assert.equal(trial.body.details.needsUpgrade, true);
-  assert.equal(asked.length, n, 'no AI call when locked');
+test('AI writing works on every job post the plan allows (trial/promo 1, 6 months 3, 1 year 10); super admin always', async () => {
   const access = (who, q = '') => request(app).get(`/api/job-ai/access${q}`).set('Authorization', `Bearer ${tokens[who]}`).then((r) => r.body);
-  assert.deepEqual(await access('trial'), { allowed: false, limit: 0, used: 0, reason: 'plan' });
-  assert.deepEqual(await access('employer'), { allowed: true, limit: 5, used: 0, promo: true });
+  assert.deepEqual(await access('trial'), { allowed: true, limit: 1, used: 0 });
+  assert.deepEqual(await access('employer'), { allowed: true, limit: 1, used: 0 }, 'promo plan: 1 job post');
   assert.deepEqual(await access('admin'), { allowed: true, limit: null, used: 0 }, 'super admin has no plan limit');
-  assert.deepEqual(await access('year'), { allowed: true, limit: 15, used: 0 });
+  assert.deepEqual(await access('year'), { allowed: true, limit: 10, used: 0 });
 
   const half = people.half.company;
-  for (let i = 0; i < 4; i++) aiJobs.push({ _id: oid(), company: half._id, aiWrittenAt: new Date() });
-  aiJobs.push({ _id: oid(), company: half._id, aiWrittenAt: new Date(Date.now() - 2 * DAY) }); // before this plan: not counted
-  assert.deepEqual(await access('half'), { allowed: true, limit: 5, used: 4 });
-  const fifth = { _id: oid(), company: half._id, aiWrittenAt: new Date() };
-  aiJobs.push(fifth);
+  for (let i = 0; i < 2; i++) aiJobs.push({ _id: oid(), company: half._id, createdAt: new Date() });
+  aiJobs.push({ _id: oid(), company: half._id, createdAt: new Date(Date.now() - 2 * DAY) }); // before this plan: not counted
+  assert.deepEqual(await access('half'), { allowed: true, limit: 3, used: 2 });
+  const third = { _id: oid(), company: half._id, createdAt: new Date() };
+  aiJobs.push(third);
+  const n = asked.length;
   const full = await gen('half', { field: 'perks', job: JOB });
   assert.equal(full.status, 403);
-  assert.match(full.body.error, /5 job posts/);
-  // Promo plan: 5 AI job posts, then the company must choose a paid plan.
-  const promoCo = people.employer.company;
-  for (let i = 0; i < 5; i++) aiJobs.push({ _id: oid(), company: promoCo._id, aiWrittenAt: new Date() });
-  const promoFull = await gen('employer', { field: 'perks', job: JOB });
-  assert.equal(promoFull.status, 403);
-  assert.match(promoFull.body.error, /promo plan .*5 job posts.*paid plan/);
-  // A job that already used AI can use it again.
-  assert.equal((await gen('half', { field: 'perks', job: JOB, jobId: String(fifth._id) })).status, 200);
+  assert.equal(full.body.details.needsUpgrade, true);
+  assert.match(full.body.error, /All 3 job posts .*Buy more job posts/);
+  assert.equal(asked.length, n, 'no AI call when all posts are used');
+  // A job already posted can use AI again (editing).
+  assert.equal((await gen('half', { field: 'perks', job: JOB, jobId: String(third._id) })).status, 200);
+
+  people.ended = user('employer', company({ plan: 'half', price: 499, endsAt: new Date(Date.now() - DAY) }));
+  tokens.ended = require('../src/middleware/auth').signToken(people.ended);
+  assert.deepEqual(await access('ended'), { allowed: false, limit: 0, used: 0, reason: 'plan' });
 });

@@ -264,7 +264,7 @@ const jobSchema = new Schema(
     alertsFrom: Date,
     alertsEarlyAt: Date,
     alertsLateAt: Date,
-    aiWrittenAt: Date, // first save that used AI writing on the job form; counts toward the company plan's AI job limit
+    aiWrittenAt: Date, // first save that used AI writing on the job form
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'closed'], default: 'pending' },
     pausedByAdmin: Boolean, // closed because the super admin made the company inactive; reopened when it is active again

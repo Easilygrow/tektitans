@@ -150,10 +150,10 @@ router.get('/jobs', ah(async (req, res) => {
   res.json({ items: jobs.map((j) => ({ ...j.toObject(), applicants: m.get(String(j._id)) || 0 })) });
 }));
 
-// The form says it used AI writing: the job counts toward the plan's AI job limit (once, from the first such save).
+// The form says it used AI writing: noted on the job (once, from the first such save).
 async function aiWrittenOf(req, job) {
   if (!req.body || req.body.aiWritten !== true || (job && job.aiWrittenAt)) return {};
-  const { allowed } = await jobAiAccess(req.user);
+  const { allowed } = await jobAiAccess(req.user, job && job._id);
   return allowed ? { aiWrittenAt: new Date() } : {};
 }
 
