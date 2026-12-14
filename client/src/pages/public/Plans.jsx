@@ -64,9 +64,10 @@ function PlanCountdown({ sub }) {
 
 const PLAN_ICON = { trial: 'zap', half: 'clock', year: 'rocket' };
 
-// What each plan really gives (see server/src/utils/plans.js: isPremium, jobAiLimit). Keep the two in step.
-// Candidates: every plan can apply, take skill tests and track applications; AI Resume Builder and ATS Checker
-// are for paid plans only (not the free trial). 6 months and 1 year differ only in length and price.
+// What each plan really gives (see server/src/utils/plans.js: isPremium, resumeAiMonthly, isTopCandidate, jobAiLimit).
+// Keep the two in step. Candidates: every plan can apply, take skill tests and track applications. AI Resume Builder +
+// ATS Checker: not on the trial, 10 runs a month on 6 months, unlimited on 1 year. 1 year also gets the "Top candidate"
+// badge (shown first in company search) and new-job alerts 24 hours before others.
 // Companies: AI job writing is locked on the trial, 5 job posts on 6 months, 15 on 1 year.
 const BASE = {
   candidate: ['Apply to jobs from verified companies', 'Unlimited skill tests and verified scores', 'Application tracking and status alerts'],
@@ -75,8 +76,8 @@ const BASE = {
 const PLAN_FEATURES = {
   candidate: {
     trial: [...BASE.candidate, { text: 'AI Resume Builder and ATS Checker', off: true }],
-    half: [...BASE.candidate, 'AI Resume Builder and ATS Checker', 'Full access for 6 months'],
-    year: [...BASE.candidate, 'AI Resume Builder and ATS Checker', 'Full access for 12 months, lowest price per month']
+    half: [...BASE.candidate, 'AI Resume Builder and ATS Checker: 10 runs a month', { text: 'Top candidate badge and early job alerts', off: true }],
+    year: [...BASE.candidate, 'Unlimited AI Resume Builder and ATS Checker', '"Top candidate" badge: shown first to companies', 'New job alerts 24 hours before others']
   },
   employer: {
     trial: [...BASE.employer, { text: 'AI job writing', off: true }],

@@ -14,7 +14,7 @@ const { guard, employerRules } = require('../utils/access');
 const { sendApplicantMessage } = require('../utils/message');
 const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
-const { subscriptionOf, unlocksJobTest, isActive } = require('../utils/plans');
+const { subscriptionOf, unlocksJobTest, isActive, isTopCandidate } = require('../utils/plans');
 const { questionScope } = require('../utils/questions');
 const { jobAiAccess } = require('./jobAi');
 
@@ -330,7 +330,13 @@ router.get('/candidates', ah(async (req, res) => {
     filter.skillScores = { $elemMatch: { skill: new RegExp(`^${escapeRegex(req.query.skill)}$`, 'i'), score: { $gte: Number(req.query.minScore) || 0 } } };
     delete filter['skillScores.0'];
   }
-  const items = await User.find(filter).select('name city degree college graduationYear skills skillScores projectLink').limit(100).sort({ updatedAt: -1 });
+  // 1 year plan candidates come first, with a "Top candidate" badge (isTopCandidate). The rest follow, newest first.
+  const pick = 'name city degree college graduationYear skills skillScores projectLink';
+  const top = (await User.find({ ...filter, 'subscription.price': { $gt: 0 }, 'subscription.endsAt': { $gt: new Date() } }).select(`${pick} subscription`).limit(100).sort({ updatedAt: -1 }).lean())
+    .filter((u) => isTopCandidate(u.subscription));
+  const topIds = top.map((u) => u._id);
+  const rest = await User.find({ ...filter, _id: { $nin: topIds } }).select(pick).limit(100 - top.length).sort({ updatedAt: -1 }).lean();
+  const items = [...top.map(({ subscription, ...u }) => ({ ...u, topCandidate: true })), ...rest];
   res.json({ items });
 }));
 

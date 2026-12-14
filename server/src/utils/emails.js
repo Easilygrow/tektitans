@@ -326,4 +326,42 @@ ${site}`;
   return { subject, text, html };
 }
 
-module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
+// New job alert: a job that matches the candidate's skills went live. early: sent to 1 year plan candidates 24 hours first.
+function jobAlertEmail({ name, job, company, location, skills, link, early }) {
+  const subject = `New job for you: ${job} at ${company} | ${BRAND}`;
+  const site = siteUrl();
+  const rows = [['Job', job], ['Company', company], ['Location', location], ['Skills', (skills || []).join(', ')]].filter(([, v]) => v);
+  const earlyLine = early ? 'As a 1 year plan member, you get this alert 24 hours before other candidates.' : '';
+  const text = `Hi ${name},
+
+A new job that matches your skills is live on ${BRAND}.
+
+${rows.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+${earlyLine ? `\n${earlyLine}\n` : ''}
+See the job and apply: ${link}
+
+You can turn off job alert emails from your dashboard.
+
+Best regards,
+Team ${BRAND}
+${site}`;
+  const html = layout({
+    preheader: `${job} at ${company} matches your skills.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(`A new job that matches your skills is live on ${BRAND}.`)}
+      ${early ? `<p style="margin:0 0 16px;"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:${C.accentSoft};color:${C.accent};font-size:13px;font-weight:700;">Early access: 24 hours before others</span></p>` : ''}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border:1px solid ${C.line};border-radius:10px;border-collapse:separate;">
+        ${rows.map(([k, v], i) => `<tr>
+          <td style="padding:10px 16px;font-size:14px;color:${C.muted};width:32%;${i ? `border-top:1px solid ${C.line};` : ''}">${k}</td>
+          <td style="padding:10px 16px;font-size:14px;color:${C.ink};font-weight:600;${i ? `border-top:1px solid ${C.line};` : ''}">${esc(v)}</td></tr>`).join('')}
+      </table>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
+        <td style="border-radius:10px;background:${C.accent};">
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">See the job</a>
+        </td></tr></table>
+      ${muted('You can turn off job alert emails from your dashboard.')}`
+  });
+  return { subject, text, html };
+}
+
+module.exports = { jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };

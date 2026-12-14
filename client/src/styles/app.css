@@ -2022,3 +2022,7 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .form-grid--skills { grid-template-columns: 1fr 1fr; align-items: start; }
 @media (max-width: 720px) { .form-grid--skills { grid-template-columns: 1fr; } }
 .ai-gen.is-locked { background: var(--surface-subtle); color: var(--ink-muted, var(--line-strong)); border-color: var(--line); }
+
+/* Candidate search: 1 year plan candidates ("Top candidate") */
+.cs-top { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
+.cs-top__badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; width: fit-content; }
