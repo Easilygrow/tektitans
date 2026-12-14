@@ -114,7 +114,7 @@ export default function Employers() {
         <CompareTable />
       </Section>
 
-      <Section eyebrow="Plans" title="Start free, then pick a plan" lead="One plan covers your whole company: all jobs, all team members, all applicants." id="pricing">
+      <Section eyebrow="Plans" title="Start free, then pick a plan" lead="One plan covers your whole company: all team members and all applicants. Need more job posts? Buy them any time." id="pricing">
         <div className="pw-grid pw-grid--3 pw-pricing-grid">
           {(plans.data?.items || []).map((p) => {
             const feat = p.key === 'year';

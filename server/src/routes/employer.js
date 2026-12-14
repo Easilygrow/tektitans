@@ -15,6 +15,8 @@ const { sendApplicantMessage } = require('../utils/message');
 const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
 const { subscriptionOf, unlocksJobTest, isActive, isTopCandidate } = require('../utils/plans');
+const { jobQuota, extraJobPrice, MAX_EXTRA_PER_ORDER } = require('../utils/jobQuota');
+const razorpay = require('../utils/razorpay');
 const { questionScope } = require('../utils/questions');
 const { jobAiAccess } = require('./jobAi');
 
@@ -148,16 +150,18 @@ router.get('/jobs', ah(async (req, res) => {
   res.json({ items: jobs.map((j) => ({ ...j.toObject(), applicants: m.get(String(j._id)) || 0 })) });
 }));
 
-// The form says it used AI writing: the job counts toward the plan's AI job limit (once, from the first such save).
+// The form says it used AI writing: noted on the job (once, from the first such save).
 async function aiWrittenOf(req, job) {
   if (!req.body || req.body.aiWritten !== true || (job && job.aiWrittenAt)) return {};
-  const { allowed } = await jobAiAccess(req.user);
+  const { allowed } = await jobAiAccess(req.user, job && job._id);
   return allowed ? { aiWrittenAt: new Date() } : {};
 }
 
 router.post('/jobs', ah(async (req, res) => {
   await myCompany(req);
   if (!isActive(await subscriptionOf(req.user))) throw new HttpError(403, 'Choose a plan for your company to post jobs', { needsPlan: true });
+  const quota = await jobQuota(req.user);
+  if (quota.left <= 0) throw new HttpError(403, `Your plan includes ${quota.limit} job ${quota.limit === 1 ? 'post' : 'posts'} and all are used. Buy more job posts or upgrade your plan.`, { needsJobPosts: true, quota });
   const data = readJobBody(req.body, await jobOpts(req));
   requireJobBasics(data);
   await checkJobTest(data, questionScope(req.user));
@@ -169,18 +173,21 @@ router.post('/jobs', ah(async (req, res) => {
   res.status(201).json({ job });
 }));
 
+// GET /api/employer/job-quota — job posts in the current plan period: plan's own + bought, used and left.
+router.get('/job-quota', ah(async (req, res) => res.json({ ...(await jobQuota(req.user)), price: extraJobPrice(), maxPerOrder: MAX_EXTRA_PER_ORDER, payments: razorpay.paymentsEnabled() })));
+
 router.get('/jobs/:id', ah(async (req, res) => res.json({ job: await myJob(req, req.params.id) })));
 
 router.put('/jobs/:id', ah(async (req, res) => {
   const job = await myJob(req, req.params.id);
-  if (job.status === 'closed') throw new HttpError(400, 'Reopen is not supported: post a new job instead');
+  const wasInactive = job.status === 'closed'; // an inactive job can be edited; it stays inactive
   const data = readJobBody(req.body, await jobOpts(req));
   await checkJobTest(data, questionScope(req.user));
   if (data.aiTest) { const next = nextAiTest(data.aiTest, job.aiTest); if (next) data.aiTest = next; else delete data.aiTest; }
   Object.assign(job, data, await aiWrittenOf(req, job));
   // Edits stay live unless the spam check flags them; rejected jobs go back to admin review.
   job.spamFlag = spamCheck(job);
-  job.status = job.spamFlag || job.status === 'rejected' ? 'pending' : 'approved';
+  job.status = wasInactive ? 'closed' : job.spamFlag || job.status === 'rejected' ? 'pending' : 'approved';
   job.reviewNote = undefined;
   await job.save();
   if (job.aiTest && job.aiTest.status === 'preparing') prepareJobTest(job._id).catch(() => {});
@@ -194,12 +201,8 @@ router.post('/jobs/:id/close', ah(async (req, res) => {
   res.json({ job });
 }));
 
-router.delete('/jobs/:id', ah(async (req, res) => {
-  const job = await myJob(req, req.params.id);
-  if (await Application.exists({ job: job._id })) throw new HttpError(400, 'This job has applicants. Close it instead of deleting.');
-  await job.deleteOne();
-  res.json({ ok: true });
-}));
+// Jobs cannot be deleted once posted (they count toward the plan's job posts): make them inactive instead.
+router.delete('/jobs/:id', ah(async () => { throw new HttpError(400, 'Posted jobs cannot be deleted. Make the job inactive instead.'); }));
 
 // ---------- applicants ----------
 async function applicantQuery(req, job) {

@@ -44,15 +44,14 @@ const unlocksJobTest = (sub) => isActive(sub);
 // Premium AI tools (AI Resume Builder + ATS Checker): a running paid plan or a promo code plan. The free trial does not count.
 const isPremium = (sub, now = new Date()) => isActive(sub, now) && (sub.plan === 'promo' || Number(sub.price) > 0);
 
-// AI writing on the post-a-job form: how many job posts per plan period may use it. Infinity: unlimited. 0: locked.
-// Free trial: none. 6 months: 5 jobs. 1 year: 15 jobs. Promo code plan: unlimited (product decision, 2026-12-14).
-function jobAiLimit(sub, now = new Date()) {
+// Job posts a company may make per plan period (person's decision, 2026-12-14): free trial and promo code plan 1,
+// 6 months 3, 1 year 10. More can be bought (Company.extraJobs). AI job writing works on every allowed post. 0: no plan.
+function jobPostLimit(sub, now = new Date()) {
   if (!isActive(sub, now)) return 0;
-  if (sub.plan === 'promo') return Infinity;
-  if (sub.plan === 'year') return 15;
-  if (sub.plan === 'half') return 5;
-  if (sub.plan === 'trial' || !(Number(sub.price) > 0)) return 0;
-  return Number(sub.days) >= 300 ? 15 : 5; // another paid plan the super admin made
+  if (sub.plan === 'year') return 10;
+  if (sub.plan === 'half') return 3;
+  if (sub.plan === 'trial' || sub.plan === 'promo' || !(Number(sub.price) > 0)) return 1;
+  return Number(sub.days) >= 300 ? 10 : 3; // another paid plan the super admin made
 }
 
 // The 1 year plan's candidate extras (product decision, 2026-12-14): "Top candidate" badge and first place in company
@@ -71,4 +70,4 @@ function resumeAiMonthly(sub, now = new Date()) {
 // "90 days" -> "3 months", for plan names.
 const lengthText = (days) => (days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`);
 
-module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobAiLimit, isTopCandidate, resumeAiMonthly, lengthText };
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobPostLimit, isTopCandidate, resumeAiMonthly, lengthText };

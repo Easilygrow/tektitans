@@ -193,7 +193,9 @@ const companySchema = new Schema(
     // Super admin controls: an inactive company cannot log in and its jobs are taken down;
     // paymentDue ends a free trial or promo plan and makes the company buy a paid plan.
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-    paymentDue: Boolean
+    paymentDue: Boolean,
+    // Extra job posts bought on top of the plan's own. They count in the plan period they were bought in.
+    extraJobs: [{ _id: false, count: Number, price: Number, paidAt: Date, orderId: String, paymentId: String }]
   },
   { timestamps: true }
 );
@@ -262,7 +264,7 @@ const jobSchema = new Schema(
     alertsFrom: Date,
     alertsEarlyAt: Date,
     alertsLateAt: Date,
-    aiWrittenAt: Date, // first save that used AI writing on the job form; counts toward the company plan's AI job limit
+    aiWrittenAt: Date, // first save that used AI writing on the job form
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'closed'], default: 'pending' },
     pausedByAdmin: Boolean, // closed because the super admin made the company inactive; reopened when it is active again
@@ -455,7 +457,9 @@ const paymentOrderSchema = new Schema(
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     company: { type: Schema.Types.ObjectId, ref: 'Company' },
     audience: { type: String, enum: ['candidate', 'employer'], required: true },
+    kind: { type: String, enum: ['plan', 'jobs'], default: 'plan' }, // jobs: extra job posts for a company
     plan: String, name: String, days: Number,
+    count: Number, // kind 'jobs': how many job posts
     amount: Number, // ₹ (Razorpay gets paise)
     status: { type: String, enum: ['created', 'paid'], default: 'created' },
     paymentId: String,

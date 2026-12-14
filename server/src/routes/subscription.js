@@ -6,6 +6,7 @@ const razorpay = require('../utils/razorpay');
 const { ah, HttpError } = require('../utils/http');
 const { requireAuth } = require('../middleware/auth');
 const { listPlans, shape, subscriptionOf, isActive, lengthText } = require('../utils/plans');
+const { jobQuota, extraJobPrice, MAX_EXTRA_PER_ORDER } = require('../utils/jobQuota');
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -84,6 +85,27 @@ router.post('/order', requireAuth, ah(async (req, res) => {
   res.json({ orderId: order.id, amount: order.amount, currency: order.currency || 'INR', keyId: razorpay.keyId(), plan: plan.name, testMode: razorpay.testMode(), prefill: { name: u.name, email: u.email, contact: u.phone || '' } });
 }));
 
+// POST /api/subscription/jobs-order { count } — a company buys extra job posts for its current plan period.
+router.post('/jobs-order', requireAuth, ah(async (req, res) => {
+  if (!razorpay.paymentsEnabled()) throw new HttpError(503, 'Online payment is not available right now');
+  const u = req.user;
+  if (u.role !== 'employer' || !u.company) throw new HttpError(403, 'Extra job posts are for companies');
+  if (!isActive(await subscriptionOf(u))) throw new HttpError(400, 'Choose a plan first. Extra job posts are added to a running plan.', { needsPlan: true });
+  const count = Math.floor(Number((req.body || {}).count));
+  if (!(count >= 1 && count <= MAX_EXTRA_PER_ORDER)) throw new HttpError(400, `Choose 1 to ${MAX_EXTRA_PER_ORDER} job posts`);
+  const price = extraJobPrice() * count;
+  const label = `${count} extra job ${count === 1 ? 'post' : 'posts'}`;
+  let order;
+  try {
+    order = await razorpay.createOrder({ amount: Math.round(price * 100), receipt: `tt_${Date.now().toString(36)}`, notes: { kind: 'jobs', count: String(count), audience: u.role, user: String(u._id) } });
+  } catch (e) {
+    console.error('[razorpay] order failed:', e.message, e.cause ? e.cause.code || e.cause.message : '');
+    throw new HttpError(502, `Could not start the payment: ${String(e.name === 'TimeoutError' ? 'payment server did not answer' : e.message).slice(0, 120)}. Please try again in a minute.`);
+  }
+  await PaymentOrder.create({ orderId: order.id, user: u._id, company: u.company, audience: u.role, kind: 'jobs', count, name: label, amount: price });
+  res.json({ orderId: order.id, amount: order.amount, currency: order.currency || 'INR', keyId: razorpay.keyId(), plan: label, testMode: razorpay.testMode(), prefill: { name: u.name, email: u.email, contact: u.phone || '' } });
+}));
+
 // POST /api/subscription/verify { razorpay_order_id, razorpay_payment_id, razorpay_signature }
 // The checkout's answer. The signature proves Razorpay took the payment for our order; then the plan starts.
 router.post('/verify', requireAuth, ah(async (req, res) => {
@@ -97,6 +119,10 @@ router.post('/verify', requireAuth, ah(async (req, res) => {
   // Mark paid first (only once), so a double click cannot start the plan twice.
   const claimed = await PaymentOrder.findOneAndUpdate({ _id: order._id, status: 'created' }, { $set: { status: 'paid', paymentId, paidAt: new Date() } });
   if (!claimed) return res.json({ subscription: await subscriptionOf(u), already: true });
+  if (order.kind === 'jobs') {
+    await Company.updateOne({ _id: order.company }, { $push: { extraJobs: { count: order.count, price: order.amount, paidAt: new Date(), orderId, paymentId } } });
+    return res.json({ extraJobs: order.count, quota: await jobQuota(u) });
+  }
   const sub = await activate(u, { key: order.plan, name: order.name, days: order.days, price: order.amount, payment: 'paid', paymentRef: paymentId });
   res.json({ subscription: sub });
 }));

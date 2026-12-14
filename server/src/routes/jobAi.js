@@ -8,25 +8,22 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { guard } = require('../utils/access');
 const { askJson } = require('../utils/ai');
 const { Job } = require('../models');
-const { subscriptionOf, jobAiLimit } = require('../utils/plans');
+const { jobQuota } = require('../utils/jobQuota');
 
-// Who may use AI writing. The super admin always; a company by its plan: free trial none, 6 months 5 job posts,
-// 1 year 15, promo code plan unlimited, counted from the plan's start. A job that already used AI can always use it again.
-// limit null: unlimited. reason: 'plan' (plan does not include it) or 'limit' (all its AI jobs are used).
+// Who may use AI writing (person's decision, 2026-12-14): the super admin always; a company on every job post its plan
+// allows (the plan's own posts plus bought ones, see utils/jobQuota.js). A job already posted can always use it.
+// limit null: unlimited. reason: 'plan' (no running plan) or 'limit' (all job posts are used).
 async function jobAiAccess(user, jobId) {
   if (user.role === 'superadmin') return { allowed: true, limit: null, used: 0 };
-  const sub = await subscriptionOf(user);
-  const limit = jobAiLimit(sub);
-  if (limit === Infinity) return { allowed: true, limit: null, used: 0 };
-  if (!limit) return { allowed: false, limit: 0, used: 0, reason: 'plan' };
-  const since = sub.startedAt ? new Date(sub.startedAt) : new Date(0);
-  const used = await Job.countDocuments({ company: user.company._id || user.company, aiWrittenAt: { $gte: since } });
-  if (jobId && mongoose.isValidObjectId(jobId) && await Job.exists({ _id: jobId, company: user.company._id || user.company, aiWrittenAt: { $gte: since } })) return { allowed: true, limit, used };
-  return used < limit ? { allowed: true, limit, used } : { allowed: false, limit, used, reason: 'limit' };
+  const q = await jobQuota(user);
+  if (!q.active) return { allowed: false, limit: 0, used: 0, reason: 'plan' };
+  const base = { limit: q.limit, used: q.used };
+  if (jobId && mongoose.isValidObjectId(jobId) && await Job.exists({ _id: jobId, company: user.company._id || user.company })) return { allowed: true, ...base };
+  return q.left > 0 ? { allowed: true, ...base } : { allowed: false, ...base, reason: 'limit' };
 }
 const LOCKED = {
-  plan: 'AI writing is for 6 months, 1 year and promo code plans. Upgrade your plan to use it.',
-  limit: (n) => `Your plan includes AI writing on ${n} job posts, and all are used. Upgrade your plan for more.`
+  plan: 'Choose a plan for your company to use AI writing.',
+  limit: (n) => `All ${n} job ${n === 1 ? 'post' : 'posts'} on your plan are used. Buy more job posts or upgrade your plan to write a new job with AI.`
 };
 
 router.use(requireAuth, requireRole('employer', 'superadmin'));

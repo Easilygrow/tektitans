@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import BuyJobPosts from '../../components/BuyJobPosts';
 import { api } from '../../api/client';
 import { useApi } from '../../api/hooks';
 import JobCard from '../../components/JobCard';
@@ -64,6 +65,8 @@ export default function JobForm({ admin = false }) {
   const [aiBusy, setAiBusy] = useState(null);
   const [eligOther, setEligOther] = useState(false);
   // AI writing depends on the company plan (the super admin can always use it). aiUsed: this form used it, so the job counts.
+  const quota = useApi(admin || id ? null : '/employer/job-quota'); // new job: are job posts left on the plan?
+  const noPosts = !!(quota.data?.active && !quota.data.left);
   const aiAccess = useApi(admin ? null : `/job-ai/access${id ? `?job=${id}` : ''}`);
   const [aiUsed, setAiUsed] = useState(false);
 
@@ -114,7 +117,7 @@ export default function JobForm({ admin = false }) {
   // AI writes one field from the details above it. The employer can edit the text, or press again for a new version.
   const aiLocked = !admin && aiAccess.data && !aiAccess.data.allowed;
   async function aiWrite(field) {
-    if (aiLocked) { toast(aiAccess.data.reason === 'limit' ? `Your plan includes AI writing on ${aiAccess.data.limit} job posts, and all are used. Upgrade your plan for more.` : 'AI writing is for 6 months, 1 year and promo code plans. Upgrade your plan to use it.', 'error'); return; }
+    if (aiLocked) { toast(aiAccess.data.reason === 'limit' ? `All ${aiAccess.data.limit} job posts on your plan are used. Buy more job posts or upgrade your plan to write a new job with AI.` : 'Choose a plan for your company to use AI writing.', 'error'); return; }
     if (!f.title.trim()) { toast('Enter the job title first, then AI can write this', 'error'); document.getElementById('j-title')?.focus(); return; }
     setAiBusy(field);
     try {
@@ -187,6 +190,8 @@ export default function JobForm({ admin = false }) {
     <>
       <div className="page-head"><div><h1 className="pw-h2">{id ? 'Edit job' : 'Post a job'}</h1><p className="pw-support">{admin ? 'Posted as TekTitans. The job goes live straight away, without review.' : 'Jobs go live as soon as you post them.'}</p></div></div>
       <ErrorBox error={error} />
+      {noPosts && <div className="callout callout--danger job-quota"><span><strong>All {quota.data.limit} job {quota.data.limit === 1 ? 'post' : 'posts'} on your plan are used.</strong> Buy more job posts or upgrade your plan to post this job. Posted jobs cannot be deleted; make old ones inactive from Jobs.</span><span className="pw-actions"><BuyJobPosts quota={quota.data} onDone={() => quota.reload()} /><Link className="pw-btn pw-btn--secondary pw-btn--sm" to="/plans">Upgrade plan</Link></span></div>}
+      {quota.data?.active && !noPosts && <p className="pw-support" style={{ fontSize: 14 }}>Job posts: {quota.data.used} of {quota.data.limit} used on your plan. A posted job cannot be deleted, only made inactive.</p>}
       <form className="two-col" onSubmit={submit}>
         <div className="main-col">
           <section className="pw-card stack-6">
@@ -235,9 +240,8 @@ export default function JobForm({ admin = false }) {
               <div className="field"><label htmlFor="j-dl">Apply by</label><input id="j-dl" className="input" type="date" value={f.deadline} onChange={set('deadline')} min={new Date().toISOString().slice(0, 10)} /></div>
             </div>
             <div className="field"><div className="row-between"><label htmlFor="j-desc">Description</label>{aiBtn('description')}</div><textarea id="j-desc" className="textarea" required value={f.description} onChange={set('description')} style={{ minHeight: 180 }} />
-              {!admin && aiAccess.data && (aiAccess.data.limit === null ? null : aiAccess.data.allowed
-                ? <span className="hint">AI writing: {aiAccess.data.used} of {aiAccess.data.limit} job posts used on your plan.</span>
-                : <span className="hint">{aiAccess.data.reason === 'limit' ? `AI writing: all ${aiAccess.data.limit} job posts on your plan are used.` : 'AI writing is for 6 months, 1 year and promo code plans.'} <Link to="/plans">Upgrade plan</Link></span>)}
+              {!admin && aiAccess.data && !aiAccess.data.allowed && (
+                <span className="hint">{aiAccess.data.reason === 'limit' ? 'AI writing works on every job post your plan allows, and all are used.' : 'Choose a plan to use AI writing.'} <Link to="/plans">Upgrade plan</Link></span>)}
             </div>
           </section>
 
@@ -340,7 +344,7 @@ export default function JobForm({ admin = false }) {
             )}
           </section>
 
-          <div className="pw-actions"><button className="pw-btn pw-btn--primary pw-btn--lg" disabled={busy}>{busy ? 'Saving…' : id ? 'Save changes' : 'Post job'}</button><button type="button" className="pw-btn pw-btn--ghost pw-btn--lg" onClick={() => nav(-1)}>Cancel</button></div>
+          <div className="pw-actions"><button className="pw-btn pw-btn--primary pw-btn--lg" disabled={busy || noPosts}>{busy ? 'Saving…' : id ? 'Save changes' : 'Post job'}</button><button type="button" className="pw-btn pw-btn--ghost pw-btn--lg" onClick={() => nav(-1)}>Cancel</button></div>
         </div>
         <aside className="side-col" style={{ position: 'sticky', top: 24 }}>
           <p className="pw-label">Live preview</p>
