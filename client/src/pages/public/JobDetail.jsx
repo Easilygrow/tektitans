@@ -197,7 +197,7 @@ export default function JobDetail() {
     ['Type', EMPLOYMENT[job.employmentType] || 'Full-time'],
     ['Experience', expRange(job)],
     ['Salary', ctcRange(job)],
-    job.joining && ['Joining', job.joining],
+    job.joining && ['Joining', joiningText(job.joining)],
     job.deadline && ['Apply by', date(job.deadline)],
     ['Openings', job.openings],
     ['Apply via', job.applyMode === 'external' ? 'Company website' : job.applyMode === 'test' ? 'Skill test + apply' : 'Direct apply']

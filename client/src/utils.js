@@ -1,6 +1,10 @@
 export const lpa = (n) => (n || n === 0 ? `₹${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)} LPA` : '');
 export const ctcRange = (j) => (j.ctcMin || j.ctcMax ? (j.ctcMin && j.ctcMax && j.ctcMin !== j.ctcMax ? `${lpa(j.ctcMin).replace(' LPA', '')}–${lpa(j.ctcMax)}` : lpa(j.ctcMax || j.ctcMin)) : 'CTC not disclosed');
 export const expRange = (j) => (j.experienceMax === 0 ? 'Fresher' : `${j.experienceMin ?? 0}–${j.experienceMax ?? 2} yrs`);
+// Joining time: the form takes a number of days. Saved as "15 days" (0: "Immediate"); older jobs may hold any text.
+export const joiningText = (v) => { const t = String(v ?? '').trim(); return /^\d+$/.test(t) ? (Number(t) === 0 ? 'Immediate' : `${Number(t)} ${Number(t) === 1 ? 'day' : 'days'}`) : t; };
+// The number of days in a saved joining text, for the form ('' when there is none).
+export const joiningDays = (v) => { const t = String(v ?? '').trim(); if (/^immediate(ly)?$/i.test(t)) return '0'; const m = t.match(/^(?:within\s+)?(\d+)(?:\s*days?)?$/i); return m ? m[1] : ''; };
 export const modeLabel = { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' };
 export const date = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 export const dateTime = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—');
