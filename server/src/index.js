@@ -2,6 +2,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const { createApp } = require('./app');
 const { User } = require('./models');
+const { startJobAlerts } = require('./utils/jobAlerts');
 
 // The first super admin account is the main one (manages roles). Set once if no account has it yet.
 async function ensureOwner() {
@@ -21,5 +22,6 @@ mongoose
   .then(async () => {
     await ensureOwner().catch((e) => console.error('Could not set the main super admin:', e.message));
     createApp().listen(port, () => console.log(`API running on http://localhost:${port}`));
+    startJobAlerts(); // new-job alert emails, every 10 minutes
   })
   .catch((err) => { console.error('MongoDB connection failed:', err.message); process.exit(1); });

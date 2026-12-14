@@ -227,7 +227,7 @@ export default function ResumeAi() {
                 )}
               </div>
             )}
-            <p className="pw-support" style={{ fontSize: 14 }}>Used {data.usedToday} of {data.perDay} AI runs in the last 24 hours. Your plan: {data.access.plan}{data.access.endsAt ? `, until ${date(data.access.endsAt)}` : ''}.</p>
+            <p className="pw-support" style={{ fontSize: 14 }}>{data.perMonth ? `Used ${data.usedMonth} of ${data.perMonth} AI runs this month (last 30 days). ` : ''}Used {data.usedToday} of {data.perDay} in the last 24 hours. Your plan: {data.access.plan}{data.access.endsAt ? `, until ${date(data.access.endsAt)}` : ''}.</p>
           </>
         ))}
       </div>

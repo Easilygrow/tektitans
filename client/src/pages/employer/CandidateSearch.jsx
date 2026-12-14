@@ -25,7 +25,8 @@ export default function CandidateSearch() {
       {loading && !data ? <Spinner /> : !data?.items.length ? <div className="pw-card"><Empty title="No candidates match" text="Lower the minimum score or try another skill." /></div> : (
         <div className="pw-grid pw-grid--3">
           {paged.items.map((c) => (
-            <article key={c._id} className="pw-card">
+            <article key={c._id} className={`pw-card${c.topCandidate ? ' cs-top' : ''}`}>
+              {c.topCandidate && <span className="cs-top__badge"><Icon name="star" size={13} />Top candidate</span>}
               <h2 className="pw-h4" style={{ fontSize: 19 }}>{c.name}</h2>
               <p className="pw-support">{[c.degree, c.college, c.graduationYear, c.city].filter(Boolean).join(' · ') || 'Profile in progress'}</p>
               <div className="stack-2">{c.skillScores.map((s) => (
