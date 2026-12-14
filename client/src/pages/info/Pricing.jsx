@@ -7,12 +7,9 @@ import { useApi } from '../../api/hooks';
 import { useAuth } from '../../api/auth';
 import { planLength, rupees } from '../../utils';
 import { FOUNDING_OFFER } from '../../data/business';
+import { planFeatures } from '../../data/planFeatures';
 import { PageBanner, CtaBanner } from '../../components/SiteBanner';
 
-const FEATURES = {
-  candidate: ['Unlimited skill tests and verified scores', 'Apply to jobs from verified companies', 'Job tests for the roles you apply to', 'Application tracking and status alerts'],
-  employer: ['Unlimited job posts', 'Job tests with your own questions', 'Applicant tracking, messages and CSV export', 'Search pre-assessed candidates', 'Invite your hiring team']
-};
 const FAQ = [
   ['Do plans renew automatically?', 'No. Every plan runs for the period shown and then stops. Nothing is charged unless you choose a new plan.'],
   ['Is there a free trial?', 'Yes. Every new candidate and company can start with a free trial. No payment details are needed.'],
@@ -49,7 +46,7 @@ export default function Pricing() {
                   <article key={p.key} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
                     <div className="pw-plan__head"><div className="pw-plan__title-row"><h2 className="pw-h4">{p.name}</h2>{feat && <span className="pw-badge">Best value</span>}</div>{p.description && <p className="pw-support">{p.description}</p>}</div>
                     <div className="pw-plan__price"><span className="pw-price">{rupees(priceOf(p))}</span><span className="pw-support">for {planLength(p.days)}</span></div>
-                    <ul className="pw-plan__features">{FEATURES[who].map((t) => <li key={t}><Icon name="check" />{t}</li>)}</ul>
+                    <ul className="pw-plan__features">{planFeatures(who, p, priceOf(p)).map(({ text: t, off }) => <li key={t} className={off ? 'sp-plan__off' : undefined}><Icon name={off ? 'close' : 'check'} />{t}{off && <span className="sr-only"> (not included)</span>}</li>)}</ul>
                     <div className="pw-plan__cta"><Link className={`pw-btn ${feat ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} to={user ? '/plans' : signup}>{priceOf(p) ? `Choose ${planLength(p.days)}` : 'Start free trial'}</Link></div>
                   </article>
                 );

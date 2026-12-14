@@ -69,7 +69,7 @@ const HOME_DESC = 'Practise free skill tests, earn a verified score and get hire
 // and with HOME_DESC/FAQS in server/src/routes/prerender.js.
 const FAQS = [
   ['What is TekTitans?', 'TekTitans is a job and skill-test platform for everyone in India, from freshers to experienced professionals. You practise topic-wise questions, take timed skill tests and apply to jobs with a verified score that employers can see.'],
-  ['Are the skill tests free?', 'Yes. Sign up free and start practising and taking skill tests in Java, JavaScript, Python, SQL and more with the free trial. Longer plans unlock job tests for 6 months or a year.'],
+  ['Are the skill tests free?', 'Yes. Sign up free and start practising and taking skill tests in Java, JavaScript, Python, SQL and more with the free trial. Paid plans add the AI Resume Builder and ATS Checker, and the 1 year plan also gives a Top candidate badge and early job alerts.'],
   ['What is a verified skill score?', 'It is the score you earn in a timed TekTitans skill test. It appears on your profile and applications, so recruiters can shortlist you on what you can actually do, not just your resume.'],
   ['What kind of jobs are listed?', 'Jobs for every experience level, from fresher roles to senior positions, in development, testing, data, sales, marketing and more, from companies hiring across India and remotely.'],
   ['Is TekTitans only for freshers?', 'No. TekTitans is for everyone: freshers with no work experience and experienced professionals. Each job shows the experience it needs, and a strong verified score helps you stand out at any level.'],
