@@ -95,15 +95,15 @@ function ScoreCard({ job, user, onApplied, id }) {
   }
   if (app) {
     // The steps this job's poster chose (Applied first); older jobs use Applied → Shortlisted → Interview → Offer.
-    const { labels, n } = stepTrack(app, job);
+    const { labels, n, rejected } = stepTrack(app, job);
     return (
       <section className="db-card">
         <div className="row-between"><h2 className="jd-side-title">Your application</h2><Status value={app.status} /></div>
-        <ol className={`jd-stages ${labels.length > 4 ? 'jd-stages--many' : ''}`} style={{ '--steps': labels.length }}>
+        <ol className={`jd-stages ${labels.length > 4 ? 'jd-stages--many' : ''} ${rejected ? 'is-rejected' : ''}`} style={{ '--steps': labels.length }}>
           {labels.map((s, i) => {
-            const reached = i < n;
-            const rej = app.status === 'rejected' && i === n - 1;
-            return <li key={s} className={rej ? 'is-rejected' : reached ? 'is-on' : ''}><span />{s}</li>;
+            // is-on: step reached; is-done: the next step is reached too, so the line below this dot is filled.
+            const cls = [i < n && 'is-on', i + 1 < n && 'is-done'].filter(Boolean).join(' ');
+            return <li key={s} className={cls}><span />{s}</li>;
           })}
         </ol>
         <p className="db-muted" style={{ fontSize: 13 }}>Applied {date(app.createdAt)}</p>
