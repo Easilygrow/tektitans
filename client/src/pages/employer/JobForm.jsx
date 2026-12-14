@@ -32,6 +32,9 @@ const APPLY_METHODS = [
 ];
 // The job test is part of every company plan (free trial included).
 const TEST_PLAN_TIP = 'Choose a plan to use the job test';
+// Eligibility is chosen from this list (older jobs keep their free text as an extra option).
+const ELIGIBILITY = ['Any graduate', 'Any post graduate', 'B.Tech / B.E.', 'B.Tech / M.Tech', 'B.Tech / BCA / MCA', 'BCA / MCA', 'BCA', 'MCA', 'M.Tech / M.E.',
+  'B.Sc / M.Sc', 'B.Com / M.Com', 'BBA / MBA', 'MBA / PGDM', 'Diploma', '12th pass', 'Any qualification'];
 const JOINING = ['Immediate', 'Within 15 days', 'Within 30 days', 'Within 60 days'];
 const lines = (a) => (Array.isArray(a) ? a.join('\n') : a || '');
 const toLakh = (v) => (v === '' || v === null || v === undefined ? '' : String(v / 100000));
@@ -59,6 +62,7 @@ export default function JobForm({ admin = false }) {
   }, [meta.data]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(null);
 
   useEffect(() => {
     if (existing.data) {
@@ -99,6 +103,29 @@ export default function JobForm({ admin = false }) {
     setF((p) => ({ ...p, skills: next }));
     closeOthers();
   }
+  // AI writes one field from the details above it. The employer can edit the text, or press again for a new version.
+  async function aiWrite(field) {
+    if (!f.title.trim()) { toast('Enter the job title first, then AI can write this', 'error'); document.getElementById('j-title')?.focus(); return; }
+    setAiBusy(field);
+    try {
+      const job = {
+        title: f.title, skills: f.skills, eligibility: f.eligibility, experienceMin: f.experienceMin, experienceMax: f.experienceMax,
+        employmentType: f.employmentType, workMode: f.workMode, location: f.location, ctcMin: fromLakh(f.ctcMin), ctcMax: fromLakh(f.ctcMax),
+        joining: f.joining, description: f.description, responsibilities: f.responsibilities, requirements: f.requirements, perks: f.perks,
+        companyName: admin ? 'TekTitans' : user?.company?.name
+      };
+      const { text } = await api('/job-ai/generate', { method: 'POST', body: { field, job } });
+      setF((p) => ({ ...p, [field]: text }));
+      toast('AI wrote this. Check it and edit as you need.');
+    } catch (err) { toast(err.message || 'AI could not write this. Try again.', 'error'); } finally { setAiBusy(null); }
+  }
+  const aiBtn = (field) => (
+    <button type="button" className="ai-gen" onClick={() => aiWrite(field)} disabled={!!aiBusy}
+      title="Write with AI, using the details above" aria-label={`Write ${field === 'description' ? 'description' : 'this field'} with AI`}>
+      {aiBusy === field ? <span className="ai-gen__spin" aria-hidden="true" /> : <Icon name="sparkle" size={15} />}
+      <span>{aiBusy === field ? 'Writing…' : f[field]?.trim() ? 'Rewrite with AI' : 'Generate with AI'}</span>
+    </button>
+  );
   const setMin = (i, k, v) => setF({ ...f, minScores: f.minScores.map((m, j) => (j === i ? { ...m, [k]: v } : m)) });
 
   async function submit(e) {
@@ -152,10 +179,20 @@ export default function JobForm({ admin = false }) {
           <section className="pw-card stack-6">
             <h2 className="pw-h4">Job details</h2>
             <div className="field"><label htmlFor="j-title">Job title</label><input id="j-title" className="input" required value={f.title} onChange={set('title')} placeholder="e.g. Java Developer" /></div>
-            <div className="field">
-              <label htmlFor="j-skill">Skills<span className="req" aria-hidden="true">*</span></label>
-              <SkillPicker id="j-skill" value={f.skills} suggestions={skillSuggestions} max={15} onChange={(skills) => setF((p) => ({ ...p, skills }))}
-                onOthers={() => { setOthersOpen(true); setTimeout(() => document.getElementById('j-other')?.focus(), 0); }} />
+            <div className="form-grid form-grid--skills">
+              <div className="field">
+                <label htmlFor="j-skill">Skills<span className="req" aria-hidden="true">*</span></label>
+                <SkillPicker id="j-skill" value={f.skills} suggestions={skillSuggestions} max={15} onChange={(skills) => setF((p) => ({ ...p, skills }))}
+                  onOthers={() => { setOthersOpen(true); setTimeout(() => document.getElementById('j-other')?.focus(), 0); }} />
+              </div>
+              <div className="field">
+                <label htmlFor="j-elig">Eligibility</label>
+                <select id="j-elig" className="select" value={f.eligibility || ''} onChange={set('eligibility')}>
+                  <option value="">Select qualification</option>
+                  {f.eligibility && !ELIGIBILITY.includes(f.eligibility) && <option value={f.eligibility}>{f.eligibility}</option>}
+                  {ELIGIBILITY.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </div>
             </div>
             {othersOpen && (
               <div className="field cp-others">
@@ -181,8 +218,7 @@ export default function JobForm({ admin = false }) {
               <div className="field"><label htmlFor="j-open">Openings</label><input id="j-open" className="input" type="number" min="1" value={f.openings} onChange={set('openings')} /></div>
               <div className="field"><label htmlFor="j-dl">Apply by</label><input id="j-dl" className="input" type="date" value={f.deadline} onChange={set('deadline')} min={new Date().toISOString().slice(0, 10)} /></div>
             </div>
-            <div className="field"><label htmlFor="j-desc">Description</label><textarea id="j-desc" className="textarea" required value={f.description} onChange={set('description')} style={{ minHeight: 180 }} /></div>
-            <div className="field"><label htmlFor="j-elig">Eligibility</label><textarea id="j-elig" className="textarea" style={{ minHeight: 88 }} value={f.eligibility} onChange={set('eligibility')} placeholder="e.g. B.Tech / BCA / MCA, 2025–2026 graduates" /></div>
+            <div className="field"><div className="row-between"><label htmlFor="j-desc">Description</label>{aiBtn('description')}</div><textarea id="j-desc" className="textarea" required value={f.description} onChange={set('description')} style={{ minHeight: 180 }} /></div>
           </section>
 
           <section className="pw-card stack-6">
@@ -196,7 +232,7 @@ export default function JobForm({ admin = false }) {
             </div>
             {LISTS.map(([k, label, ph]) => (
               <div key={k} className="field">
-                <label htmlFor={`j-${k}`}>{label}</label>
+                <div className="row-between"><label htmlFor={`j-${k}`}>{label}</label>{aiBtn(k)}</div>
                 <textarea id={`j-${k}`} className="textarea" style={{ minHeight: 104 }} value={f[k]} onChange={set(k)} placeholder={ph} />
               </div>
             ))}
