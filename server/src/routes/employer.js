@@ -200,6 +200,9 @@ async function applicantQuery(req, job) {
   let apps = await Application.find(filter).sort({ match: -1, createdAt: 1 })
     .populate('candidate', 'name email phone city degree college graduationYear skills skillScores projectLink projects resumeUrl resume experienceYears')
     .populate('jobTest.attempt', 'startedAt submittedAt correct questions');
+  // Older applications saved only the profile match: count the job test score too.
+  for (const a of apps) if (a.jobTest?.score != null && (a.match ?? 0) < a.jobTest.score) a.match = a.jobTest.score;
+  apps.sort((x, y) => (y.match ?? 0) - (x.match ?? 0) || x.createdAt - y.createdAt);
   // Job test marks filter: ?minTest=60
   const minTest = Number(req.query.minTest);
   if (minTest > 0) apps = apps.filter((a) => a.jobTest?.score != null && a.jobTest.score >= minTest);
@@ -262,7 +265,6 @@ async function setStatus(req, ids, status, interviewAt, interviewNote) {
   const found = await Application.find({ _id: { $in: valid }, company: req.user.company });
   const apps = found.filter((a) => a.status !== 'rejected');
   if (found.length && !apps.length) throw new HttpError(400, found.length === 1 ? REJECTED_FINAL : ALL_REJECTED);
-  if (status === 'rejected' && await Job.exists({ _id: { $in: apps.map((x) => x.job) }, rejectStep: false })) throw new HttpError(400, 'Reject is not part of this job’s selection process. Edit the job and tick Reject to use it.');
   for (const a of apps) {
     const changed = a.status !== status || !!a.stage || (status === 'interview' && !!interviewAt);
     if (a.status !== status) a.history.push({ status, by: req.user._id });

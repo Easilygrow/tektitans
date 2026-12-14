@@ -72,3 +72,23 @@ test('candidate: job test waits while preparing, then uses the AI questions', as
   assert.equal(ok.body.attempt.questions[0].text, 'Q?');
   assert.equal(ok.body.attempt.durationSec, 900);
 });
+
+test('apply: AI job test score is saved, counts towards match, and auto-reject works even on jobs saved without Reject ticked', async () => {
+  const app = createApp();
+  const cand = M.User.hydrate({ _id: new mongoose.Types.ObjectId(), name: 'Asha', email: 'a@t.in', role: 'candidate', status: 'active', resume: { name: 'cv.pdf' }, skills: [], skillScores: [], subscription: { plan: 'basic' } });
+  M.User.findById = () => chain(() => cand);
+  const job = M.Job.hydrate({ _id: new mongoose.Types.ObjectId(), company: new mongoose.Types.ObjectId(), title: 'Dev', applyMode: 'test', skills: ['Java'], testCutoff: 60, testAutoReject: true, rejectStep: false, aiTest: { skills: ['Java'], perSkill: 10, key: 'k', status: 'ready', questions: [] } });
+  M.Job.findOne = async () => job;
+  M.TestAttempt.find = async () => [];
+  const attemptId = new mongoose.Types.ObjectId();
+  M.TestAttempt.findOne = () => chain(() => ({ _id: attemptId, score: 40, endReason: 'submitted' }));
+  M.Application.exists = async () => null;
+  M.Application.findById = () => chain(() => null);
+  let saved;
+  M.Application.create = async (doc) => { saved = M.Application.hydrate({ _id: new mongoose.Types.ObjectId(), status: 'applied', ...doc }); saved.save = async () => saved; return saved; };
+  const res = await request(app).post(`/api/jobs/${job._id}/apply`).set('Authorization', `Bearer ${signToken(cand)}`).send({});
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(saved.jobTest.score, 40);
+  assert.equal(saved.match, 40, 'job test score counts towards match');
+  assert.equal(saved.status, 'rejected', 'below the pass mark is auto-rejected');
+});

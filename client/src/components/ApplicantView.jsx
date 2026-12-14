@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api/client';
 import { Icon, Modal, Status, useToast } from './ui';
-import { date } from '../utils';
+import { date, hasJobTest } from '../utils';
 import { ResumeDownload } from './ResumeUpload';
 
 // Mirrors the server: a job's selection steps, or a default pipeline.
@@ -29,7 +29,7 @@ export default function ApplicantView({ app, job, apiBase, locked = false, onClo
   const t = app.jobTest;
   const attempt = t?.attempt && typeof t.attempt === 'object' ? t.attempt : null;
   const cutoff = job.testCutoff ?? 60;
-  const hasTest = (job.testBlocks || []).length > 0 && t?.score != null;
+  const hasTest = hasJobTest(job) && t?.score != null;
   const stepIndex = steps.findIndex((s) => s === stage);
   const isInterview = stepIndex >= 0 && statusForStep(stage, stepIndex, steps) === 'interview';
   const reachedIndex = steps.findIndex((s) => s === current);
@@ -103,12 +103,10 @@ export default function ApplicantView({ app, job, apiBase, locked = false, onClo
               <span className="av-step__num">{reachedIndex >= 0 && i < reachedIndex && current !== 'rejected' ? <Icon name="check" size={14} /> : i + 1}</span><span>{s}</span>
             </label>
           ))}
-          {(job.rejectStep !== false || current === 'rejected') && (
           <label className={`av-step av-step--reject ${stage === 'rejected' ? 'is-active' : ''}`}>
             <input type="radio" name="av-stage" checked={stage === 'rejected'} onChange={() => setStage('rejected')} />
             <span className="av-step__num"><Icon name="close" size={14} /></span><span>Rejected</span>
           </label>
-          )}
         </fieldset>
         {isInterview && (
           <div className="form-grid">

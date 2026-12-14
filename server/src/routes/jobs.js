@@ -174,13 +174,14 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
     job: job._id,
     candidate: req.user._id,
     company: job.company,
-    match: m.match,
+    // A job with its own test: the test score counts towards the match, so a good test result is not shown as 0%.
+    match: jobTest && jobTest.score != null ? Math.max(m.match, jobTest.score) : m.match,
     coverNote: (req.body && req.body.coverNote) || undefined,
     scoresAtApply: req.user.skillScores.map((s) => ({ skill: s.skill, score: s.score })),
     history: [{ status: 'applied', by: req.user._id }]
   });
   // The poster chose to reject applicants below the pass mark automatically.
-  if (jobTest && !jobTest.passed && job.testAutoReject && job.rejectStep !== false) {
+  if (jobTest && !jobTest.passed && job.testAutoReject) {
     app.status = 'rejected';
     app.history.push({ status: 'rejected' });
     await app.save();

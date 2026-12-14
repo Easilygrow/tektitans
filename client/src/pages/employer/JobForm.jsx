@@ -16,7 +16,7 @@ import { isPlanActive, subscriptionOf } from '../../components/Layouts';
 const EMPTY = {
   title: '', description: '', skills: [], location: '', workMode: 'onsite', ctcMin: '', ctcMax: '', experienceMin: 0, experienceMax: 1,
   openings: 1, deadline: '', eligibility: '', hiringProcess: '', screening: 'none', minScores: [], applyMode: 'direct', applyUrl: '', aiTest: emptyAiTest(), testCutoff: 60, testMinutes: 20, testAutoReject: false,
-  employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: DEFAULT_SELECTION, rejectStep: false
+  employmentType: 'full-time', joining: '', responsibilities: '', requirements: '', perks: '', selectionSteps: DEFAULT_SELECTION, rejectStep: true
 };
 // These lists are edited as one-item-per-line text; the server splits them. The selection process is a checkbox list.
 const LISTS = [
@@ -70,7 +70,7 @@ export default function JobForm({ admin = false }) {
         minScores: j.minScores?.length ? j.minScores : [],
         responsibilities: lines(j.responsibilities), requirements: lines(j.requirements), perks: lines(j.perks),
         // Older jobs kept the process as "A → B → C" text.
-        rejectStep: j.rejectStep !== false, // older jobs could always reject
+        rejectStep: true, // Reject is always available
         selectionSteps: j.selectionSteps?.length ? j.selectionSteps : String(j.hiringProcess || '').split(/→|->|,/).map((x) => x.trim()).filter(Boolean),
         screening: j.screening || 'none',
         // Older jobs have no applyMode: a "screening test" meant test before applying.
@@ -202,7 +202,7 @@ export default function JobForm({ admin = false }) {
             ))}
             <fieldset className="sel-steps">
               <legend>Selection process</legend>
-              <span className="hint">Tick the steps of your hiring process. Candidates see these steps on their application, and you move them through these steps from Applicants. Tick Reject to be able to reject candidates.</span>
+              <span className="hint">Tick the steps of your hiring process. Candidates see these steps on their application, and you move them through these steps from Applicants. Rejected is always available, at any step.</span>
               <div className="sel-steps__grid">
                 {/* Steps of older jobs that are not in the list stay available so they are not lost. */}
                 {[...SELECTION_STEPS, ...f.selectionSteps.filter((s) => !SELECTION_STEPS.includes(s))].map((s) => {
@@ -214,13 +214,12 @@ export default function JobForm({ admin = false }) {
                     </label>
                   );
                 })}
-                <label className={`sel-step sel-step--reject ${f.rejectStep ? 'is-on' : ''}`}>
-                  <input type="checkbox" checked={!!f.rejectStep} onChange={() => setF({ ...f, rejectStep: !f.rejectStep })} />
+                <label className="sel-step sel-step--reject is-on" title="Always available">
+                  <input type="checkbox" checked readOnly disabled />
                   <span>Reject</span>
                 </label>
               </div>
-              {f.selectionSteps.length > 0 && <p className="sel-steps__flow"><strong>Applied</strong>{f.selectionSteps.map((s) => <span key={s}> → {s}</span>)}{f.rejectStep && <span className="sel-steps__rej"> · or Rejected at any step</span>}</p>}
-              {!f.rejectStep && <span className="hint">Without Reject, candidates of this job cannot be rejected{f.applyMode === 'test' && f.testAutoReject ? ', and auto-reject below the pass mark is switched off' : ''}.</span>}
+              {f.selectionSteps.length > 0 && <p className="sel-steps__flow"><strong>Applied</strong>{f.selectionSteps.map((s) => <span key={s}> → {s}</span>)}<span className="sel-steps__rej"> · or Rejected at any step</span></p>}
             </fieldset>
           </section>
 
