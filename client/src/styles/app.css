@@ -1733,6 +1733,8 @@ td .status { text-transform: capitalize; }
 .sp-plan__features { margin-top: var(--space-5) !important; padding-top: 0 !important; border-top: 0 !important; }
 .sp-plan__tick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .sp-plan__tick svg { width: 14px !important; height: 14px !important; margin: 0 !important; }
+.sp-plan__off { color: var(--ink-muted); text-decoration: line-through; }
+.sp-plan__off .sp-plan__tick { background: color-mix(in srgb, currentColor 12%, transparent); color: currentColor; }
 .sp-plan .pw-plan__cta { padding-top: var(--space-6); }
 @media (min-width: 1024px) { .sp-plan--featured { transform: translateY(-8px); } .pw-root--site .sp-plan--featured:hover { transform: translateY(-11px); } }
 

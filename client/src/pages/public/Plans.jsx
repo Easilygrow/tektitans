@@ -64,10 +64,28 @@ function PlanCountdown({ sub }) {
 
 const PLAN_ICON = { trial: 'zap', half: 'clock', year: 'rocket' };
 
-const FEATURES = {
+// What each plan really gives (see server/src/utils/plans.js: isPremium, jobAiLimit). Keep the two in step.
+// Candidates: every plan can apply, take skill tests and track applications; AI Resume Builder and ATS Checker
+// are for paid plans only (not the free trial). 6 months and 1 year differ only in length and price.
+// Companies: AI job writing is locked on the trial, 5 job posts on 6 months, 15 on 1 year.
+const BASE = {
   candidate: ['Apply to jobs from verified companies', 'Unlimited skill tests and verified scores', 'Application tracking and status alerts'],
   employer: ['Post jobs that go live straight away', 'Job tests before applying (subject, topic, timer)', 'Applicant tracking, messages and CSV export']
 };
+const PLAN_FEATURES = {
+  candidate: {
+    trial: [...BASE.candidate, { text: 'AI Resume Builder and ATS Checker', off: true }],
+    half: [...BASE.candidate, 'AI Resume Builder and ATS Checker', 'Full access for 6 months'],
+    year: [...BASE.candidate, 'AI Resume Builder and ATS Checker', 'Full access for 12 months, lowest price per month']
+  },
+  employer: {
+    trial: [...BASE.employer, { text: 'AI job writing', off: true }],
+    half: [...BASE.employer, 'AI job writing for 5 job posts'],
+    year: [...BASE.employer, 'AI job writing for 15 job posts']
+  }
+};
+// Another plan the super admin made: paid plans get the paid features, free ones the trial's.
+const featuresFor = (role, p, price) => PLAN_FEATURES[role][p.key] || PLAN_FEATURES[role][price ? (p.days >= 300 ? 'year' : 'half') : 'trial'];
 
 // Razorpay's checkout script, loaded once when someone pays.
 function loadCheckout() {
@@ -203,7 +221,7 @@ export default function Plans() {
                   <span className="pw-price">{rupees(price)}</span><span className="pw-support">for {planLength(p.days)}</span>
                   <span className="sp-plan__per">{price ? `About ${rupees(Math.round(price / Math.max(1, p.days / 30)))} a month` : 'No payment needed'}</span>
                 </div>
-                <ul className="pw-plan__features sp-plan__features">{FEATURES[isEmployer ? 'employer' : 'candidate'].map((t) => <li key={t}><span className="sp-plan__tick"><Icon name="check" size={14} /></span>{t}</li>)}</ul>
+                <ul className="pw-plan__features sp-plan__features">{featuresFor(isEmployer ? 'employer' : 'candidate', p, price).map((f) => { const off = typeof f === 'object'; const t = off ? f.text : f; return <li key={t} className={off ? 'sp-plan__off' : undefined}><span className="sp-plan__tick"><Icon name={off ? 'close' : 'check'} size={14} /></span>{t}{off && <span className="sr-only"> (not included)</span>}</li>; })}</ul>
                 <div className="pw-plan__cta">
                   <button type="button" className={`pw-btn ${featured ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} disabled={!!busy || isCurrent || trialGone || locked || freeBlocked} title={locked ? `Available after ${date(current.endsAt)}` : undefined} onClick={() => choose(p)}>
                     {busy === p.key ? (price && payments ? 'Opening payment…' : 'Activating…') : isCurrent ? 'Current plan' : locked ? `Available after ${date(current.endsAt)}` : trialGone ? 'Trial already used' : freeBlocked ? 'You are on a free plan' : price ? (onFree ? (payments ? `Upgrade · Pay ${rupees(price)}` : `Upgrade to ${planLength(p.days)}`) : payments ? `Pay ${rupees(price)}` : `Choose ${planLength(p.days)}`) : 'Start free trial'}
