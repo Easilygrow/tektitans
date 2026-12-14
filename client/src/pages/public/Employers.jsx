@@ -122,7 +122,7 @@ export default function Employers() {
               <article key={p.key} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
                 <div className="pw-plan__head"><div className="pw-plan__title-row"><h3 className="pw-h4">{p.name}</h3>{feat && <span className="pw-badge">Best value</span>}</div>{p.description && <p className="pw-support">{p.description}</p>}</div>
                 <div className="pw-plan__price"><span className="pw-price">{rupees(p.employerPrice)}</span><span className="pw-support">for {planLength(p.days)}</span></div>
-                <ul className="pw-plan__features">{planFeatures('employer', p, p.employerPrice).map(({ text: t, off }) => <li key={t} className={off ? 'sp-plan__off' : undefined}><Icon name={off ? 'close' : 'check'} />{t}{off && <span className="sr-only"> (not included)</span>}</li>)}</ul>
+                <ul className="pw-plan__features">{planFeatures('employer', p, p.employerPrice, plans.data?.extraJobPrice).map(({ text: t, off }) => <li key={t} className={off ? 'sp-plan__off' : undefined}><Icon name={off ? 'close' : 'check'} />{t}{off && <span className="sr-only"> (not included)</span>}</li>)}</ul>
                 <div className="pw-plan__cta"><Link className={`pw-btn ${feat ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} to="/register?role=employer">{p.employerPrice ? `Choose ${planLength(p.days)}` : 'Start free trial'}</Link></div>
               </article>
             );

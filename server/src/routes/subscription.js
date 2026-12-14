@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 // GET /api/subscription/plans — public list with prices
 router.get('/plans', ah(async (_req, res) => {
-  res.json({ items: (await listPlans()).map(shape) });
+  res.json({ items: (await listPlans()).map(shape), extraJobPrice: extraJobPrice() });
 }));
 
 async function trialUsed(user) {
@@ -23,7 +23,7 @@ async function trialUsed(user) {
 // GET /api/subscription — the signed-in user's plan
 router.get('/', requireAuth, ah(async (req, res) => {
   if (!['candidate', 'employer'].includes(req.user.role)) return res.json({ subscription: null, items: [], trialUsed: false });
-  res.json({ subscription: await subscriptionOf(req.user), items: (await listPlans()).map(shape), trialUsed: await trialUsed(req.user), payments: razorpay.paymentsEnabled() });
+  res.json({ subscription: await subscriptionOf(req.user), items: (await listPlans()).map(shape), trialUsed: await trialUsed(req.user), payments: razorpay.paymentsEnabled(), extraJobPrice: extraJobPrice() });
 }));
 
 // Checks that this user may take this plan now; returns the plan and its price for them.
