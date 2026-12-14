@@ -39,7 +39,7 @@ export default function Pricing() {
       </PageBanner>
       <section className="pw-section">
         <div className="pw-container pw-section-inner">
-          {who === 'employer' && FOUNDING_OFFER && <p className="price-note"><Icon name="rocket" size={18} /> {FOUNDING_OFFER.title}: {FOUNDING_OFFER.text} <Link to="/employers#demo">Claim it</Link></p>}
+          {who === 'employer' && FOUNDING_OFFER && <p className="price-note"><Icon name="rocket" size={18} /> {FOUNDING_OFFER.title}: {FOUNDING_OFFER.text} <Link to="/register?role=employer">Claim it</Link></p>}
           {loading ? <Spinner /> : (
             <div className="pw-grid pw-grid--3 pw-pricing-grid" role="tabpanel">
               {(data?.items || []).map((p) => {

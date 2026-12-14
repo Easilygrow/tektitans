@@ -83,7 +83,7 @@ export default function Employers() {
           <div className="emp-offer">
             <span className="emp-offer__icon"><Icon name="rocket" size={26} /></span>
             <div className="emp-offer__text"><strong>{FOUNDING_OFFER.title}</strong><p>{FOUNDING_OFFER.text}</p></div>
-            <a className="pw-btn pw-btn--lg emp-offer__btn" href="#demo">{FOUNDING_OFFER.cta}</a>
+            <Link className="pw-btn pw-btn--lg emp-offer__btn" to="/register?role=employer">{FOUNDING_OFFER.cta}</Link>
           </div>
         </section>
       )}
