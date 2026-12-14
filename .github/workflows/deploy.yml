@@ -36,6 +36,8 @@ jobs:
           # A repository variable GA_MEASUREMENT_ID overrides it.
           echo "VITE_GA_ID=${{ vars.GA_MEASUREMENT_ID || 'G-JGFEQXS7KM' }}" >> .env.production
           npm ci
+          # Fails on names used without an import (these blank a page at runtime).
+          npm run lint
           npm run build
 
       - uses: actions/upload-artifact@v4
