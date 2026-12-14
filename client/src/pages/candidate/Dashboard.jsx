@@ -167,6 +167,14 @@ export default function CandidateDashboard() {
                 ? <div className="db-empty"><strong>No new jobs to recommend</strong><span>Check back soon, or add more skills to your profile.</span></div>
                 : <div className="db-jobs">{recommended.map((j) => <JobCard key={j._id} job={j} variant="compact" />)}</div>}
             </section>
+
+            {/* ---------- saved jobs ---------- */}
+            <section className="db-card" aria-labelledby="sv-h">
+              <CardHead icon="bookmark" id="sv-h" title="Saved Jobs" sub={data.savedCount ? `${data.savedCount} ${data.savedCount === 1 ? 'job' : 'jobs'} saved` : null} action={<MoreLink to="/candidate/saved">View All</MoreLink>} />
+              {!data.savedJobs?.length
+                ? <div className="db-empty"><strong>No saved jobs yet</strong><span>Tap the bookmark on any job to save it for later.</span></div>
+                : <div className="db-jobs">{data.savedJobs.map((j) => <JobCard key={j._id} job={j} variant="compact" onChange={reload} />)}</div>}
+            </section>
           </div>
 
           <aside className="db-side">

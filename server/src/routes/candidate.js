@@ -6,7 +6,8 @@ const { readResume } = require('../utils/resume');
 const { profileResume, renderPdf, fileNameFor } = require('../utils/resumePdf');
 const { ah, HttpError, pick, toList } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { computeMatch } = require('../utils/match');
+const { computeMatch, applyModeOf } = require('../utils/match');
+const { expectedQuestions } = require('../utils/jobAiTest');
 const { findDomain, personalSkills } = require('../utils/domains');
 const { ensureSubjects } = require('../utils/aiTests');
 const { clean } = require('../utils/questions');
@@ -46,6 +47,12 @@ router.get('/dashboard', ah(async (req, res) => {
     .sort((a, b) => b.match - a.match)
     .slice(0, 4);
 
+  // Last two saved jobs for the dashboard card; the full list is on /candidate/saved.
+  const savedIds = (user.savedJobs || []).map(String);
+  const savedJobs = (await Job.find({ _id: { $in: savedIds.slice(-2) } }).populate('company', 'name type city'))
+    .sort((a, b) => savedIds.indexOf(String(b._id)) - savedIds.indexOf(String(a._id)))
+    .map((j) => { const m = computeMatch(j, user); return { ...j.toObject(), match: m.match, qualifies: m.qualifies, saved: true, applied: appliedIds.some((id) => String(id) === String(j._id)), applyMode: applyModeOf(j), testBlocks: undefined, aiTest: undefined }; });
+
   await closeOverdue(user._id);
   const recentAttempts = await TestAttempt.find({ candidate: user._id, status: { $ne: 'in_progress' } }).sort({ createdAt: -1 }).limit(5).select('skill topic level score submittedAt');
   const upcoming = applications.find((a) => a.status === 'interview' && a.interviewAt && a.interviewAt >= new Date());
@@ -57,6 +64,8 @@ router.get('/dashboard', ah(async (req, res) => {
     applications,
     counts,
     recommended,
+    savedJobs,
+    savedCount: savedIds.length,
     recentAttempts,
     upcomingInterview: upcoming || null
   });
@@ -188,9 +197,34 @@ router.delete('/applications/:id', ah(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// GET /api/candidate/saved — the candidate's bookmarked jobs, last saved first.
+// Jobs that were removed are skipped; closed ones (rejected, or past the deadline) come back with closed: true.
 router.get('/saved', ah(async (req, res) => {
-  const jobs = await Job.find({ _id: { $in: req.user.savedJobs } }).populate('company', 'name type city');
-  res.json({ items: jobs.map((j) => { const m = computeMatch(j, req.user); return { ...j.toObject(), match: m.match, qualifies: m.qualifies, saved: true }; }) });
+  const ids = (req.user.savedJobs || []).map(String);
+  const jobs = await Job.find({ _id: { $in: ids } }).populate('company', 'name type city');
+  const applied = new Set((await Application.find({ candidate: req.user._id, job: { $in: ids } }).select('job')).map((a) => String(a.job)));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const items = jobs
+    .sort((a, b) => order.get(String(b._id)) - order.get(String(a._id)))
+    .map((j) => {
+      const o = j.toObject();
+      const m = computeMatch(o, req.user);
+      return {
+        ...o,
+        match: m.match,
+        qualifies: m.qualifies,
+        saved: true,
+        applied: applied.has(String(j._id)),
+        closed: o.status !== 'approved' || (!!o.deadline && new Date(o.deadline) < today),
+        applyMode: applyModeOf(o),
+        testQuestions: expectedQuestions(o),
+        // The job test's questions stay private, as on the job pages.
+        testBlocks: undefined,
+        aiTest: undefined
+      };
+    });
+  res.json({ items });
 }));
 
 module.exports = router;
