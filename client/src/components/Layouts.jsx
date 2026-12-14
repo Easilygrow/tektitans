@@ -5,7 +5,6 @@ import { Icon, Modal, Spinner, useToast, PasswordInput } from './ui';
 import Seo from './Seo';
 import { api } from '../api/client';
 import { initials } from '../utils';
-import { useApi } from '../api/hooks';
 import { useTheme } from '../api/theme';
 import logoDark from '../images/Logo.png';
 import logoLight from '../images/tektitans-logo-horizontal-light.png';
@@ -160,17 +159,10 @@ export function PublicLayout() {
   const isSite = isHome || SITE_PAGES.test(loc.pathname);
   const [open, setOpen] = useState(false);
   const closeMenu = useCallback(() => setOpen(false), []);
-  const meta = useApi('/meta/skills');
   useCloseOnRoute(setOpen);
   useHashScroll();
   const isCandidate = user?.role === 'candidate';
 
-  // Logged-out visitors are sent to log in first and come back to the test.
-  const testLink = (s) => `/candidate/tests?skill=${encodeURIComponent(s)}`;
-  const practiceItems = [
-    ...(meta.data?.testSkills || []).slice(0, 5).map((s) => ({ to: testLink(s), label: `${s} test`, icon: 'code' })),
-    { to: '/practice', label: 'All skill tests', text: 'Free, timed tests with verified scores', icon: 'badge' }
-  ];
   const resourceItems = [
     { to: '/#how', label: 'How it works', text: 'From practice to offer in four steps', icon: 'book' },
     { to: '/#paths', label: 'Learning paths', text: 'Frontend, Java, Data and QA', icon: 'layers' },
@@ -197,7 +189,6 @@ export function PublicLayout() {
             <nav className="pw-nav pw-nav--pill" aria-label="Main">
               <NavLink to="/" end>Home</NavLink>
               <NavLink to="/jobs">Jobs</NavLink>
-              <NavDropdown label="Practice" items={practiceItems} active={loc.pathname === '/practice'} />
               <NavDropdown label="Resources" items={resourceItems} />
               <NavLink to="/employers">For Companies</NavLink>
             </nav>
@@ -232,7 +223,6 @@ export function PublicLayout() {
 const PUBLIC_LINKS = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/jobs', label: 'Jobs', icon: 'briefcase' },
-  { to: '/practice', label: 'Practice', icon: 'code' },
   { to: '/employers', label: 'For Companies', icon: 'building' }
 ];
 const CANDIDATE_ICONS = ['home', 'briefcase', 'badge', 'file', 'bookmark'];
