@@ -255,4 +255,75 @@ ${site}`;
   return { subject, text, html };
 }
 
-module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, readAgent, siteUrl };
+// Application status change email (shortlisted, each selection step, interview, offer, not selected),
+// in the same look as the other emails: greeting, a details card with job / company / new status, a button to the application.
+const STATUS_STYLE = {
+  rejected: { bg: '#fdf2f1', fg: C.danger },
+  offer: { bg: '#ecfdf3', fg: '#067647' },
+  default: { bg: C.accentSoft, fg: C.accent }
+};
+function applicationStatusEmail({ name, job, company, status, step, when, note, link }) {
+  const rejected = status === 'rejected';
+  const subject = rejected ? `Update on your ${job} application | ${BRAND}` : `${job}: moved to ${step} | ${BRAND}`;
+  const email = supportEmail();
+  const site = siteUrl();
+  const intro = rejected
+    ? `Thank you for applying for <strong>${esc(job)}</strong> at <strong>${esc(company)}</strong>. After careful review, ${esc(company)} has decided not to move forward with your application at this time.`
+    : status === 'offer'
+      ? `Congratulations! <strong>${esc(company)}</strong> has moved your application for <strong>${esc(job)}</strong> to <strong>${esc(step)}</strong>.`
+      : `Good news! <strong>${esc(company)}</strong> has moved your application for <strong>${esc(job)}</strong> to the next step.`;
+  const introText = rejected
+    ? `Thank you for applying for ${job} at ${company}. After careful review, ${company} has decided not to move forward with your application at this time.`
+    : status === 'offer'
+      ? `Congratulations! ${company} has moved your application for ${job} to ${step}.`
+      : `Good news! ${company} has moved your application for ${job} to the next step.`;
+  const outro = rejected
+    ? 'Please do not be discouraged. Keep your profile updated, take skill tests and apply to other jobs that match you.'
+    : status === 'interview'
+      ? 'Please be on time and keep an eye on your email and notifications for any changes.'
+      : 'We will let you know as soon as there is another update.';
+  const rows = [['Job', job], ['Company', company], ['New status', step]];
+  if (when) rows.push(['Interview', when]);
+  if (note) rows.push(['Note', note]);
+  const look = STATUS_STYLE[rejected ? 'rejected' : status === 'offer' ? 'offer' : 'default'];
+  const text = `Hi ${name},
+
+${introText}
+
+Application details:
+${rows.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+
+See your application: ${link}
+
+${outro}
+
+If you have any questions, please contact our support team at ${email}.
+
+Best regards,
+Team ${BRAND}
+${site}`;
+  const html = layout({
+    preheader: rejected ? `An update on your ${job} application at ${company}.` : `Your ${job} application at ${company} moved to ${step}.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(intro)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border:1px solid ${C.line};border-radius:10px;border-collapse:separate;">
+        <tr><td colspan="2" style="padding:12px 16px;background:${C.accentSoft};border-radius:10px 10px 0 0;font-size:14px;font-weight:700;color:${C.accent};">Application details</td></tr>
+        ${rows.map(([k, v], i) => `<tr>
+          <td style="padding:10px 16px;font-size:14px;color:${C.muted};width:32%;border-top:1px solid ${C.line};">${k}</td>
+          <td style="padding:10px 16px;font-size:14px;color:${C.ink};font-weight:600;border-top:1px solid ${C.line};">${k === 'New status'
+            ? `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${look.bg};color:${look.fg};font-weight:700;">${esc(v)}</span>`
+            : esc(v)}</td></tr>`).join('')}
+      </table>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
+        <td style="border-radius:10px;background:${C.accent};">
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">See your application</a>
+        </td></tr></table>
+      ${muted(outro)}
+      ${p(`If you have any questions, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`,
+    team: `Team ${BRAND}`,
+    footerLink: { href: site, label: site.replace(/^https?:\/\//, '') }
+  });
+  return { subject, text, html };
+}
+
+module.exports = { loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
