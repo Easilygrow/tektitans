@@ -86,6 +86,7 @@ test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo 
   const access = (who, q = '') => request(app).get(`/api/job-ai/access${q}`).set('Authorization', `Bearer ${tokens[who]}`).then((r) => r.body);
   assert.deepEqual(await access('trial'), { allowed: false, limit: 0, used: 0, reason: 'plan' });
   assert.deepEqual(await access('employer'), { allowed: true, limit: null, used: 0 });
+  assert.deepEqual(await access('admin'), { allowed: true, limit: null, used: 0 }, 'super admin has no plan limit');
   assert.deepEqual(await access('year'), { allowed: true, limit: 15, used: 0 });
 
   const half = people.half.company;
