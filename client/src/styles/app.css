@@ -1733,6 +1733,8 @@ td .status { text-transform: capitalize; }
 .sp-plan__features { margin-top: var(--space-5) !important; padding-top: 0 !important; border-top: 0 !important; }
 .sp-plan__tick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .sp-plan__tick svg { width: 14px !important; height: 14px !important; margin: 0 !important; }
+.sp-plan__off { color: var(--ink-muted); text-decoration: line-through; }
+.sp-plan__off .sp-plan__tick { background: color-mix(in srgb, currentColor 12%, transparent); color: currentColor; }
 .sp-plan .pw-plan__cta { padding-top: var(--space-6); }
 @media (min-width: 1024px) { .sp-plan--featured { transform: translateY(-8px); } .pw-root--site .sp-plan--featured:hover { transform: translateY(-11px); } }
 
@@ -2020,3 +2022,7 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .form-grid--skills { grid-template-columns: 1fr 1fr; align-items: start; }
 @media (max-width: 720px) { .form-grid--skills { grid-template-columns: 1fr; } }
 .ai-gen.is-locked { background: var(--surface-subtle); color: var(--ink-muted, var(--line-strong)); border-color: var(--line); }
+
+/* Candidate search: 1 year plan candidates ("Top candidate") */
+.cs-top { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
+.cs-top__badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; width: fit-content; }

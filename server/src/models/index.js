@@ -257,6 +257,11 @@ const jobSchema = new Schema(
     testCutoff: { type: Number, min: 0, max: 100 }, // pass mark (%) for the job test; below it is highlighted
     testMinutes: { type: Number, min: 1, max: 180 }, // countdown for the job test, set by the poster
     testAutoReject: { type: Boolean, default: false }, // applicants scoring below testCutoff are rejected on apply
+    // New-job alert emails: alertsFrom = when the job first went live; 1 year plan candidates are emailed at once
+    // (alertsEarlyAt), the other matching candidates 24 hours later (alertsLateAt). See utils/jobAlerts.js.
+    alertsFrom: Date,
+    alertsEarlyAt: Date,
+    alertsLateAt: Date,
     aiWrittenAt: Date, // first save that used AI writing on the job form; counts toward the company plan's AI job limit
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'closed'], default: 'pending' },
@@ -268,6 +273,11 @@ const jobSchema = new Schema(
   { timestamps: true }
 );
 jobSchema.index({ title: 'text', description: 'text', skills: 'text' });
+// A job going live (posted live, or approved by the super admin) starts its new-job alerts. Edits of a live job do not.
+jobSchema.pre('save', function markAlerts(next) {
+  if (this.status === 'approved' && !this.alertsFrom && (this.isNew || this.isModified('status'))) this.alertsFrom = new Date();
+  next();
+});
 
 // ---------- Application ----------
 const applicationSchema = new Schema(

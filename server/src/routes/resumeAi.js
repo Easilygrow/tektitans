@@ -7,7 +7,7 @@ const mongoose = require('mongoose');
 const { ResumeReview, ResumeFile, Job } = require('../models');
 const { ah, HttpError } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { isPremium, isActive } = require('../utils/plans');
+const { isPremium, isActive, resumeAiMonthly } = require('../utils/plans');
 const { checkResume, tailorResume, buildResume, cleanResume, resumeToText, MAX_TEXT, MAX_JOB } = require('../utils/resumeAi');
 
 const perDay = () => Number(process.env.RESUME_AI_PER_DAY) || 10;
@@ -30,9 +30,16 @@ const mine = (req, id) => {
   return { _id: id, candidate: req.user._id, status: 'done' };
 };
 
+const MONTH = 30 * 86400000;
+const usedSince = (user, ms) => ResumeReview.countDocuments({ candidate: user._id, createdAt: { $gt: new Date(Date.now() - ms) } });
+
+// 6 months plan: 10 runs in 30 days; 1 year and promo plans: 30. Everyone: a daily fair-use cap.
 async function checkLimit(user) {
-  const n = await ResumeReview.countDocuments({ candidate: user._id, createdAt: { $gt: new Date(Date.now() - 86400000) } });
-  if (n >= perDay()) throw new HttpError(429, `You can run Resume AI up to ${perDay()} times in 24 hours. Come back later for more.`);
+  const monthly = resumeAiMonthly(user.subscription);
+  if (monthly && (await usedSince(user, MONTH)) >= monthly) {
+    throw new HttpError(429, `Your plan includes ${monthly} Resume AI runs every 30 days and you have used them. Upgrade to the 1 year plan for 30 runs a month.`, { needsUpgrade: true });
+  }
+  if ((await usedSince(user, 86400000)) >= perDay()) throw new HttpError(429, `You can run Resume AI up to ${perDay()} times in 24 hours. Come back later for more.`);
 }
 
 // The target job: a TekTitans job (jobId), or a title and description the candidate pasted. null when neither is given.
@@ -114,8 +121,11 @@ router.get('/', ah(async (req, res) => {
   const items = access.allowed
     ? await ResumeReview.find({ candidate: req.user._id, status: 'done' }).sort({ createdAt: -1 }).limit(50).select('kind source fileName jobTitle resume.name ats.score parent createdAt').lean()
     : [];
-  const used = access.allowed ? await ResumeReview.countDocuments({ candidate: req.user._id, createdAt: { $gt: new Date(Date.now() - 86400000) } }) : 0;
-  res.json({ access, items: items.map(summaryOf), perDay: perDay(), usedToday: used, hasProfileResume: !!(req.user.resume && req.user.resume.name) });
+  const used = access.allowed ? await usedSince(req.user, 86400000) : 0;
+  const monthly = resumeAiMonthly(req.user.subscription);
+  const perMonth = access.allowed ? monthly : null;
+  const usedMonth = perMonth ? await usedSince(req.user, MONTH) : 0;
+  res.json({ access, items: items.map(summaryOf), perDay: perDay(), usedToday: used, perMonth, usedMonth, hasProfileResume: !!(req.user.resume && req.user.resume.name) });
 }));
 
 // POST /api/resume-ai/check (multipart: file optional; source=profile|upload|text, text, jobId | jobTitle + jobDescription)
