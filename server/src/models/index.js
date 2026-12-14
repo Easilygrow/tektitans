@@ -257,6 +257,7 @@ const jobSchema = new Schema(
     testCutoff: { type: Number, min: 0, max: 100 }, // pass mark (%) for the job test; below it is highlighted
     testMinutes: { type: Number, min: 1, max: 180 }, // countdown for the job test, set by the poster
     testAutoReject: { type: Boolean, default: false }, // applicants scoring below testCutoff are rejected on apply
+    aiWrittenAt: Date, // first save that used AI writing on the job form; counts toward the company plan's AI job limit
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' },
     status: { type: String, enum: ['pending', 'approved', 'rejected', 'closed'], default: 'pending' },
     pausedByAdmin: Boolean, // closed because the super admin made the company inactive; reopened when it is active again

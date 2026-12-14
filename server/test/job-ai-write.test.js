@@ -8,13 +8,26 @@ const http = require('node:http');
 const request = require('supertest');
 const M = require('../src/models');
 
+const DAY = 86400000;
+const oid = () => new (require('mongoose').Types.ObjectId)();
+const company = (sub) => ({ _id: oid(), status: 'active', subscription: { startedAt: new Date(Date.now() - DAY), endsAt: new Date(Date.now() + 30 * DAY), ...sub } });
+const user = (role, comp) => ({ _id: oid(), name: role, role, status: 'active', company: comp });
 const people = {
-  employer: new M.User({ name: 'Emp', email: 'emp@example.test', role: 'employer', password: 'x' }),
-  admin: new M.User({ name: 'Admin', email: 'admin@example.test', role: 'superadmin', password: 'x' }),
-  candidate: new M.User({ name: 'Cand', email: 'cand@example.test', role: 'candidate', password: 'x' })
+  employer: user('employer', company({ plan: 'promo', price: 0 })),
+  half: user('employer', company({ plan: 'half', price: 499 })),
+  year: user('employer', company({ plan: 'year', price: 999 })),
+  trial: user('employer', company({ plan: 'trial', price: 0 })),
+  admin: user('superadmin'),
+  candidate: user('candidate')
 };
-const chain = (get) => { const c = { populate: () => c, then: (a, b) => Promise.resolve().then(get).then(a, b) }; return c; };
+const chain = (get) => { const c = { populate: () => c, select: () => c, lean: () => c, then: (a, b) => Promise.resolve().then(get).then(a, b) }; return c; };
 M.User.findById = (id) => chain(() => Object.values(people).find((u) => String(u._id) === String(id)) || null);
+M.Company.findById = () => chain(() => ({ status: 'active' }));
+// Jobs that used AI writing, per company.
+const aiJobs = [];
+const match = (j, q) => String(j.company) === String(q.company) && j.aiWrittenAt >= q.aiWrittenAt.$gte && (!q._id || String(j._id) === String(q._id));
+M.Job.countDocuments = async (q) => aiJobs.filter((j) => match(j, q)).length;
+M.Job.exists = async (q) => (aiJobs.some((j) => match(j, q)) ? { _id: q._id } : null);
 
 const asked = [];
 const api = http.createServer((req, res) => {
@@ -62,4 +75,29 @@ test('needs a job title and a known field; candidates cannot use it', async () =
   assert.equal((await gen('employer', { field: 'salary', job: JOB })).status, 400);
   assert.equal((await gen('candidate', { field: 'perks', job: JOB })).status, 403);
   assert.equal(asked.length, n, 'no AI call');
+});
+
+test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo and super admin are unlimited', async () => {
+  const n = asked.length;
+  const trial = await gen('trial', { field: 'description', job: JOB });
+  assert.equal(trial.status, 403);
+  assert.equal(trial.body.details.needsUpgrade, true);
+  assert.equal(asked.length, n, 'no AI call when locked');
+  const access = (who, q = '') => request(app).get(`/api/job-ai/access${q}`).set('Authorization', `Bearer ${tokens[who]}`).then((r) => r.body);
+  assert.deepEqual(await access('trial'), { allowed: false, limit: 0, used: 0, reason: 'plan' });
+  assert.deepEqual(await access('employer'), { allowed: true, limit: null, used: 0 });
+  assert.deepEqual(await access('admin'), { allowed: true, limit: null, used: 0 }, 'super admin has no plan limit');
+  assert.deepEqual(await access('year'), { allowed: true, limit: 15, used: 0 });
+
+  const half = people.half.company;
+  for (let i = 0; i < 4; i++) aiJobs.push({ _id: oid(), company: half._id, aiWrittenAt: new Date() });
+  aiJobs.push({ _id: oid(), company: half._id, aiWrittenAt: new Date(Date.now() - 2 * DAY) }); // before this plan: not counted
+  assert.deepEqual(await access('half'), { allowed: true, limit: 5, used: 4 });
+  const fifth = { _id: oid(), company: half._id, aiWrittenAt: new Date() };
+  aiJobs.push(fifth);
+  const full = await gen('half', { field: 'perks', job: JOB });
+  assert.equal(full.status, 403);
+  assert.match(full.body.error, /5 job posts/);
+  // A job that already used AI can use it again.
+  assert.equal((await gen('half', { field: 'perks', job: JOB, jobId: String(fifth._id) })).status, 200);
 });

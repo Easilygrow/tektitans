@@ -16,6 +16,7 @@ const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
 const { subscriptionOf, unlocksJobTest, isActive } = require('../utils/plans');
 const { questionScope } = require('../utils/questions');
+const { jobAiAccess } = require('./jobAi');
 
 const jobOpts = async (req) => ({ canTest: unlocksJobTest(await subscriptionOf(req.user)) });
 
@@ -147,6 +148,13 @@ router.get('/jobs', ah(async (req, res) => {
   res.json({ items: jobs.map((j) => ({ ...j.toObject(), applicants: m.get(String(j._id)) || 0 })) });
 }));
 
+// The form says it used AI writing: the job counts toward the plan's AI job limit (once, from the first such save).
+async function aiWrittenOf(req, job) {
+  if (!req.body || req.body.aiWritten !== true || (job && job.aiWrittenAt)) return {};
+  const { allowed } = await jobAiAccess(req.user);
+  return allowed ? { aiWrittenAt: new Date() } : {};
+}
+
 router.post('/jobs', ah(async (req, res) => {
   await myCompany(req);
   if (!isActive(await subscriptionOf(req.user))) throw new HttpError(403, 'Choose a plan for your company to post jobs', { needsPlan: true });
@@ -156,7 +164,7 @@ router.post('/jobs', ah(async (req, res) => {
   // Jobs go live immediately; only spam-flagged jobs wait for admin review.
   const spamFlag = spamCheck(data);
   if (data.aiTest) data.aiTest = nextAiTest(data.aiTest, null);
-  const job = await Job.create({ ...data, company: req.user.company, postedBy: req.user._id, status: spamFlag ? 'pending' : 'approved', spamFlag });
+  const job = await Job.create({ ...data, company: req.user.company, postedBy: req.user._id, status: spamFlag ? 'pending' : 'approved', spamFlag, ...(await aiWrittenOf(req, null)) });
   if (job.aiTest && job.aiTest.status === 'preparing') prepareJobTest(job._id).catch(() => {});
   res.status(201).json({ job });
 }));
@@ -169,7 +177,7 @@ router.put('/jobs/:id', ah(async (req, res) => {
   const data = readJobBody(req.body, await jobOpts(req));
   await checkJobTest(data, questionScope(req.user));
   if (data.aiTest) { const next = nextAiTest(data.aiTest, job.aiTest); if (next) data.aiTest = next; else delete data.aiTest; }
-  Object.assign(job, data);
+  Object.assign(job, data, await aiWrittenOf(req, job));
   // Edits stay live unless the spam check flags them; rejected jobs go back to admin review.
   job.spamFlag = spamCheck(job);
   job.status = job.spamFlag || job.status === 'rejected' ? 'pending' : 'approved';
