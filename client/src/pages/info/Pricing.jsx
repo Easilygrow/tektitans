@@ -39,7 +39,7 @@ export default function Pricing() {
       </PageBanner>
       <section className="pw-section">
         <div className="pw-container pw-section-inner">
-          {who === 'employer' && FOUNDING_OFFER && <p className="price-note"><Icon name="rocket" size={18} /> {FOUNDING_OFFER.title}: {FOUNDING_OFFER.text} <Link to="/employers#demo">Claim it</Link></p>}
+          {who === 'employer' && FOUNDING_OFFER && <p className="price-note"><Icon name="rocket" size={18} /> {FOUNDING_OFFER.title}: {FOUNDING_OFFER.text} <Link to="/register?role=employer">Claim it</Link></p>}
           {loading ? <Spinner /> : (
             <div className="pw-grid pw-grid--3 pw-pricing-grid" role="tabpanel">
               {(data?.items || []).map((p) => {
@@ -48,7 +48,7 @@ export default function Pricing() {
                   <article key={p.key} className={`pw-card pw-plan ${feat ? 'pw-plan--featured' : ''}`}>
                     <div className="pw-plan__head"><div className="pw-plan__title-row"><h2 className="pw-h4">{p.name}</h2>{feat && <span className="pw-badge">Best value</span>}</div>{p.description && <p className="pw-support">{p.description}</p>}</div>
                     <div className="pw-plan__price"><span className="pw-price">{rupees(priceOf(p))}</span><span className="pw-support">for {planLength(p.days)}</span></div>
-                    <ul className="pw-plan__features">{planFeatures(who, p, priceOf(p)).map(({ text: t, off }) => <li key={t} className={off ? 'sp-plan__off' : undefined}><Icon name={off ? 'close' : 'check'} />{t}{off && <span className="sr-only"> (not included)</span>}</li>)}</ul>
+                    <ul className="pw-plan__features">{planFeatures(who, p, priceOf(p), data?.extraJobPrice).map(({ text: t, off }) => <li key={t} className={off ? 'sp-plan__off' : undefined}><Icon name={off ? 'close' : 'check'} />{t}{off && <span className="sr-only"> (not included)</span>}</li>)}</ul>
                     <div className="pw-plan__cta"><Link className={`pw-btn ${feat ? 'pw-btn--primary' : 'pw-btn--secondary'} pw-btn--block`} to={user ? '/plans' : signup}>{priceOf(p) ? `Choose ${planLength(p.days)}` : 'Start free trial'}</Link></div>
                   </article>
                 );

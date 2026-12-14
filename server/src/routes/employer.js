@@ -16,6 +16,7 @@ const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
 const { subscriptionOf, unlocksJobTest, isActive, isTopCandidate } = require('../utils/plans');
 const { jobQuota, extraJobPrice, MAX_EXTRA_PER_ORDER } = require('../utils/jobQuota');
+const { featuredFields } = require('../utils/featuredJobs');
 const razorpay = require('../utils/razorpay');
 const { questionScope } = require('../utils/questions');
 const { jobAiAccess } = require('./jobAi');
@@ -168,7 +169,7 @@ router.post('/jobs', ah(async (req, res) => {
   // Jobs go live immediately; only spam-flagged jobs wait for admin review.
   const spamFlag = spamCheck(data);
   if (data.aiTest) data.aiTest = nextAiTest(data.aiTest, null);
-  const job = await Job.create({ ...data, company: req.user.company, postedBy: req.user._id, status: spamFlag ? 'pending' : 'approved', spamFlag, ...(await aiWrittenOf(req, null)) });
+  const job = await Job.create({ ...data, company: req.user.company, postedBy: req.user._id, status: spamFlag ? 'pending' : 'approved', spamFlag, ...(await aiWrittenOf(req, null)), ...(await featuredFields(req.user)) });
   if (job.aiTest && job.aiTest.status === 'preparing') prepareJobTest(job._id).catch(() => {});
   res.status(201).json({ job });
 }));

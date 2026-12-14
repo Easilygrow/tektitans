@@ -54,6 +54,9 @@ function jobPostLimit(sub, now = new Date()) {
   return Number(sub.days) >= 300 ? 10 : 3; // another paid plan the super admin made
 }
 
+// 1 year company plan extra (person's choice, 2026-12-14): its jobs are "Featured", shown first in job lists.
+const isFeaturedCompany = (sub, now = new Date()) => isActive(sub, now) && Number(sub.price) > 0 && (sub.plan === 'year' || (sub.plan !== 'half' && Number(sub.days) >= 300));
+
 // The 1 year plan's candidate extras (product decision, 2026-12-14): "Top candidate" badge and first place in company
 // candidate search, and new-job alert emails 24 hours before other candidates. A paid plan of 300+ days counts too.
 const isTopCandidate = (sub, now = new Date()) => isActive(sub, now) && Number(sub.price) > 0 && (sub.plan === 'year' || (sub.plan !== 'half' && Number(sub.days) >= 300));
@@ -79,4 +82,4 @@ function resumeDownloadMonthly(sub, now = new Date()) {
 // "90 days" -> "3 months", for plan names.
 const lengthText = (days) => (days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`);
 
-module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobPostLimit, isTopCandidate, resumeAiMonthly, resumeGenMonthly, resumeDownloadMonthly, lengthText };
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobPostLimit, isFeaturedCompany, isTopCandidate, resumeAiMonthly, resumeGenMonthly, resumeDownloadMonthly, lengthText };

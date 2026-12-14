@@ -35,3 +35,17 @@ test('quota counts jobs and bought posts from this plan period only', async () =
   M.Job.countDocuments = async () => 6;
   assert.equal((await jobQuota({ role: 'employer', company })).left, 0);
 });
+
+test('Featured jobs: only a running 1 year (or 300+ day paid) company plan', async () => {
+  const { isFeaturedCompany } = require('../src/utils/plans');
+  assert.equal(isFeaturedCompany(sub('year', 999, 365)), true);
+  assert.equal(isFeaturedCompany(sub('half', 499, 182)), false);
+  assert.equal(isFeaturedCompany(sub('promo', 0, 365)), false);
+  assert.equal(isFeaturedCompany(sub('trial', 0, 30)), false);
+  assert.equal(isFeaturedCompany(sub('year', 999, 365, { endsAt: new Date(Date.now() - DAY) })), false);
+  const { featuredFields } = require('../src/utils/featuredJobs');
+  const year = sub('year', 999, 365);
+  const f = await featuredFields({ role: 'employer', company: { _id: 'c', subscription: year } });
+  assert.deepEqual(f, { plan: 'featured', featuredUntil: new Date(year.endsAt) });
+  assert.equal((await featuredFields({ role: 'employer', company: { _id: 'c', subscription: sub('half', 499, 182) } })).plan, 'basic');
+});

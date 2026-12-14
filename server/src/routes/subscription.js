@@ -7,12 +7,13 @@ const { ah, HttpError } = require('../utils/http');
 const { requireAuth } = require('../middleware/auth');
 const { listPlans, shape, subscriptionOf, isActive, lengthText } = require('../utils/plans');
 const { jobQuota, extraJobPrice, MAX_EXTRA_PER_ORDER } = require('../utils/jobQuota');
+const { syncCompanyJobs } = require('../utils/featuredJobs');
 
 const DAY = 24 * 60 * 60 * 1000;
 
 // GET /api/subscription/plans — public list with prices
 router.get('/plans', ah(async (_req, res) => {
-  res.json({ items: (await listPlans()).map(shape) });
+  res.json({ items: (await listPlans()).map(shape), extraJobPrice: extraJobPrice() });
 }));
 
 async function trialUsed(user) {
@@ -23,7 +24,7 @@ async function trialUsed(user) {
 // GET /api/subscription — the signed-in user's plan
 router.get('/', requireAuth, ah(async (req, res) => {
   if (!['candidate', 'employer'].includes(req.user.role)) return res.json({ subscription: null, items: [], trialUsed: false });
-  res.json({ subscription: await subscriptionOf(req.user), items: (await listPlans()).map(shape), trialUsed: await trialUsed(req.user), payments: razorpay.paymentsEnabled() });
+  res.json({ subscription: await subscriptionOf(req.user), items: (await listPlans()).map(shape), trialUsed: await trialUsed(req.user), payments: razorpay.paymentsEnabled(), extraJobPrice: extraJobPrice() });
 }));
 
 // Checks that this user may take this plan now; returns the plan and its price for them.
@@ -52,6 +53,7 @@ async function activate(u, { key, name, days, price, payment, paymentRef }) {
   const sub = { plan: key, name, price, days, startedAt: now, endsAt: new Date(now.getTime() + days * DAY), payment, paymentRef };
   // A paid plan settles a payment the super admin asked for.
   if (u.role === 'employer') await Company.updateOne({ _id: u.company }, price > 0 ? { subscription: sub, $unset: { paymentDue: 1 } } : { subscription: sub });
+  if (u.role === 'employer') await syncCompanyJobs(u.company, sub).catch(() => {}); // 1 year plan: jobs become Featured
   else { u.subscription = sub; await u.save(); }
   await SubscriptionLog.create({ ...sub, user: u._id, company: u.role === 'employer' ? u.company : undefined, audience: u.role });
   return sub;
@@ -149,7 +151,7 @@ router.post('/promo', requireAuth, ah(async (req, res) => {
   const from = isActive(current, now) && current.endsAt ? new Date(current.endsAt) : now;
   const endsAt = new Date(from.getTime() + promo.days * DAY);
   const sub = { plan: 'promo', name: `${lengthText(promo.days)} free (promo)`, price: 0, days: Math.round((endsAt - now) / DAY), startedAt: now, endsAt, payment: 'free' };
-  if (u.role === 'employer') await Company.updateOne({ _id: u.company }, { subscription: sub });
+  if (u.role === 'employer') { await Company.updateOne({ _id: u.company }, { subscription: sub }); await syncCompanyJobs(u.company, sub).catch(() => {}); }
   else { u.subscription = sub; await u.save(); }
   await SubscriptionLog.create({ ...sub, days: promo.days, promo: code, user: u._id, company: u.role === 'employer' ? u.company : undefined, audience: u.role });
   await PromoCode.updateOne({ _id: promo._id }, { $inc: { redemptions: 1 } });
