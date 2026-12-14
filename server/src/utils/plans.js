@@ -45,12 +45,12 @@ const unlocksJobTest = (sub) => isActive(sub);
 const isPremium = (sub, now = new Date()) => isActive(sub, now) && (sub.plan === 'promo' || Number(sub.price) > 0);
 
 // AI writing on the post-a-job form: how many job posts per plan period may use it. Infinity: unlimited. 0: locked.
-// Free trial: none. 6 months: 5 jobs. 1 year: 15 jobs. Promo code plan: unlimited (product decision, 2026-12-14).
+// Free trial: none. 6 months: 5 jobs. 1 year: 15 jobs. Promo code plan: 5 jobs, then the company buys a paid plan
+// (person's decision, 2026-12-14).
 function jobAiLimit(sub, now = new Date()) {
   if (!isActive(sub, now)) return 0;
-  if (sub.plan === 'promo') return Infinity;
   if (sub.plan === 'year') return 15;
-  if (sub.plan === 'half') return 5;
+  if (sub.plan === 'half' || sub.plan === 'promo') return 5;
   if (sub.plan === 'trial' || !(Number(sub.price) > 0)) return 0;
   return Number(sub.days) >= 300 ? 15 : 5; // another paid plan the super admin made
 }

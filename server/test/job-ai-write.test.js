@@ -77,7 +77,7 @@ test('needs a job title and a known field; candidates cannot use it', async () =
   assert.equal(asked.length, n, 'no AI call');
 });
 
-test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo and super admin are unlimited', async () => {
+test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo 5 (then a paid plan); super admin unlimited', async () => {
   const n = asked.length;
   const trial = await gen('trial', { field: 'description', job: JOB });
   assert.equal(trial.status, 403);
@@ -85,7 +85,7 @@ test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo 
   assert.equal(asked.length, n, 'no AI call when locked');
   const access = (who, q = '') => request(app).get(`/api/job-ai/access${q}`).set('Authorization', `Bearer ${tokens[who]}`).then((r) => r.body);
   assert.deepEqual(await access('trial'), { allowed: false, limit: 0, used: 0, reason: 'plan' });
-  assert.deepEqual(await access('employer'), { allowed: true, limit: null, used: 0 });
+  assert.deepEqual(await access('employer'), { allowed: true, limit: 5, used: 0, promo: true });
   assert.deepEqual(await access('admin'), { allowed: true, limit: null, used: 0 }, 'super admin has no plan limit');
   assert.deepEqual(await access('year'), { allowed: true, limit: 15, used: 0 });
 
@@ -98,6 +98,12 @@ test('free trial is locked; 6 months allows 5 AI job posts and 1 year 15; promo 
   const full = await gen('half', { field: 'perks', job: JOB });
   assert.equal(full.status, 403);
   assert.match(full.body.error, /5 job posts/);
+  // Promo plan: 5 AI job posts, then the company must choose a paid plan.
+  const promoCo = people.employer.company;
+  for (let i = 0; i < 5; i++) aiJobs.push({ _id: oid(), company: promoCo._id, aiWrittenAt: new Date() });
+  const promoFull = await gen('employer', { field: 'perks', job: JOB });
+  assert.equal(promoFull.status, 403);
+  assert.match(promoFull.body.error, /promo plan .*5 job posts.*paid plan/);
   // A job that already used AI can use it again.
   assert.equal((await gen('half', { field: 'perks', job: JOB, jobId: String(fifth._id) })).status, 200);
 });

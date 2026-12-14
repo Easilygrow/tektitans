@@ -13,6 +13,7 @@ import { PageBanner, CtaBanner } from '../../components/SiteBanner';
 const FAQ = [
   ['Do plans renew automatically?', 'No. Every plan runs for the period shown and then stops. Nothing is charged unless you choose a new plan.'],
   ['Is there a free trial?', 'Yes. Every new candidate and company can start with a free trial. No payment details are needed.'],
+  ['What does a promo code plan include?', 'Full access for the free period the code gives. Companies get AI job writing on 5 job posts; after that, choose a paid plan to keep using it. Candidates get the AI Resume Builder and ATS Checker, 30 runs a month.'],
   ['Can I get a refund?', 'Yes, within 7 days of payment if you have not used the paid plan. See the refund policy for details.'],
   ['Is the price per user?', 'No. A company plan covers the whole company: all jobs, all team members and all applicants.']
 ];

@@ -3,7 +3,7 @@
 // Candidates: every plan can apply, take skill tests and track applications. AI Resume Builder + ATS Checker: not on the
 // trial, 10 runs a month on 6 months, 30 on 1 year. 1 year also gets the "Top candidate" badge (shown first in company
 // search) and new-job alerts 24 hours before others. Companies: AI job writing is locked on the trial, 5 job posts on
-// 6 months, 15 on 1 year. An item { text, off: true } is shown crossed out: the plan does not include it.
+// 6 months, 15 on 1 year, 5 on a promo code plan (then a paid plan). An item { text, off: true } is shown crossed out: the plan does not include it.
 const BASE = {
   candidate: ['Apply to jobs from verified companies', 'Unlimited skill tests and verified scores', 'Application tracking and status alerts'],
   employer: ['Unlimited job posts that go live straight away', 'Job tests before applying (subject, topic, timer)', 'Applicant tracking, messages and CSV export', 'Search pre-assessed candidates', 'Invite your hiring team']
