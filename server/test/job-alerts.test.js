@@ -20,11 +20,11 @@ test('Top candidate: only a running 1 year (or 300+ day paid) plan', () => {
   assert.equal(isTopCandidate(null), false);
 });
 
-test('Resume AI runs per 30 days: trial 0, 6 months 10, 1 year and promo unlimited', () => {
+test('Resume AI runs per 30 days: trial 0, 6 months 10, 1 year and promo 30', () => {
   assert.equal(resumeAiMonthly(sub('trial', 0, 30)), 0);
   assert.equal(resumeAiMonthly(sub('half', 499, 182)), 10);
-  assert.equal(resumeAiMonthly(sub('year', 999, 365)), Infinity);
-  assert.equal(resumeAiMonthly(sub('promo', 0, 90)), Infinity);
+  assert.equal(resumeAiMonthly(sub('year', 999, 365)), 30);
+  assert.equal(resumeAiMonthly(sub('promo', 0, 90)), 30);
   assert.equal(resumeAiMonthly(sub('half', 499, 182, -1)), 0);
 });
 

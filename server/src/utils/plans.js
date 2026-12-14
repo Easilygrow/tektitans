@@ -59,11 +59,12 @@ function jobAiLimit(sub, now = new Date()) {
 // candidate search, and new-job alert emails 24 hours before other candidates. A paid plan of 300+ days counts too.
 const isTopCandidate = (sub, now = new Date()) => isActive(sub, now) && Number(sub.price) > 0 && (sub.plan === 'year' || (sub.plan !== 'half' && Number(sub.days) >= 300));
 
-// AI Resume Builder + ATS Checker runs per 30 days. Infinity: unlimited (1 year and promo code plans). 0: locked.
-// 6 months (and other shorter paid plans): 10 runs in 30 days. Free trial: locked. A daily fair-use cap applies to all.
+// AI Resume Builder + ATS Checker runs per 30 days (person's decision 2026-12-14: no unlimited). 0: locked.
+// 1 year and promo code plans: 30. 6 months (and other shorter paid plans): 10. Free trial: locked.
+// A daily fair-use cap (RESUME_AI_PER_DAY) applies on top.
 function resumeAiMonthly(sub, now = new Date()) {
   if (!isPremium(sub, now)) return 0;
-  if (sub.plan === 'promo' || isTopCandidate(sub, now)) return Infinity;
+  if (sub.plan === 'promo' || isTopCandidate(sub, now)) return Number(process.env.RESUME_AI_PER_MONTH_TOP) || 30;
   return Number(process.env.RESUME_AI_PER_MONTH) || 10;
 }
 

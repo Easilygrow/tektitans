@@ -33,11 +33,11 @@ const mine = (req, id) => {
 const MONTH = 30 * 86400000;
 const usedSince = (user, ms) => ResumeReview.countDocuments({ candidate: user._id, createdAt: { $gt: new Date(Date.now() - ms) } });
 
-// 6 months plan: 10 runs in 30 days; 1 year and promo plans: no monthly limit. Everyone: a daily fair-use cap.
+// 6 months plan: 10 runs in 30 days; 1 year and promo plans: 30. Everyone: a daily fair-use cap.
 async function checkLimit(user) {
   const monthly = resumeAiMonthly(user.subscription);
-  if (Number.isFinite(monthly) && (await usedSince(user, MONTH)) >= monthly) {
-    throw new HttpError(429, `Your plan includes ${monthly} Resume AI runs every 30 days and you have used them. Upgrade to the 1 year plan for unlimited runs.`, { needsUpgrade: true });
+  if (monthly && (await usedSince(user, MONTH)) >= monthly) {
+    throw new HttpError(429, `Your plan includes ${monthly} Resume AI runs every 30 days and you have used them. Upgrade to the 1 year plan for 30 runs a month.`, { needsUpgrade: true });
   }
   if ((await usedSince(user, 86400000)) >= perDay()) throw new HttpError(429, `You can run Resume AI up to ${perDay()} times in 24 hours. Come back later for more.`);
 }
@@ -123,7 +123,7 @@ router.get('/', ah(async (req, res) => {
     : [];
   const used = access.allowed ? await usedSince(req.user, 86400000) : 0;
   const monthly = resumeAiMonthly(req.user.subscription);
-  const perMonth = access.allowed && Number.isFinite(monthly) ? monthly : null; // null: no monthly limit
+  const perMonth = access.allowed ? monthly : null;
   const usedMonth = perMonth ? await usedSince(req.user, MONTH) : 0;
   res.json({ access, items: items.map(summaryOf), perDay: perDay(), usedToday: used, perMonth, usedMonth, hasProfileResume: !!(req.user.resume && req.user.resume.name) });
 }));
