@@ -2030,3 +2030,4 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 /* Candidate search: 1 year plan candidates ("Top candidate") */
 .cs-top { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
 .cs-top__badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; width: fit-content; }
+.pw-plan__features .sp-plan__off svg { color: currentColor !important; opacity: .7; }
