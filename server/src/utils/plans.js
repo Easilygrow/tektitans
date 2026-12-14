@@ -44,7 +44,18 @@ const unlocksJobTest = (sub) => isActive(sub);
 // Premium AI tools (AI Resume Builder + ATS Checker): a running paid plan or a promo code plan. The free trial does not count.
 const isPremium = (sub, now = new Date()) => isActive(sub, now) && (sub.plan === 'promo' || Number(sub.price) > 0);
 
+// AI writing on the post-a-job form: how many job posts per plan period may use it. Infinity: unlimited. 0: locked.
+// Free trial: none. 6 months: 5 jobs. 1 year: 15 jobs. Promo code plan: unlimited (product decision, 2026-12-14).
+function jobAiLimit(sub, now = new Date()) {
+  if (!isActive(sub, now)) return 0;
+  if (sub.plan === 'promo') return Infinity;
+  if (sub.plan === 'year') return 15;
+  if (sub.plan === 'half') return 5;
+  if (sub.plan === 'trial' || !(Number(sub.price) > 0)) return 0;
+  return Number(sub.days) >= 300 ? 15 : 5; // another paid plan the super admin made
+}
+
 // "90 days" -> "3 months", for plan names.
 const lengthText = (days) => (days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`);
 
-module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, lengthText };
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobAiLimit, lengthText };

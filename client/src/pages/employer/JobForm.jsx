@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useApi } from '../../api/hooks';
 import JobCard from '../../components/JobCard';
@@ -64,6 +64,9 @@ export default function JobForm({ admin = false }) {
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(null);
   const [eligOther, setEligOther] = useState(false);
+  // AI writing depends on the company plan (the super admin can always use it). aiUsed: this form used it, so the job counts.
+  const aiAccess = useApi(admin ? null : `/job-ai/access${id ? `?job=${id}` : ''}`);
+  const [aiUsed, setAiUsed] = useState(false);
 
   useEffect(() => {
     if (existing.data) {
@@ -107,7 +110,9 @@ export default function JobForm({ admin = false }) {
     closeOthers();
   }
   // AI writes one field from the details above it. The employer can edit the text, or press again for a new version.
+  const aiLocked = !admin && aiAccess.data && !aiAccess.data.allowed;
   async function aiWrite(field) {
+    if (aiLocked) { toast(aiAccess.data.reason === 'limit' ? `Your plan includes AI writing on ${aiAccess.data.limit} job posts, and all are used. Upgrade your plan for more.` : 'AI writing is for 6 months, 1 year and promo code plans. Upgrade your plan to use it.', 'error'); return; }
     if (!f.title.trim()) { toast('Enter the job title first, then AI can write this', 'error'); document.getElementById('j-title')?.focus(); return; }
     setAiBusy(field);
     try {
@@ -117,16 +122,17 @@ export default function JobForm({ admin = false }) {
         joining: f.joining, description: f.description, responsibilities: f.responsibilities, requirements: f.requirements, perks: f.perks,
         companyName: admin ? 'TekTitans' : user?.company?.name
       };
-      const { text } = await api('/job-ai/generate', { method: 'POST', body: { field, job } });
+      const { text } = await api('/job-ai/generate', { method: 'POST', body: { field, job, jobId: id } });
       setF((p) => ({ ...p, [field]: text }));
+      setAiUsed(true);
       toast('AI wrote this. Check it and edit as you need.');
     } catch (err) { toast(err.message || 'AI could not write this. Try again.', 'error'); } finally { setAiBusy(null); }
   }
   const aiBtn = (field) => (
-    <button type="button" className="ai-gen" onClick={() => aiWrite(field)} disabled={!!aiBusy}
-      title="Write with AI, using the details above" aria-label={`Write ${field === 'description' ? 'description' : 'this field'} with AI`}>
-      {aiBusy === field ? <span className="ai-gen__spin" aria-hidden="true" /> : <Icon name="sparkle" size={15} />}
-      <span>{aiBusy === field ? 'Writing…' : f[field]?.trim() ? 'Rewrite with AI' : 'Generate with AI'}</span>
+    <button type="button" className={`ai-gen ${aiLocked ? 'is-locked' : ''}`} onClick={() => aiWrite(field)} disabled={!!aiBusy}
+      title={aiLocked ? 'Upgrade your plan to use AI writing' : 'Write with AI, using the details above'} aria-label={`Write ${field === 'description' ? 'description' : 'this field'} with AI`}>
+      {aiBusy === field ? <span className="ai-gen__spin" aria-hidden="true" /> : <Icon name={aiLocked ? 'star' : 'sparkle'} size={15} />}
+      <span>{aiBusy === field ? 'Writing…' : aiLocked ? 'AI: upgrade plan' : f[field]?.trim() ? 'Rewrite with AI' : 'Generate with AI'}</span>
     </button>
   );
   const setMin = (i, k, v) => setF({ ...f, minScores: f.minScores.map((m, j) => (j === i ? { ...m, [k]: v } : m)) });
@@ -155,10 +161,11 @@ export default function JobForm({ admin = false }) {
         testBlocks: undefined, aiStatus: undefined,
         testCutoff: isTestMode ? f.testCutoff : '',
         testMinutes: isTestMode ? Number(f.testMinutes) : '',
-        testAutoReject: isTestMode && f.testAutoReject
+        testAutoReject: isTestMode && f.testAutoReject,
+        aiWritten: aiUsed || undefined
       };
       delete body.screening; // the server derives it from applyMode
-      ['_id', 'company', 'postedBy', 'status', 'createdAt', 'updatedAt', '__v', 'views', 'spamFlag', 'reviewNote'].forEach((k) => delete body[k]);
+      ['_id', 'company', 'postedBy', 'status', 'createdAt', 'updatedAt', '__v', 'views', 'spamFlag', 'reviewNote', 'aiWrittenAt'].forEach((k) => delete body[k]);
       const { job } = id ? await api(`/employer/jobs/${id}`, { method: 'PUT', body }) : await api(base, { method: 'POST', body });
       toast(job.status === 'approved' ? (id ? 'Job updated' : 'Job posted. It is now live.') : 'Job saved. It goes live after admin review.');
       nav(admin ? '/admin/jobs' : '/employer/jobs');
@@ -224,7 +231,11 @@ export default function JobForm({ admin = false }) {
               <div className="field"><label htmlFor="j-open">Openings</label><input id="j-open" className="input" type="number" min="1" value={f.openings} onChange={set('openings')} /></div>
               <div className="field"><label htmlFor="j-dl">Apply by</label><input id="j-dl" className="input" type="date" value={f.deadline} onChange={set('deadline')} min={new Date().toISOString().slice(0, 10)} /></div>
             </div>
-            <div className="field"><div className="row-between"><label htmlFor="j-desc">Description</label>{aiBtn('description')}</div><textarea id="j-desc" className="textarea" required value={f.description} onChange={set('description')} style={{ minHeight: 180 }} /></div>
+            <div className="field"><div className="row-between"><label htmlFor="j-desc">Description</label>{aiBtn('description')}</div><textarea id="j-desc" className="textarea" required value={f.description} onChange={set('description')} style={{ minHeight: 180 }} />
+              {!admin && aiAccess.data && (aiAccess.data.limit === null ? null : aiAccess.data.allowed
+                ? <span className="hint">AI writing: {aiAccess.data.used} of {aiAccess.data.limit} job posts used on your plan.</span>
+                : <span className="hint">{aiAccess.data.reason === 'limit' ? `AI writing: all ${aiAccess.data.limit} job posts on your plan are used.` : 'AI writing is for 6 months, 1 year and promo code plans.'} <Link to="/plans">Upgrade plan</Link></span>)}
+            </div>
           </section>
 
           <section className="pw-card stack-6">

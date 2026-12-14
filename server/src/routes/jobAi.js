@@ -1,11 +1,33 @@
 // AI writing help on the post-a-job form: fills one field (description, what you'll do, what we're looking for, perks)
 // from the details already entered. Nothing is saved here; the employer reviews and edits the text before posting.
 const router = require('express').Router();
+const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const { ah, HttpError } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { guard } = require('../utils/access');
 const { askJson } = require('../utils/ai');
+const { Job } = require('../models');
+const { subscriptionOf, jobAiLimit } = require('../utils/plans');
+
+// Who may use AI writing. The super admin always; a company by its plan: free trial none, 6 months 5 job posts,
+// 1 year 15, promo code plan unlimited, counted from the plan's start. A job that already used AI can always use it again.
+// limit null: unlimited. reason: 'plan' (plan does not include it) or 'limit' (all its AI jobs are used).
+async function jobAiAccess(user, jobId) {
+  if (user.role === 'superadmin') return { allowed: true, limit: null, used: 0 };
+  const sub = await subscriptionOf(user);
+  const limit = jobAiLimit(sub);
+  if (limit === Infinity) return { allowed: true, limit: null, used: 0 };
+  if (!limit) return { allowed: false, limit: 0, used: 0, reason: 'plan' };
+  const since = sub.startedAt ? new Date(sub.startedAt) : new Date(0);
+  const used = await Job.countDocuments({ company: user.company._id || user.company, aiWrittenAt: { $gte: since } });
+  if (jobId && mongoose.isValidObjectId(jobId) && await Job.exists({ _id: jobId, company: user.company._id || user.company, aiWrittenAt: { $gte: since } })) return { allowed: true, limit, used };
+  return used < limit ? { allowed: true, limit, used } : { allowed: false, limit, used, reason: 'limit' };
+}
+const LOCKED = {
+  plan: 'AI writing is for 6 months, 1 year and promo code plans. Upgrade your plan to use it.',
+  limit: (n) => `Your plan includes AI writing on ${n} job posts, and all are used. Upgrade your plan for more.`
+};
 
 router.use(requireAuth, requireRole('employer', 'superadmin'));
 // Employer team members need the post or jobs menu; admin team members need jobs.
@@ -52,8 +74,12 @@ function detailsOf(j, field) {
   return rows.filter(Boolean).join('\n');
 }
 
+router.get('/access', ah(async (req, res) => res.json(await jobAiAccess(req.user, req.query.job))));
+
 router.post('/generate', ah(async (req, res) => {
-  const { field, job = {} } = req.body || {};
+  const { field, job = {}, jobId } = req.body || {};
+  const access = await jobAiAccess(req.user, jobId);
+  if (!access.allowed) throw new HttpError(403, access.reason === 'limit' ? LOCKED.limit(access.limit) : LOCKED.plan, { needsUpgrade: true });
   const spec = FIELDS[field];
   if (!spec) throw new HttpError(400, 'Unknown field');
   if (!clip(job.title, 120)) throw new HttpError(400, 'Enter the job title first, then AI can write this.');
@@ -77,3 +103,4 @@ router.post('/generate', ah(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.jobAiAccess = jobAiAccess;
