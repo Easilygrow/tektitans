@@ -1314,15 +1314,19 @@ td .status { text-transform: capitalize; }
 .sel-steps__flow strong { color: var(--ink); font-weight: 600; }
 
 /* Candidate "Your application" with more than four steps: a vertical timeline */
-/* Each dot sits on the first text line; the line runs from this dot's centre to the next dot's centre, behind both, so it never breaks. */
-.jd-stages--many { grid-template-columns: 1fr; gap: 0; --dot: 12px; --lh: 20px; }
+/* Each marker sits on the first text line; the line runs from this marker's centre to the next one's, behind both, so it never breaks. */
+.jd-stages--many { grid-template-columns: 1fr; gap: 0; --dot: 20px; --lh: 20px; }
 .jd-stages--many li { display: block; position: relative; padding: 0 0 var(--space-4) calc(var(--dot) + var(--space-3)); font-size: 14px; line-height: var(--lh); text-transform: none; }
 .jd-stages--many li:last-child { padding-bottom: 0; }
-.jd-stages--many li span { position: absolute; left: 0; top: calc((var(--lh) - var(--dot)) / 2); width: var(--dot); height: var(--dot); border-radius: 50%; z-index: 1; }
+.jd-stages--many li span { position: absolute; left: 0; top: calc((var(--lh) - var(--dot)) / 2); display: grid; place-items: center; width: var(--dot); height: var(--dot); border-radius: 50%; z-index: 1; background: var(--surface-raised, var(--surface)); border: 2px solid var(--line); color: #fff; box-sizing: border-box; }
+.jd-stages--many li.is-on span { background: var(--accent); border-color: var(--accent); }
 .jd-stages--many li:not(:last-child)::after { content: ''; position: absolute; left: calc(var(--dot) / 2 - 1px); top: calc(var(--lh) / 2); height: 100%; width: 2px; background: var(--line); }
 .jd-stages--many li.is-done::after { background: var(--accent); }
-/* Rejected: the whole track turns red */
-.jd-stages.is-rejected li span, .jd-stages--many.is-rejected li:not(:last-child)::after { background: var(--danger); }
+/* Rejected: red ticks on steps done, red-outlined crosses on steps not reached, a solid red final Rejected step, red line throughout */
+.jd-stages--many.is-rejected li span { border-color: var(--danger); color: var(--danger); }
+.jd-stages--many.is-rejected li.is-on span, .jd-stages--many.is-rejected li.is-end span { background: var(--danger); color: #fff; }
+.jd-stages--many.is-rejected li:not(:last-child)::after { background: var(--danger); }
+.jd-stages--many li.is-end { color: var(--danger); }
 .sel-step--reject input { accent-color: var(--danger); }
 .sel-step--reject:hover, .sel-step--reject.is-on { border-color: var(--danger); }
 .sel-step--reject.is-on { background: color-mix(in srgb, var(--danger) 12%, transparent); }
