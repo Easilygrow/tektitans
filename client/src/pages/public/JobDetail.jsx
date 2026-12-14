@@ -6,7 +6,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../api/auth';
 import { CompanyLogo, ErrorBox, Icon, Spinner, Status, useToast } from '../../components/ui';
 import { useEffect } from 'react';
-import { ago, ctcRange, date, expRange, idFromParam, jobPath, modeLabel, stepTrack } from '../../utils';
+import { ago, ctcRange, date, expRange, idFromParam, joiningText, jobPath, modeLabel, stepTrack } from '../../utils';
 
 export const EMPLOYMENT = { 'full-time': 'Full-time', internship: 'Internship', contract: 'Contract', 'part-time': 'Part-time' };
 
