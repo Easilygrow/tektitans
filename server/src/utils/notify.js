@@ -2,10 +2,9 @@
 // Never throws: a failed email must not undo a status change.
 const { Application, Notification } = require('../models');
 const { sendMail } = require('./mail');
+const { applicationStatusEmail, siteUrl } = require('./emails');
 
-const siteUrl = () => (process.env.SITE_URL || (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0]).trim().replace(/\/$/, '');
 const LABEL = { applied: 'Applied', shortlisted: 'Shortlisted', interview: 'Interview', offer: 'Offer', rejected: 'Not selected' };
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function notifyStatus(appId) {
   try {
@@ -26,13 +25,11 @@ async function notifyStatus(appId) {
     const link = `/jobs/${app.job._id}`;
     await Notification.create({ user: app.candidate._id, title, text, link });
 
-    const url = siteUrl() + link;
-    await sendMail({
-      to: app.candidate.email,
-      subject: `${title} | TekTitans`,
-      text: `Hi ${app.candidate.name},\n\n${text}\n\nSee your application: ${url}\n\nTekTitans`,
-      html: `<p>Hi ${esc(app.candidate.name)},</p><p>${esc(text)}</p><p><a href="${esc(url)}">See your application</a></p><p>TekTitans</p>`
+    const mail = applicationStatusEmail({
+      name: app.candidate.name, job, company, status: app.status, step, when,
+      note: app.status === 'interview' ? app.interviewNote : '', link: siteUrl() + link
     });
+    await sendMail({ to: app.candidate.email, ...mail });
   } catch (e) {
     if (process.env.NODE_ENV !== 'test') console.error('[notify] application update not sent:', e.message);
   }

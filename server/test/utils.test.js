@@ -37,3 +37,22 @@ test('spam: fees and phone numbers are flagged', () => {
   assert.equal(spamCheck({ title: 'Dev', description: 'WhatsApp 9876543210 now' }), true);
   assert.equal(spamCheck({ title: 'Java Developer', description: 'Build APIs with Spring Boot', ctcMax: 500000 }), false);
 });
+
+const { applicationStatusEmail } = require('../src/utils/emails');
+test('application status email: branded HTML with job, company, status and button', () => {
+  const m = applicationStatusEmail({ name: 'Asha', job: 'SEO <Lead>', company: 'Acme', status: 'shortlisted', step: 'Shortlisted', link: 'https://x.in/jobs/1' });
+  assert.equal(m.subject, 'SEO <Lead>: moved to Shortlisted | TekTitans');
+  assert.match(m.html, /Tek<span[^>]*>Titans/);
+  assert.match(m.html, /SEO &lt;Lead&gt;/);
+  assert.match(m.html, /Acme/);
+  assert.match(m.html, /See your application<\/a>/);
+  assert.match(m.text, /See your application: https:\/\/x\.in\/jobs\/1/);
+});
+test('application status email: rejected and interview wording', () => {
+  const r = applicationStatusEmail({ name: 'A', job: 'Seo', company: 'Acme', status: 'rejected', step: 'Not selected', link: 'l' });
+  assert.equal(r.subject, 'Update on your Seo application | TekTitans');
+  assert.match(r.text, /decided not to move forward/);
+  const i = applicationStatusEmail({ name: 'A', job: 'Seo', company: 'Acme', status: 'interview', step: 'Interview', when: 'Mon, 15 Dec, 11:00 am', note: 'Bring ID', link: 'l' });
+  assert.match(i.html, /Mon, 15 Dec, 11:00 am/);
+  assert.match(i.html, /Bring ID/);
+});
