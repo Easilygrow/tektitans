@@ -99,11 +99,14 @@ function ScoreCard({ job, user, onApplied, id }) {
     return (
       <section className="db-card">
         <div className="row-between"><h2 className="jd-side-title">Your application</h2><Status value={app.status} /></div>
-        <ol className={`jd-stages ${labels.length > 4 ? 'jd-stages--many' : ''} ${rejected ? 'is-rejected' : ''}`} style={{ '--steps': labels.length }}>
-          {labels.map((s, i) => {
-            // is-on: step reached; is-done: the next step is reached too, so the line below this dot is filled.
-            const cls = [i < n && 'is-on', i + 1 < n && 'is-done'].filter(Boolean).join(' ');
-            return <li key={s} className={cls}><span />{s}</li>;
+        <ol className={`jd-stages jd-stages--many ${rejected ? 'is-rejected' : ''}`}>
+          {[...labels, ...(rejected ? ['Rejected'] : [])].map((s, i) => {
+            // Done steps get a tick (green, or red once rejected). After a rejection the steps not reached get a cross, then a final Rejected step.
+            const isEnd = rejected && i === labels.length;
+            const done = !isEnd && i < n;
+            const cls = [done && 'is-on', (i + 1 < n || (rejected && i < labels.length)) && 'is-done', isEnd && 'is-end'].filter(Boolean).join(' ');
+            const icon = done ? 'check' : rejected ? 'close' : null;
+            return <li key={s + i} className={cls}><span>{icon && <Icon name={icon} size={12} strokeWidth={3} />}</span>{s}</li>;
           })}
         </ol>
         <p className="db-muted" style={{ fontSize: 13 }}>Applied {date(app.createdAt)}</p>
