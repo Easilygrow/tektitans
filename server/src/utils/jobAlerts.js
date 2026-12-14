@@ -1,10 +1,12 @@
 // New-job alert emails (and a bell notification) to candidates whose skills match a job that went live.
 // 1 year plan candidates (isTopCandidate) get them straight away; everyone else 24 hours later.
-// runJobAlerts() is called every few minutes by the server (startJobAlerts); it never throws.
+// runJobAlerts() is called every few minutes by the server (startJobAlerts); it never throws. The same timer
+// also takes the Featured badge off jobs whose company's 1 year plan ended.
 const { Job, User, Notification } = require('../models');
 const { sendMail } = require('./mail');
 const { jobAlertEmail, siteUrl } = require('./emails');
 const { isTopCandidate } = require('./plans');
+const { unfeatureExpired } = require('./featuredJobs');
 
 const HOUR = 3600000;
 const EARLY_HOURS = 24;
@@ -67,7 +69,7 @@ function startJobAlerts(everyMs = 10 * 60000) {
   const tick = async () => {
     if (running) return;
     running = true;
-    try { await runJobAlerts(); } finally { running = false; }
+    try { await runJobAlerts(); await unfeatureExpired().catch(() => {}); } finally { running = false; }
   };
   timer = setInterval(tick, everyMs);
   timer.unref();

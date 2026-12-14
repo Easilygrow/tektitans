@@ -54,7 +54,7 @@ export default function JobCard({ job, onChange, variant }) {
           <CompanyLogo className="jc__logo jm__logo" name={job.company?.name} jobId={job._id} />
           <div className="jm__head">
             <h3><Link to={jobPath(job)}>{job.title}</Link></h3>
-            <span>{job.company?.name}</span>
+            <span>{job.company?.name}{job.plan === 'featured' && <span className="jc-featured"><Icon name="star" size={12} />Featured</span>}</span>
           </div>
           {saveBtn}
         </div>
@@ -73,7 +73,7 @@ export default function JobCard({ job, onChange, variant }) {
           <div className="jc__co"><strong>{job.company?.name}</strong><span>{ago(job.createdAt)}</span></div>
           {saveBtn}
         </div>
-        <h3 className="jc__title"><Link to={jobPath(job)}>{job.title}</Link></h3>
+        <h3 className="jc__title"><Link to={jobPath(job)}>{job.title}</Link>{job.plan === 'featured' && <span className="jc-featured"><Icon name="star" size={12} />Featured</span>}</h3>
         <ul className="jc__meta">
           <li><Icon name="mapPin" size={15} />{job.location} · {modeLabel[job.workMode]}</li>
           <li><Icon name="briefcase" size={15} />{expRange(job)}</li>
@@ -99,7 +99,7 @@ export default function JobCard({ job, onChange, variant }) {
         {saveBtn}
       </div>
       <div className="stack-2" style={{ gap: 'var(--space-1)' }}>
-        <h3 className="pw-h4" style={{ fontSize: 20 }}><Link to={jobPath(job)}>{job.title}</Link></h3>
+        <h3 className="pw-h4" style={{ fontSize: 20 }}><Link to={jobPath(job)}>{job.title}</Link>{job.plan === 'featured' && <span className="jc-featured"><Icon name="star" size={12} />Featured</span>}</h3>
         <p className="pw-support">{job.location} · {modeLabel[job.workMode]} · {expRange(job)}</p>
         <p style={{ margin: 0, fontWeight: 600, fontSize: 15 }}>{ctcRange(job)}</p>
       </div>
