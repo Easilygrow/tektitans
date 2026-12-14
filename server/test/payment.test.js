@@ -97,3 +97,30 @@ test('a free plan (promo or trial) can switch to a paid plan any time; a running
   assert.equal(locked.status, 400);
   assert.match(locked.body.error, /active until/);
 });
+
+test('a company buys extra job posts: priced per post, added once to its plan period', async () => {
+  const { Company, Job } = require('../src/models');
+  const cid = new mongoose.Types.ObjectId();
+  const co = { _id: cid, subscription: { plan: 'half', name: '6 months', price: 499, days: 182, startedAt: new Date(Date.now() - 86400000), endsAt: new Date(Date.now() + 90 * 86400000) }, extraJobs: [] };
+  Company.findById = () => ({ select: () => ({ lean: async () => co }) });
+  Company.updateOne = async (_q, u) => { if (u.$push) co.extraJobs.push(u.$push.extraJobs); };
+  Job.countDocuments = async () => 3;
+  user = User.hydrate({ _id: new mongoose.Types.ObjectId(), name: 'Acme HR', email: 'hr@example.test', role: 'employer', status: 'active', company: cid });
+
+  assert.equal((await as(request(app).post('/api/subscription/jobs-order')).send({ count: 0 })).status, 400);
+  const o = await as(request(app).post('/api/subscription/jobs-order')).send({ count: 2 });
+  assert.equal(o.status, 200);
+  assert.equal(calls[0].body.amount, 2 * 199 * 100, 'price per extra job post, in paise');
+  orders[0]._id = orders[0].orderId;
+  const body = { razorpay_order_id: 'order_123', razorpay_payment_id: 'pay_9', razorpay_signature: sign('order_123', 'pay_9') };
+  const ok = await as(request(app).post('/api/subscription/verify')).send(body);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.extraJobs, 2);
+  assert.deepEqual({ limit: ok.body.quota.limit, left: ok.body.quota.left }, { limit: 5, left: 2 });
+  assert.equal(logs.length, 0, 'no plan change');
+  await as(request(app).post('/api/subscription/verify')).send(body);
+  assert.equal(co.extraJobs.length, 1, 'paid once');
+
+  user = User.hydrate({ _id: new mongoose.Types.ObjectId(), name: 'Asha', email: 'a@example.test', role: 'candidate', status: 'active' });
+  assert.equal((await as(request(app).post('/api/subscription/jobs-order')).send({ count: 1 })).status, 403, 'candidates cannot buy job posts');
+});

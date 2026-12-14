@@ -457,7 +457,9 @@ const paymentOrderSchema = new Schema(
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     company: { type: Schema.Types.ObjectId, ref: 'Company' },
     audience: { type: String, enum: ['candidate', 'employer'], required: true },
+    kind: { type: String, enum: ['plan', 'jobs'], default: 'plan' }, // jobs: extra job posts for a company
     plan: String, name: String, days: Number,
+    count: Number, // kind 'jobs': how many job posts
     amount: Number, // ₹ (Razorpay gets paise)
     status: { type: String, enum: ['created', 'paid'], default: 'created' },
     paymentId: String,

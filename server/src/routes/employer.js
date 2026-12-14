@@ -15,7 +15,8 @@ const { sendApplicantMessage } = require('../utils/message');
 const { toCSV } = require('../utils/csv');
 const { spamCheck } = require('../utils/spam');
 const { subscriptionOf, unlocksJobTest, isActive, isTopCandidate } = require('../utils/plans');
-const { jobQuota } = require('../utils/jobQuota');
+const { jobQuota, extraJobPrice, MAX_EXTRA_PER_ORDER } = require('../utils/jobQuota');
+const razorpay = require('../utils/razorpay');
 const { questionScope } = require('../utils/questions');
 const { jobAiAccess } = require('./jobAi');
 
@@ -173,7 +174,7 @@ router.post('/jobs', ah(async (req, res) => {
 }));
 
 // GET /api/employer/job-quota — job posts in the current plan period: plan's own + bought, used and left.
-router.get('/job-quota', ah(async (req, res) => res.json(await jobQuota(req.user))));
+router.get('/job-quota', ah(async (req, res) => res.json({ ...(await jobQuota(req.user)), price: extraJobPrice(), maxPerOrder: MAX_EXTRA_PER_ORDER, payments: razorpay.paymentsEnabled() })));
 
 router.get('/jobs/:id', ah(async (req, res) => res.json({ job: await myJob(req, req.params.id) })));
 

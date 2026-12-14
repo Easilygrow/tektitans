@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import BuyJobPosts from '../../components/BuyJobPosts';
 import { api } from '../../api/client';
 import { useApi } from '../../api/hooks';
 import JobCard from '../../components/JobCard';
@@ -189,7 +190,7 @@ export default function JobForm({ admin = false }) {
     <>
       <div className="page-head"><div><h1 className="pw-h2">{id ? 'Edit job' : 'Post a job'}</h1><p className="pw-support">{admin ? 'Posted as TekTitans. The job goes live straight away, without review.' : 'Jobs go live as soon as you post them.'}</p></div></div>
       <ErrorBox error={error} />
-      {noPosts && <div className="callout callout--danger job-quota"><span><strong>All {quota.data.limit} job {quota.data.limit === 1 ? 'post' : 'posts'} on your plan are used.</strong> Buy more job posts or upgrade your plan to post this job. Posted jobs cannot be deleted; make old ones inactive from Jobs.</span><Link className="pw-btn pw-btn--secondary pw-btn--sm" to="/plans">Upgrade plan</Link></div>}
+      {noPosts && <div className="callout callout--danger job-quota"><span><strong>All {quota.data.limit} job {quota.data.limit === 1 ? 'post' : 'posts'} on your plan are used.</strong> Buy more job posts or upgrade your plan to post this job. Posted jobs cannot be deleted; make old ones inactive from Jobs.</span><span className="pw-actions"><BuyJobPosts quota={quota.data} onDone={() => quota.reload()} /><Link className="pw-btn pw-btn--secondary pw-btn--sm" to="/plans">Upgrade plan</Link></span></div>}
       {quota.data?.active && !noPosts && <p className="pw-support" style={{ fontSize: 14 }}>Job posts: {quota.data.used} of {quota.data.limit} used on your plan. A posted job cannot be deleted, only made inactive.</p>}
       <form className="two-col" onSubmit={submit}>
         <div className="main-col">

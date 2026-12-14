@@ -4,6 +4,7 @@ import { useApi } from '../../api/hooks';
 import { api, qs } from '../../api/client';
 import { Empty, ErrorBox, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
 import { ctcRange, date, jobPath } from '../../utils';
+import BuyJobPosts from '../../components/BuyJobPosts';
 
 export default function EmployerJobs() {
   const [params, setParams] = useSearchParams();
@@ -30,7 +31,7 @@ export default function EmployerJobs() {
       {quota.data?.active && (
         <div className={`callout ${quota.data.left ? '' : 'callout--danger'} job-quota`}>
           <span><strong>Job posts: {quota.data.used} of {quota.data.limit} used</strong> in your current plan{quota.data.extra ? ` (${quota.data.plan} in the plan + ${quota.data.extra} bought)` : ''}. {quota.data.left ? `${quota.data.left} left.` : 'All are used.'} Posted jobs cannot be deleted; make them inactive instead.</span>
-          {!quota.data.left && <Link className="pw-btn pw-btn--secondary pw-btn--sm" to="/plans">Upgrade plan</Link>}
+          <span className="pw-actions"><BuyJobPosts quota={quota.data} onDone={() => quota.reload()} className={`pw-btn ${quota.data.left ? 'pw-btn--secondary' : 'pw-btn--primary'} pw-btn--sm`} />{!quota.data.left && <Link className="pw-btn pw-btn--secondary pw-btn--sm" to="/plans">Upgrade plan</Link>}</span>
         </div>
       )}
       <div className="chips">{['', 'approved', 'pending', 'rejected', 'closed'].map((s) => <button key={s || 'all'} className="chip" aria-pressed={status === s} style={{ textTransform: 'capitalize' }} onClick={() => setParams(s ? { status: s } : {})}>{s === 'approved' ? 'Live' : s === 'closed' ? 'Inactive' : s || 'All'}</button>)}</div>

@@ -3,6 +3,10 @@
 const { Job, Company } = require('../models');
 const { subscriptionOf, jobPostLimit } = require('./plans');
 
+// Price of one extra job post in ₹ (EXTRA_JOB_PRICE overrides).
+const extraJobPrice = () => Number(process.env.EXTRA_JOB_PRICE) || 199;
+const MAX_EXTRA_PER_ORDER = 20;
+
 async function jobQuota(user) {
   const companyId = user.company && (user.company._id || user.company);
   const sub = await subscriptionOf(user);
@@ -16,4 +20,4 @@ async function jobQuota(user) {
   return { plan, extra, limit, used, left: Math.max(0, limit - used), active: true, since };
 }
 
-module.exports = { jobQuota };
+module.exports = { jobQuota, extraJobPrice, MAX_EXTRA_PER_ORDER };
