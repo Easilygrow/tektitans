@@ -26,6 +26,7 @@ function createApp() {
   app.use('/api/resume-ai', require('./routes/resumeAi'));
   app.use('/api/coding', require('./routes/coding'));
   app.use('/api/employer', require('./routes/employer'));
+  app.use('/api/job-ai', require('./routes/jobAi'));
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api/meta', require('./routes/meta'));
   app.use('/api/bank', require('./routes/bank'));

@@ -2009,3 +2009,13 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
   .cd-kpi__value { font-size: 26px; }
   .cd-kpi__label { font-size: 14px; }
 }
+
+/* Post a job: AI writing button beside a field label, and Skills + Eligibility side by side */
+.ai-gen { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); cursor: pointer; }
+.ai-gen:hover:not(:disabled) { border-color: var(--accent); }
+.ai-gen:disabled { opacity: .6; cursor: progress; }
+.ai-gen__spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: ai-gen-spin .7s linear infinite; }
+@keyframes ai-gen-spin { to { transform: rotate(360deg); } }
+.form-grid--skills { grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 720px) { .form-grid--skills { grid-template-columns: 1fr; } }
