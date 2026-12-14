@@ -33,6 +33,7 @@ function inMemory(Model) {
 const reviews = inMemory(M.ResumeReview);
 const files = inMemory(M.ResumeFile);
 const jobs = inMemory(M.Job);
+const downloads = inMemory(M.ResumeDownload);
 
 const DAY = 86400000;
 const plan = (p) => ({ ...p, startedAt: new Date(), endsAt: new Date(Date.now() + 30 * DAY) });
@@ -149,4 +150,35 @@ test('builder uses the profile; daily limit counts deleted reports', async () =>
   assert.equal((await as('promo', 'delete', `/api/resume-ai/${b.body.report._id}`)).status, 200);
   assert.equal((await as('promo', 'get', '/api/resume-ai')).body.usedToday, 5);
   assert.equal((await as('promo', 'post', '/api/resume-ai/build').send({})).status, 429);
+});
+
+test('6 months plan: 2 AI resume generations and 2 downloads per 30 days; ATS checks are counted apart', async () => {
+  const u = people.paid;
+  reviews.length = 0; downloads.length = 0;
+  const old = new Date(Date.now() - 31 * DAY);
+  reviews.push({ _id: new M.ResumeReview()._id, candidate: u._id, kind: 'build', status: 'done', createdAt: old, resume: { name: 'Ravi' } });
+  const lim = async () => (await as('paid', 'get', '/api/resume-ai')).body.limits;
+  assert.deepEqual(await lim(), { checks: { per: 10, used: 0 }, generate: { per: 2, used: 0 }, downloads: { per: 2, used: 0 } }, 'older than 30 days: not counted');
+  const ids = [];
+  for (let i = 0; i < 2; i++) {
+    const b = await as('paid', 'post', '/api/resume-ai/build').send({});
+    assert.equal(b.status, 201);
+    ids.push(b.body.report._id);
+  }
+  const third = await as('paid', 'post', '/api/resume-ai/build').send({});
+  assert.equal(third.status, 429);
+  assert.match(third.body.error, /2 AI resume generations.*1 year plan gives 5/);
+  assert.equal((await as('paid', 'post', '/api/resume-ai/check').send({ source: 'text', text: RESUME_TEXT })).status, 201, 'ATS checks still allowed');
+
+  for (let i = 0; i < 2; i++) {
+    const d = await as('paid', 'post', `/api/resume-ai/${ids[0]}/pdf`).send({});
+    assert.equal(d.status, 200);
+    assert.equal(d.headers['content-type'], 'application/pdf');
+  }
+  const d3 = await as('paid', 'post', `/api/resume-ai/${ids[0]}/pdf`).send({});
+  assert.equal(d3.status, 429);
+  assert.match(d3.body.error, /2 resume downloads/);
+  assert.deepEqual((await lim()).downloads, { per: 2, used: 2 });
+  assert.deepEqual((await lim()).generate, { per: 2, used: 2 });
+  assert.equal((await lim()).checks.used, 1);
 });

@@ -1,7 +1,7 @@
 // What each plan really gives, shown on the plan cards (/plans, /pricing, /employers).
-// Keep in step with the server: server/src/utils/plans.js (isPremium, resumeAiMonthly, isTopCandidate, jobPostLimit).
+// Keep in step with the server: server/src/utils/plans.js (isPremium, resumeAiMonthly, isTopCandidate, jobPostLimit, resumeGenMonthly).
 // Candidates: every plan can apply, take skill tests and track applications. AI Resume Builder + ATS Checker: not on the
-// trial, 10 runs a month on 6 months, 30 on 1 year. 1 year also gets the "Top candidate" badge (shown first in company
+// trial; 6 months 2 resumes (generate + download) and 10 ATS checks a month, 1 year 5 and 30. 1 year also gets the "Top candidate" badge (shown first in company
 // search) and new-job alerts 24 hours before others. Companies: job posts (jobPostLimit) trial and promo
 // 1, 6 months 3, 1 year 10; more can be bought. AI job writing works on every allowed job post. An item { text, off: true } is shown crossed out: the plan does not include it.
 const BASE = {
@@ -11,8 +11,8 @@ const BASE = {
 const PLAN_FEATURES = {
   candidate: {
     trial: [...BASE.candidate, { text: 'AI Resume Builder and ATS Checker', off: true }],
-    half: [...BASE.candidate, 'AI Resume Builder and ATS Checker: 10 runs a month', { text: 'Top candidate badge and early job alerts', off: true }],
-    year: [...BASE.candidate, 'AI Resume Builder and ATS Checker: 30 runs a month', '"Top candidate" badge: shown first to companies', 'New job alerts 24 hours before others']
+    half: [...BASE.candidate, 'AI Resume Builder: 2 resumes a month (generate and download)', 'ATS Checker: 10 checks a month', { text: 'Top candidate badge and early job alerts', off: true }],
+    year: [...BASE.candidate, 'AI Resume Builder: 5 resumes a month (generate and download)', 'ATS Checker: 30 checks a month', '"Top candidate" badge: shown first to companies', 'New job alerts 24 hours before others']
   },
   employer: {
     trial: ['1 job post', ...BASE.employer, 'AI job writing on your job post'],
