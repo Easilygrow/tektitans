@@ -558,8 +558,8 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
   .db-card.jd-body, .jd-grid .db-card { padding: var(--space-5, 20px); }
 }
 .jd-apply { display: flex; flex-direction: column; gap: var(--space-6); }
-.jd-sec--mobile { display: none; }
-@media (max-width: 1100px) { .jd-sec--mobile { display: flex; } }
+.jd-sec.jd-sec--mobile { display: none; }
+@media (max-width: 1100px) { .jd-sec.jd-sec--mobile { display: flex; } }
 /* One column: show the apply card right after the header, then the description, details, and similar jobs. */
 @media (max-width: 1100px) {
   .jd-grid { display: flex; flex-direction: column; align-items: stretch; }
