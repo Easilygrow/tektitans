@@ -193,7 +193,9 @@ const companySchema = new Schema(
     // Super admin controls: an inactive company cannot log in and its jobs are taken down;
     // paymentDue ends a free trial or promo plan and makes the company buy a paid plan.
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-    paymentDue: Boolean
+    paymentDue: Boolean,
+    // Extra job posts bought on top of the plan's own. They count in the plan period they were bought in.
+    extraJobs: [{ _id: false, count: Number, price: Number, paidAt: Date, orderId: String, paymentId: String }]
   },
   { timestamps: true }
 );

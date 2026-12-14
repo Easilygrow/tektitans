@@ -23,6 +23,6 @@ export const SOCIAL = {
 // Launch offer shown on the For Companies page. Set to null to hide it.
 export const FOUNDING_OFFER = {
   title: 'Founding partner offer',
-  text: 'The first 50 companies to join get 3 months of full access free: post unlimited jobs, use custom skill tests and track applicants, with no payment details needed.',
+  text: 'The first 50 companies to join get 3 months free: post a job, use custom skill tests and track applicants, with no payment details needed.',
   cta: 'Claim your free 3 months'
 };
