@@ -2022,6 +2022,10 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .form-grid--skills { grid-template-columns: 1fr 1fr; align-items: start; }
 @media (max-width: 720px) { .form-grid--skills { grid-template-columns: 1fr; } }
 .ai-gen.is-locked { background: var(--surface-subtle); color: var(--ink-muted, var(--line-strong)); border-color: var(--line); }
+/* Input with a fixed unit after the value, e.g. "30 days" */
+.input-suffix { position: relative; }
+.input-suffix .input { padding-right: 64px; }
+.input-suffix__text { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; font-size: 15px; }
 
 /* Candidate search: 1 year plan candidates ("Top candidate") */
 .cs-top { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }

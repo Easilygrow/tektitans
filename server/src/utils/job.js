@@ -27,7 +27,11 @@ function readJobBody(body, { canTest = true } = {}) {
   if (data.employmentType !== undefined && !EMPLOYMENT_TYPES.includes(data.employmentType)) throw new HttpError(400, 'Choose a valid employment type');
   // Reject is always part of the selection process (shown by default); the old per-job switch is ignored.
   data.rejectStep = true;
-  if (data.joining !== undefined) data.joining = String(data.joining).trim().slice(0, 60);
+  if (data.joining !== undefined) {
+    data.joining = String(data.joining).trim().slice(0, 60);
+    // The form sends a number of days: saved as "15 days" ("Immediate" for 0).
+    if (/^\d+$/.test(data.joining)) { const n = Math.min(Number(data.joining), 365); data.joining = n === 0 ? 'Immediate' : `${n} ${n === 1 ? 'day' : 'days'}`; }
+  }
   if (data.applyMode !== undefined) {
     if (!['direct', 'test', 'external'].includes(data.applyMode)) throw new HttpError(400, 'Choose how candidates apply');
     if (data.applyMode === 'external') {

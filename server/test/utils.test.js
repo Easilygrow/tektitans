@@ -56,3 +56,13 @@ test('application status email: rejected and interview wording', () => {
   assert.match(i.html, /Mon, 15 Dec, 11:00 am/);
   assert.match(i.html, /Bring ID/);
 });
+
+test('job joining: a number of days is saved as text; other text is kept', () => {
+  const { readJobBody } = require('../src/utils/job');
+  const j = (joining) => readJobBody({ joining }).joining;
+  assert.equal(j('15'), '15 days');
+  assert.equal(j('1'), '1 day');
+  assert.equal(j('0'), 'Immediate');
+  assert.equal(j('900'), '365 days');
+  assert.equal(j('2-3 weeks'), '2-3 weeks');
+});

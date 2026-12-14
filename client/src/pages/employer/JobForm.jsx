@@ -6,7 +6,7 @@ import JobCard from '../../components/JobCard';
 import SkillPicker, { hasSkill } from '../../components/SkillPicker';
 import AiJobTest, { MAX_AI_SKILLS, emptyAiTest } from '../../components/AiJobTest';
 import { ErrorBox, Icon, Spinner, useToast } from '../../components/ui';
-import { DEFAULT_SELECTION, SELECTION_STEPS } from '../../utils';
+import { DEFAULT_SELECTION, SELECTION_STEPS, joiningDays, joiningText } from '../../utils';
 
 // Keeps ticked steps in the list's order (custom steps from older jobs go last).
 const orderSteps = (list) => [...list].sort((a, b) => (SELECTION_STEPS.indexOf(a) + 1 || 99) - (SELECTION_STEPS.indexOf(b) + 1 || 99));
@@ -35,7 +35,6 @@ const TEST_PLAN_TIP = 'Choose a plan to use the job test';
 // Eligibility is one of these (no overlaps), or Others with the employer's own text (older jobs' free text shows there too).
 const ELIGIBILITY = ['Any graduate', 'Any post graduate', 'B.Tech / B.E.', 'M.Tech / M.E.', 'BCA', 'MCA', 'B.Sc', 'M.Sc', 'B.Com', 'BBA', 'MBA / PGDM', 'Diploma', '12th pass'];
 const OTHER = '__other';
-const JOINING = ['Immediate', 'Within 15 days', 'Within 30 days', 'Within 60 days'];
 const lines = (a) => (Array.isArray(a) ? a.join('\n') : a || '');
 const toLakh = (v) => (v === '' || v === null || v === undefined ? '' : String(v / 100000));
 const fromLakh = (v) => (v === '' ? '' : Math.round(Number(v) * 100000));
@@ -76,6 +75,9 @@ export default function JobForm({ admin = false }) {
         ctcMin: toLakh(j.ctcMin), ctcMax: toLakh(j.ctcMax),
         deadline: j.deadline ? j.deadline.slice(0, 10) : '',
         minScores: j.minScores?.length ? j.minScores : [],
+        joining: joiningDays(j.joining),
+        // Older free text that is not a number of days ("2-3 weeks") is kept until the poster enters days.
+        joiningRaw: joiningDays(j.joining) === '' ? j.joining || '' : '',
         responsibilities: lines(j.responsibilities), requirements: lines(j.requirements), perks: lines(j.perks),
         // Older jobs kept the process as "A → B → C" text.
         rejectStep: true, // Reject is always available
@@ -119,7 +121,7 @@ export default function JobForm({ admin = false }) {
       const job = {
         title: f.title, skills: f.skills, eligibility: f.eligibility, experienceMin: f.experienceMin, experienceMax: f.experienceMax,
         employmentType: f.employmentType, workMode: f.workMode, location: f.location, ctcMin: fromLakh(f.ctcMin), ctcMax: fromLakh(f.ctcMax),
-        joining: f.joining, description: f.description, responsibilities: f.responsibilities, requirements: f.requirements, perks: f.perks,
+        joining: f.joining !== '' ? joiningText(f.joining) : f.joiningRaw, description: f.description, responsibilities: f.responsibilities, requirements: f.requirements, perks: f.perks,
         companyName: admin ? 'TekTitans' : user?.company?.name
       };
       const { text } = await api('/job-ai/generate', { method: 'POST', body: { field, job, jobId: id } });
@@ -154,6 +156,7 @@ export default function JobForm({ admin = false }) {
       const isTestMode = f.applyMode === 'test';
       const body = {
         ...f,
+        joining: f.joining !== '' ? joiningText(f.joining) : f.joiningRaw || '', joiningRaw: undefined,
         ctcMin: fromLakh(f.ctcMin), ctcMax: fromLakh(f.ctcMax),
         minScores: f.applyMode !== 'direct' ? [] : f.minScores.filter((m) => m.skill).map((m) => ({ skill: m.skill, score: Number(m.score) })),
         applyUrl: f.applyMode === 'external' ? f.applyUrl.trim() : '',
@@ -243,8 +246,12 @@ export default function JobForm({ admin = false }) {
             <div className="form-grid">
               <div className="field"><label htmlFor="j-type">Employment type</label><select id="j-type" className="select" value={f.employmentType} onChange={set('employmentType')}>{EMPLOYMENT.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
               <div className="field"><label htmlFor="j-join">Joining</label>
-                <input id="j-join" className="input" list="joining-list" value={f.joining} onChange={set('joining')} placeholder="e.g. Within 30 days" maxLength={60} />
-                <datalist id="joining-list">{JOINING.map((v) => <option key={v} value={v} />)}</datalist>
+                <div className="input-suffix">
+                  <input id="j-join" className="input" type="number" inputMode="numeric" min={0} max={365} step={1} value={f.joining}
+                    onChange={(e) => setF({ ...f, joining: e.target.value.replace(/\D/g, '').slice(0, 3) })} placeholder={f.joiningRaw ? f.joiningRaw : 'e.g. 30'} aria-describedby="j-join-hint" />
+                  <span className="input-suffix__text" aria-hidden="true">days</span>
+                </div>
+                <span className="hint" id="j-join-hint">Days to join after the offer. 0 means immediate.</span>
               </div>
             </div>
             {LISTS.map(([k, label, ph]) => (
