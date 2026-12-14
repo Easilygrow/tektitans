@@ -66,3 +66,17 @@ test('job joining: a number of days is saved as text; other text is kept', () =>
   assert.equal(j('900'), '365 days');
   assert.equal(j('2-3 weeks'), '2-3 weeks');
 });
+
+const { rankRelated, titleWords } = require('../src/utils/relatedJobs');
+test('related jobs: shared skills, title words and city rank; unrelated and same job left out', () => {
+  const job = { _id: 'a', title: 'Java Developer', skills: ['Java', 'SQL'], location: 'Noida, UP' };
+  const others = [
+    { _id: 'a', title: 'Java Developer', skills: ['Java'], location: 'Noida' },
+    { _id: 'b', title: 'Graphic Designer', skills: ['Figma'], location: 'Pune' },
+    { _id: 'c', title: 'Backend Engineer', skills: ['java', 'sql'], location: 'Delhi', createdAt: '2026-01-01' },
+    { _id: 'd', title: 'Sales Associate', skills: ['Sales'], location: 'Noida' },
+    { _id: 'e', title: 'React Developer', skills: ['React'], location: 'Delhi', plan: 'featured' }
+  ];
+  assert.deepEqual(rankRelated(job, others).map((j) => j._id), ['c', 'e', 'd']);
+  assert.deepEqual(titleWords('Sr. Java Developer (Spring Boot)'), ['java', 'developer', 'spring', 'boot']);
+});

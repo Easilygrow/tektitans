@@ -8,6 +8,7 @@ const { notifyStatus } = require('../utils/notify');
 const { closeOverdue } = require('../utils/attempts');
 const { isActive } = require('../utils/plans');
 const { hasJobTest, expectedQuestions } = require('../utils/jobAiTest');
+const { relatedQuery, rankRelated } = require('../utils/relatedJobs');
 
 const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -111,13 +112,17 @@ router.get('/:id', optionalAuth, ah(async (req, res) => {
   if (u && u.role === 'candidate') {
     application = await Application.findOne({ job: job._id, candidate: u._id }).select('status stage history createdAt interviewAt interviewNote');
   }
-  const [applicants, similarDocs, moreFromCompany] = await Promise.all([
+  // Related jobs: live jobs sharing skills, title words or the city (see utils/relatedJobs.js), best matches first.
+  const relQ = relatedQuery(job);
+  const [applicants, pool, moreFromCompany] = await Promise.all([
     Application.countDocuments({ job: job._id }),
-    job.skills.length
-      ? Job.find({ ...LIVE(), _id: { $ne: job._id }, skills: { $in: job.skills } }).sort({ plan: -1, createdAt: -1 }).limit(3).populate('company', 'name')
+    relQ
+      ? Job.find({ $and: [LIVE(), relQ] }).sort({ plan: -1, createdAt: -1 }).limit(200)
+        .select('-description -responsibilities -requirements -perks -testBlocks -aiTest').populate('company', 'name verification')
       : [],
     Job.countDocuments({ ...LIVE(), company: job.company._id, _id: { $ne: job._id } })
   ]);
+  const similarDocs = rankRelated(job, pool, 6);
   // Applicant counts for the similar jobs, in one query.
   const simCounts = similarDocs.length
     ? await Application.aggregate([{ $match: { job: { $in: similarDocs.map((j) => j._id) } } }, { $group: { _id: '$job', n: { $sum: 1 } } }])
@@ -128,9 +133,15 @@ router.get('/:id', optionalAuth, ah(async (req, res) => {
     return {
       _id: s._id, title: s.title, location: s.location, workMode: s.workMode, experienceMin: s.experienceMin, experienceMax: s.experienceMax,
       ctcMin: s.ctcMin, ctcMax: s.ctcMax, createdAt: s.createdAt, skills: s.skills, openings: s.openings, applicants: simApplicants.get(String(s._id)) || 0,
-      company: s.company, minScores: s.minScores, qualifies: s.qualifies, matchBreakdown: s.matchBreakdown
+      company: s.company, minScores: s.minScores, qualifies: s.qualifies, matchBreakdown: s.matchBreakdown,
+      plan: s.plan, applyMode: s.applyMode, applyUrl: s.applyUrl, testMinutes: s.testMinutes, saved: s.saved
     };
   });
+  if (u && u.role === 'candidate' && similar.length) {
+    // So the cards show "Applied" instead of an Apply button.
+    const done = new Set((await Application.find({ candidate: u._id, job: { $in: similar.map((j) => j._id) } }).select('job')).map((a) => String(a.job)));
+    similar.forEach((j) => { j.applied = done.has(String(j._id)); });
+  }
   res.json({ job: shapeJob(job, u, { application, applicants, moreFromCompany }), similar });
 }));
 

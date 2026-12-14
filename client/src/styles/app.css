@@ -568,7 +568,6 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
   .jd-grid .db-side > * { order: 3; }
   .jd-grid .jd-apply { order: 1; }
   .jd-grid .jd-body { order: 2; }
-  .jd-grid .jd-similar-card { order: 4; }
 }
 
 .jd-body { gap: var(--space-6); }
@@ -591,22 +590,13 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
   .jd-steps li svg { align-self: center; transform: rotate(90deg); }
 }
 
-.jd-similar { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.jd-sim { display: flex; flex-direction: column; gap: 4px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
-.jd-sim:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); }
-.jd-sim__co { font-size: 12px; font-weight: 600; color: var(--accent); }
-.jd-sim strong { font-size: 15px; line-height: 1.3; }
-.jd-sim__meta { font-size: 13px; color: var(--ink-subtle); }
-.jd-sim__btn { width: 100%; justify-content: center; gap: 6px; margin-top: var(--space-3); border-radius: var(--radius-full); }
-.jd-sim:hover .jd-sim__btn { background: var(--accent-soft) !important; }
-.jd-sim__full { display: none; }
-@media (max-width: 1100px) {
-  .jd-sim .jd-sim__meta { display: none; }
-  .jd-sim__full { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2); }
-}
-.jd-sim__state { display: inline-flex; align-items: center; gap: 4px; margin-top: var(--space-1); font-size: 13px; font-weight: 600; }
-.is-ok.jd-sim__state, .jd-score__state.is-ok { color: var(--accent); }
-.is-low.jd-sim__state, .jd-score__state.is-low { color: var(--danger); }
+.jd-related { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-8, 32px); }
+.jd-related__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.jd-related__grid .jm .job-actions { margin-top: auto; }
+@media (max-width: 1100px) { .jd-related__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .jd-related__grid { grid-template-columns: minmax(0, 1fr); } }
+.jd-score__state.is-ok { color: var(--accent); }
+.jd-score__state.is-low { color: var(--danger); }
 
 .jd-side-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
 .jd-score__label { font-size: 14px; font-weight: 500; color: var(--ink-muted); }
