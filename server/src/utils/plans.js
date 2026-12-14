@@ -58,16 +58,25 @@ function jobPostLimit(sub, now = new Date()) {
 // candidate search, and new-job alert emails 24 hours before other candidates. A paid plan of 300+ days counts too.
 const isTopCandidate = (sub, now = new Date()) => isActive(sub, now) && Number(sub.price) > 0 && (sub.plan === 'year' || (sub.plan !== 'half' && Number(sub.days) >= 300));
 
-// AI Resume Builder + ATS Checker runs per 30 days (person's decision 2026-12-14: no unlimited). 0: locked.
-// 1 year and promo code plans: 30. 6 months (and other shorter paid plans): 10. Free trial: locked.
+// Resume AI limits per 30 days (person's decisions, 2026-12-14). 0: locked (free trial or no plan).
+// ATS checks (check + recheck): 6 months 10, 1 year and promo 30.
+// AI resume generations (build + tailor): 6 months 2, 1 year and promo 5. Downloads of AI resumes (PDF): the same.
 // A daily fair-use cap (RESUME_AI_PER_DAY) applies on top.
+const topResume = (sub, now) => sub.plan === 'promo' || isTopCandidate(sub, now);
 function resumeAiMonthly(sub, now = new Date()) {
   if (!isPremium(sub, now)) return 0;
-  if (sub.plan === 'promo' || isTopCandidate(sub, now)) return Number(process.env.RESUME_AI_PER_MONTH_TOP) || 30;
-  return Number(process.env.RESUME_AI_PER_MONTH) || 10;
+  return topResume(sub, now) ? Number(process.env.RESUME_AI_PER_MONTH_TOP) || 30 : Number(process.env.RESUME_AI_PER_MONTH) || 10;
+}
+function resumeGenMonthly(sub, now = new Date()) {
+  if (!isPremium(sub, now)) return 0;
+  return topResume(sub, now) ? Number(process.env.RESUME_GEN_PER_MONTH_TOP) || 5 : Number(process.env.RESUME_GEN_PER_MONTH) || 2;
+}
+function resumeDownloadMonthly(sub, now = new Date()) {
+  if (!isPremium(sub, now)) return 0;
+  return topResume(sub, now) ? Number(process.env.RESUME_DOWNLOAD_PER_MONTH_TOP) || 5 : Number(process.env.RESUME_DOWNLOAD_PER_MONTH) || 2;
 }
 
 // "90 days" -> "3 months", for plan names.
 const lengthText = (days) => (days % 30 === 0 ? `${days / 30} ${days === 30 ? 'month' : 'months'}` : `${days} days`);
 
-module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobPostLimit, isTopCandidate, resumeAiMonthly, lengthText };
+module.exports = { DEFAULT_PLANS, ensurePlans, listPlans, shape, subscriptionOf, isActive, isPremium, unlocksJobTest, jobPostLimit, isTopCandidate, resumeAiMonthly, resumeGenMonthly, resumeDownloadMonthly, lengthText };

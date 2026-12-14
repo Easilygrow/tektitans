@@ -587,6 +587,13 @@ const resumeReviewSchema = new Schema(
 );
 resumeReviewSchema.index({ candidate: 1, createdAt: -1 });
 
+// One PDF download of a Resume AI resume (counts toward the plan's monthly download limit).
+const resumeDownloadSchema = new Schema(
+  { candidate: { type: Schema.Types.ObjectId, ref: 'User', required: true }, review: { type: Schema.Types.ObjectId, ref: 'ResumeReview' } },
+  { timestamps: true }
+);
+resumeDownloadSchema.index({ candidate: 1, createdAt: -1 });
+
 // Coding practice (HackerRank-style): one AI-written problem; the candidate's code runs in their browser.
 // Practice only: scores are not shown to employers.
 const codingAttemptSchema = new Schema(
@@ -633,5 +640,6 @@ module.exports = {
   TestAttempt: mongoose.model('TestAttempt', testAttemptSchema),
   MockInterview: mongoose.model('MockInterview', mockInterviewSchema),
   ResumeReview: mongoose.model('ResumeReview', resumeReviewSchema),
+  ResumeDownload: mongoose.model('ResumeDownload', resumeDownloadSchema),
   CodingAttempt: mongoose.model('CodingAttempt', codingAttemptSchema)
 };

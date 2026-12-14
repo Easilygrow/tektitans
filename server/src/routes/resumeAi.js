@@ -4,10 +4,11 @@
 const router = require('express').Router();
 const multer = require('multer');
 const mongoose = require('mongoose');
-const { ResumeReview, ResumeFile, Job } = require('../models');
+const { ResumeReview, ResumeFile, ResumeDownload, Job } = require('../models');
+const { renderPdf, fileNameFor } = require('../utils/resumePdf');
 const { ah, HttpError } = require('../utils/http');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { isPremium, isActive, resumeAiMonthly } = require('../utils/plans');
+const { isPremium, isActive, resumeAiMonthly, resumeGenMonthly, resumeDownloadMonthly } = require('../utils/plans');
 const { checkResume, tailorResume, buildResume, cleanResume, resumeToText, MAX_TEXT, MAX_JOB } = require('../utils/resumeAi');
 
 const perDay = () => Number(process.env.RESUME_AI_PER_DAY) || 10;
@@ -31,13 +32,20 @@ const mine = (req, id) => {
 };
 
 const MONTH = 30 * 86400000;
-const usedSince = (user, ms) => ResumeReview.countDocuments({ candidate: user._id, createdAt: { $gt: new Date(Date.now() - ms) } });
+const GEN = ['build', 'tailor'];
+const since = (ms) => ({ $gt: new Date(Date.now() - ms) });
+const usedSince = (user, ms, kind) => ResumeReview.countDocuments({ candidate: user._id, createdAt: since(ms), ...(kind ? { kind } : {}) });
+const downloadsSince = (user, ms) => ResumeDownload.countDocuments({ candidate: user._id, createdAt: since(ms) });
 
-// 6 months plan: 10 runs in 30 days; 1 year and promo plans: 30. Everyone: a daily fair-use cap.
-async function checkLimit(user) {
-  const monthly = resumeAiMonthly(user.subscription);
-  if (monthly && (await usedSince(user, MONTH)) >= monthly) {
-    throw new HttpError(429, `Your plan includes ${monthly} Resume AI runs every 30 days and you have used them. Upgrade to the 1 year plan for 30 runs a month.`, { needsUpgrade: true });
+// Monthly limits by plan (see utils/plans.js): ATS checks (6 months 10, 1 year 30) and AI resume generations
+// (build + tailor: 6 months 2, 1 year 5). Everyone: a daily fair-use cap on all AI runs.
+async function checkLimit(user, what = 'check') {
+  const gen = what === 'generate';
+  const monthly = gen ? resumeGenMonthly(user.subscription) : resumeAiMonthly(user.subscription);
+  if (monthly && (await usedSince(user, MONTH, gen ? { $in: GEN } : 'check')) >= monthly) {
+    throw new HttpError(429, gen
+      ? `Your plan includes ${monthly} AI resume ${monthly === 1 ? 'generation' : 'generations'} every 30 days and you have used them.${monthly < 5 ? ' The 1 year plan gives 5 a month.' : ' Come back later for more.'}`
+      : `Your plan includes ${monthly} ATS checks every 30 days and you have used them.${monthly < 30 ? ' The 1 year plan gives 30 a month.' : ' Come back later for more.'}`, { needsUpgrade: true });
   }
   if ((await usedSince(user, 86400000)) >= perDay()) throw new HttpError(429, `You can run Resume AI up to ${perDay()} times in 24 hours. Come back later for more.`);
 }
@@ -122,10 +130,13 @@ router.get('/', ah(async (req, res) => {
     ? await ResumeReview.find({ candidate: req.user._id, status: 'done' }).sort({ createdAt: -1 }).limit(50).select('kind source fileName jobTitle resume.name ats.score parent createdAt').lean()
     : [];
   const used = access.allowed ? await usedSince(req.user, 86400000) : 0;
-  const monthly = resumeAiMonthly(req.user.subscription);
-  const perMonth = access.allowed ? monthly : null;
-  const usedMonth = perMonth ? await usedSince(req.user, MONTH) : 0;
-  res.json({ access, items: items.map(summaryOf), perDay: perDay(), usedToday: used, perMonth, usedMonth, hasProfileResume: !!(req.user.resume && req.user.resume.name) });
+  const sub = req.user.subscription;
+  const limits = access.allowed ? {
+    checks: { per: resumeAiMonthly(sub), used: await usedSince(req.user, MONTH, 'check') },
+    generate: { per: resumeGenMonthly(sub), used: await usedSince(req.user, MONTH, { $in: GEN }) },
+    downloads: { per: resumeDownloadMonthly(sub), used: await downloadsSince(req.user, MONTH) }
+  } : null;
+  res.json({ access, items: items.map(summaryOf), perDay: perDay(), usedToday: used, limits, hasProfileResume: !!(req.user.resume && req.user.resume.name) });
 }));
 
 // POST /api/resume-ai/check (multipart: file optional; source=profile|upload|text, text, jobId | jobTitle + jobDescription)
@@ -146,7 +157,7 @@ router.post('/:id/tailor', requirePremium, ah(async (req, res) => {
   if (!base) throw new HttpError(404, 'Resume report not found');
   const job = (await targetJob(req.body)) || (base.jobText || base.jobTitle ? { job: base.job, title: base.jobTitle, text: base.jobText } : null);
   if (!job) throw new HttpError(400, 'Choose a job or paste the job description to tailor your resume for');
-  await checkLimit(req.user);
+  await checkLimit(req.user, 'generate');
   const out = await tailorResume({ resume: base.resume, job });
   const r = await ResumeReview.create({
     candidate: req.user._id, kind: 'tailor', source: 'review', parent: base._id, fileName: base.fileName,
@@ -174,7 +185,7 @@ router.post('/build', requirePremium, ah(async (req, res) => {
   const u = req.user;
   if (!u.name || !((u.skills || []).length || (u.education || []).length || u.degree)) throw new HttpError(400, 'Add your skills and education to your profile first, so AI has something to build from');
   const job = await targetJob(req.body);
-  await checkLimit(u);
+  await checkLimit(u, 'generate');
   const out = await buildResume({ user: u, extra: (req.body || {}).extra, job });
   const r = await ResumeReview.create({
     candidate: u._id, kind: 'build', source: 'builder', job: job && job.job, jobTitle: job && job.title, jobText: job && job.text, resume: out.resume, ats: out.ats
@@ -197,6 +208,27 @@ router.put('/:id/resume', requirePremium, ah(async (req, res) => {
   if (!resume.name) throw new HttpError(400, 'Your name cannot be empty');
   await ResumeReview.updateOne({ _id: r._id }, { resume });
   res.json({ report: fullOf({ ...r.toObject(), resume, updatedAt: new Date() }) });
+}));
+
+// POST /api/resume-ai/:id/pdf { resume? } — download the resume as PDF (saving the candidate's edits first, if sent).
+// Counts toward the plan's monthly download limit (6 months 2, 1 year 5).
+router.post('/:id/pdf', requirePremium, ah(async (req, res) => {
+  const r = await ResumeReview.findOne(mine(req, req.params.id));
+  if (!r) throw new HttpError(404, 'Resume report not found');
+  let resume = r.resume;
+  if (req.body && req.body.resume) {
+    resume = cleanResume(req.body.resume);
+    if (!resume.name) throw new HttpError(400, 'Your name cannot be empty');
+    await ResumeReview.updateOne({ _id: r._id }, { resume });
+  }
+  const monthly = resumeDownloadMonthly(req.user.subscription);
+  if ((await downloadsSince(req.user, MONTH)) >= monthly) {
+    throw new HttpError(429, `Your plan includes ${monthly} resume ${monthly === 1 ? 'download' : 'downloads'} every 30 days and you have used them.${monthly < 5 ? ' The 1 year plan gives 5 a month.' : ' Come back later for more.'}`, { needsUpgrade: true });
+  }
+  const pdf = await renderPdf(resume);
+  await ResumeDownload.create({ candidate: req.user._id, review: r._id });
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Length': pdf.length, 'Content-Disposition': `attachment; filename="${fileNameFor(resume)}"`, 'Cache-Control': 'private, no-store' });
+  res.send(pdf);
 }));
 
 // DELETE /api/resume-ai/:id — hidden, but still counts towards the daily limit.

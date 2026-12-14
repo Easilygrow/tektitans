@@ -11,9 +11,12 @@ import { date } from '../../utils';
 
 const reportUrl = (id) => `/candidate/resume/${id}`;
 
-// The resume as a PDF file (made on the server), downloaded by the browser.
-export async function downloadPdf(resume) {
-  const res = await api('/candidate/resume/pdf', { method: 'POST', body: { resume }, raw: true });
+// The resume as a PDF file (made on the server), downloaded by the browser. With reportId: a Resume AI resume,
+// which counts toward the plan's monthly download limit (and saves the edits first).
+export async function downloadPdf(resume, reportId) {
+  const res = reportId
+    ? await api(`/resume-ai/${reportId}/pdf`, { method: 'POST', body: { resume }, raw: true })
+    : await api('/candidate/resume/pdf', { method: 'POST', body: { resume }, raw: true });
   const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'Resume.pdf';
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
@@ -227,7 +230,7 @@ export default function ResumeAi() {
                 )}
               </div>
             )}
-            <p className="pw-support" style={{ fontSize: 14 }}>{data.perMonth ? `Used ${data.usedMonth} of ${data.perMonth} AI runs this month (last 30 days). ` : ''}Used {data.usedToday} of {data.perDay} in the last 24 hours. Your plan: {data.access.plan}{data.access.endsAt ? `, until ${date(data.access.endsAt)}` : ''}.</p>
+            <p className="pw-support" style={{ fontSize: 14 }}>{data.limits ? `This month (last 30 days): ${data.limits.generate.used} of ${data.limits.generate.per} resumes generated, ${data.limits.downloads.used} of ${data.limits.downloads.per} downloads, ${data.limits.checks.used} of ${data.limits.checks.per} ATS checks. ` : ''}Used {data.usedToday} of {data.perDay} AI runs in the last 24 hours. Your plan: {data.access.plan}{data.access.endsAt ? `, until ${date(data.access.endsAt)}` : ''}.</p>
           </>
         ))}
       </div>
@@ -469,7 +472,7 @@ export function ResumeReport() {
   const { setUser } = useAuth();
   async function pdf() {
     setPdfBusy('download'); setActionError(null);
-    try { await downloadPdf(rep.resume); } catch (e) { setActionError(e); } finally { setPdfBusy(''); }
+    try { await downloadPdf(rep.resume, id); } catch (e) { setActionError(e); } finally { setPdfBusy(''); }
   }
   async function useForProfile() {
     if (!window.confirm('Use this resume as your profile resume? It replaces the resume you send when you apply for jobs.')) return;
