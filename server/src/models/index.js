@@ -194,6 +194,8 @@ const companySchema = new Schema(
     // paymentDue ends a free trial or promo plan and makes the company buy a paid plan.
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     paymentDue: Boolean,
+    // The super admin picks which companies appear in "Companies hiring on TekTitans" on the home page (only while active).
+    showOnHome: { type: Boolean, default: false },
     // Extra job posts bought on top of the plan's own. They count in the plan period they were bought in.
     extraJobs: [{ _id: false, count: Number, price: Number, paidAt: Date, orderId: String, paymentId: String }]
   },
@@ -491,6 +493,23 @@ const promoCodeSchema = new Schema(
   { timestamps: true }
 );
 
+// ---------- Testimonial ----------
+// Quotes shown in "What our users say" on the home page. The super admin writes them and decides which are shown.
+const testimonialSchema = new Schema(
+  {
+    quote: { type: String, required: true, trim: true, maxlength: 400 },
+    name: { type: String, required: true, trim: true, maxlength: 60 },
+    role: { type: String, trim: true, maxlength: 60 }, // e.g. Credit Analyst, HR Manager
+    org: { type: String, trim: true, maxlength: 60 }, // company or city
+    field: { type: String, trim: true, maxlength: 30 }, // e.g. Banking, IT, Hiring
+    rating: { type: Number, min: 1, max: 5, default: 5 },
+    visible: { type: Boolean, default: false },
+    order: { type: Number, default: 0 }, // lower first
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
+  },
+  { timestamps: true }
+);
+
 // ---------- Resume file ----------
 // One uploaded resume per candidate (PDF or Word, up to 2 MB), kept in the database so it survives redeploys.
 const resumeFileSchema = new Schema(
@@ -626,6 +645,7 @@ module.exports = {
   Plan: mongoose.model('Plan', planSchema),
   SubscriptionLog: mongoose.model('SubscriptionLog', subscriptionLogSchema),
   PromoCode: mongoose.model('PromoCode', promoCodeSchema),
+  Testimonial: mongoose.model('Testimonial', testimonialSchema),
   PaymentOrder: mongoose.model('PaymentOrder', paymentOrderSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   Subject: mongoose.model('Subject', subjectSchema),

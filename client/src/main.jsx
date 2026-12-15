@@ -48,6 +48,7 @@ import AdminSubjects from './pages/admin/Subjects';
 import AdminTopics from './pages/admin/Topics';
 import AdminRoles from './pages/admin/Roles';
 import AdminPlans from './pages/admin/Plans';
+import AdminTestimonials from './pages/admin/Testimonials';
 import Team from './pages/employer/Team';
 import Plans from './pages/public/Plans';
 import About from './pages/info/About';
@@ -76,6 +77,7 @@ const adminNav = [
   { to: '/admin/companies', label: 'Employer verification', icon: 'shield', key: 'companies' },
   { to: '/admin/skills', label: 'Verified skills', icon: 'badge', key: 'skills' },
   { to: '/admin/plans', label: 'Plans & pricing', icon: 'rupee', key: 'plans' },
+  { to: '/admin/testimonials', label: 'Testimonials', icon: 'message', key: 'testimonials' },
   { to: '/admin/users', label: 'Manage Users', icon: 'users', key: 'users', group: 'Users' },
   { to: '/admin/roles', label: 'Roles', icon: 'key', key: 'roles', ownerOnly: true, group: 'Users' }
 ];
@@ -162,6 +164,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/admin/skills" element={<AdminSkills />} />
                 <Route path="/admin/roles" element={<AdminRoles />} />
                 <Route path="/admin/plans" element={<AdminPlans />} />
+                <Route path="/admin/testimonials" element={<AdminTestimonials />} />
                 <Route path="/admin/subjects" element={<AdminSubjects />} />
                 <Route path="/admin/topics" element={<AdminTopics />} />
               </Route>

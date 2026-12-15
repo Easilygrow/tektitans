@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
 const { nextAiTest, prepareJobTest } = require('../utils/jobAiTest');
 const mongoose = require('mongoose');
-const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, CompanyDoc, APP_STATUSES } = require('../models');
+const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, CompanyDoc, Testimonial, APP_STATUSES } = require('../models');
 const { listPlans, shape: planShape } = require('../utils/plans');
 const { LEVELS, keyOf: qKey, clean: qClean, ensureSubjectsSeeded, resolvePlacement, buildQuestion } = require('../utils/questions');
 const { addSkills, cleanSkill, skillKey, ensureSkillsSeeded } = require('../utils/skills');
@@ -333,6 +333,14 @@ router.post('/companies/:id/payment-due', ah(async (req, res) => {
   const due = !!(req.body || {}).due;
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Company not found');
   const c = await Company.findByIdAndUpdate(req.params.id, due ? { paymentDue: true } : { $unset: { paymentDue: 1 } }, { new: true });
+  if (!c) throw new HttpError(404, 'Company not found');
+  res.json({ company: c });
+}));
+
+// POST /api/admin/companies/:id/home { show: true | false } — show the company's logo on the home page or not
+router.post('/companies/:id/home', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Company not found');
+  const c = await Company.findByIdAndUpdate(req.params.id, { showOnHome: !!(req.body || {}).show }, { new: true });
   if (!c) throw new HttpError(404, 'Company not found');
   res.json({ company: c });
 }));
@@ -1049,6 +1057,44 @@ router.get('/subscriptions', ah(async (req, res) => {
     SubscriptionLog.countDocuments(filter)
   ]);
   res.json({ items, total, page: p, pages: Math.max(1, Math.ceil(total / l)) });
+}));
+
+// ---------- testimonials (home page "What our users say") ----------
+const testimonialBody = (b = {}) => {
+  const t = (k, n) => String(b[k] ?? '').trim().slice(0, n);
+  const data = { quote: t('quote', 400), name: t('name', 60), role: t('role', 60), org: t('org', 60), field: t('field', 30) };
+  if (!data.quote) throw new HttpError(400, 'Write the testimonial text');
+  if (!data.name) throw new HttpError(400, 'Enter the person\'s name');
+  const rating = parseInt(b.rating, 10);
+  data.rating = rating >= 1 && rating <= 5 ? rating : 5;
+  if (b.visible !== undefined) data.visible = !!b.visible;
+  if (b.order !== undefined) data.order = parseInt(b.order, 10) || 0;
+  return data;
+};
+
+router.get('/testimonials', ah(async (_req, res) => {
+  res.json({ items: await Testimonial.find().sort({ order: 1, createdAt: -1 }).lean() });
+}));
+
+router.post('/testimonials', ah(async (req, res) => {
+  res.status(201).json({ testimonial: await Testimonial.create({ ...testimonialBody(req.body), createdBy: req.user._id }) });
+}));
+
+// PATCH /api/admin/testimonials/:id — edit, or { visible } alone to show/hide it on the home page
+router.patch('/testimonials/:id', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Testimonial not found');
+  const b = req.body || {};
+  const data = Object.keys(b).length === 1 && b.visible !== undefined ? { visible: !!b.visible } : testimonialBody(b);
+  const t = await Testimonial.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true });
+  if (!t) throw new HttpError(404, 'Testimonial not found');
+  res.json({ testimonial: t });
+}));
+
+router.delete('/testimonials/:id', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Testimonial not found');
+  const t = await Testimonial.findByIdAndDelete(req.params.id);
+  if (!t) throw new HttpError(404, 'Testimonial not found');
+  res.json({ deleted: true });
 }));
 
 module.exports = router;

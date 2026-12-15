@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const mongoose = require('mongoose');
-const { Job, Question, Company, User } = require('../models');
+const { Job, Question, Company, User, Testimonial } = require('../models');
 const { ah } = require('../utils/http');
 const { optionalAuth } = require('../middleware/auth');
 const { computeMatch } = require('../utils/match');
@@ -27,8 +27,18 @@ router.get('/home', optionalAuth, ah(async (req, res) => {
   ]);
   const catalog = await getCatalog();
   const testSkills = catalog ? catalog.map((s) => ({ _id: s.name })) : await Question.aggregate([{ $match: IN_SKILL_TEST }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
+  // "Companies hiring on TekTitans": companies the super admin chose to show, while active. Logo or initials.
+  const partners = await Company.aggregate([
+    { $match: { showOnHome: true, status: 'active' } },
+    { $sort: { verification: -1, createdAt: 1 } },
+    { $limit: 40 },
+    { $project: { _id: 0, id: '$_id', name: 1, industry: 1, city: 1, hasLogo: { $gt: [{ $strLenCP: { $ifNull: ['$logo', ''] } }, 0] } } }
+  ]);
+  const testimonials = await Testimonial.find({ visible: true }).sort({ order: 1, createdAt: -1 }).limit(6).select('quote name role org field rating').lean();
   const u = req.user;
   res.json({
+    partners: partners.map(({ hasLogo, ...c }) => ({ ...c, logo: hasLogo ? `/api/meta/companies/${c.id}/logo` : '' })),
+    testimonials,
     latest: latest.map((j) => {
       const m = u && u.role === 'candidate' ? computeMatch(j, u) : null;
       return { ...j.toObject(), match: m ? m.match : null, qualifies: m ? m.qualifies : null };
@@ -67,6 +77,16 @@ router.get('/jobs/:id/logo', ah(async (req, res) => {
     const poster = await User.findById(job.postedBy).select('role avatar').lean();
     if (poster && poster.role === 'superadmin') src = poster.avatar;
   }
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(src || '');
+  if (!m) return none();
+  res.set({ 'Content-Type': m[1], 'Cache-Control': 'public, max-age=300' }).send(Buffer.from(m[2], 'base64'));
+}));
+
+// GET /api/meta/companies/:id/logo — a company's logo, for the home page partner strip. 404 when there is none.
+router.get('/companies/:id/logo', ah(async (req, res) => {
+  const none = () => res.status(404).set('Cache-Control', 'public, max-age=300').end();
+  if (!mongoose.isValidObjectId(req.params.id)) return none();
+  const src = (await Company.findById(req.params.id).select('+logo').lean())?.logo;
   const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(src || '');
   if (!m) return none();
   res.set({ 'Content-Type': m[1], 'Cache-Control': 'public, max-age=300' }).send(Buffer.from(m[2], 'base64'));
