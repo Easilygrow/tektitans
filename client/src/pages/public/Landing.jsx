@@ -8,6 +8,7 @@ import { BUSINESS, SOCIAL } from '../../data/business';
 import { WHY_CANDIDATE, WHY_COMPANY } from '../../components/WhyUs';
 import { Trophy } from '../../components/SiteBanner';
 import FaqList from '../../components/FaqList';
+import { PRACTICE_PATHS as PATHS, testLink, testFor as pathTest } from '../../data/practicePaths';
 
 const STEPS = [
   ['book', 'Learn', 'Pick a skill for the role you want'],
@@ -15,16 +16,6 @@ const STEPS = [
   ['chart', 'Get Scored', 'See your score and track your progress'],
   ['rocket', 'Apply', 'Find jobs that match your skills and apply in one tap']
 ];
-
-// `tests` lists platform tests in order of preference; the first one that exists is used.
-const PATHS = [
-  { key: 'blue', icon: 'code', title: 'Frontend', text: 'Build modern web interfaces', chips: ['React', 'JavaScript', 'HTML'], tests: ['JavaScript', 'React', 'HTML'] },
-  { key: 'green', icon: 'layers', title: 'Java Backend', text: 'Develop robust backend applications', chips: ['Java', 'Spring Boot', 'APIs'], tests: ['Java', 'SQL'] },
-  { key: 'purple', icon: 'chart', title: 'Data Analyst', text: 'Analyse data and find insights', chips: ['Python', 'SQL', 'Data Viz'], tests: ['SQL', 'Python', 'Aptitude'] },
-  { key: 'orange', icon: 'shield', title: 'QA', text: 'Test software for high quality', chips: ['Selenium', 'Test Cases', 'Bug Tracking'], tests: ['Selenium', 'Aptitude', 'SQL'] }
-];
-
-const testLink = (s) => `/candidate/tests?skill=${encodeURIComponent(s)}`;
 
 /* ---------- hero picture: a made-up sample card, decorative only ---------- */
 function Gauge({ value }) {
@@ -96,7 +87,7 @@ export default function Landing() {
   const isCandidate = user?.role === 'candidate';
   const isEmployer = user?.role === 'employer';
   const tests = data?.testSkills || [];
-  const testFor = (p) => p.tests.find((t) => tests.some((x) => x.toLowerCase() === t.toLowerCase())) || p.tests[0];
+  const testFor = (p) => pathTest(p, tests);
 
   return (
     <div className="home">
