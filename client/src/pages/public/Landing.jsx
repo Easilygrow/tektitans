@@ -8,6 +8,7 @@ import { BUSINESS, SOCIAL } from '../../data/business';
 import { WHY_CANDIDATE, WHY_COMPANY } from '../../components/WhyUs';
 import { Trophy } from '../../components/SiteBanner';
 import FaqList from '../../components/FaqList';
+import HomeTrust from '../../components/HomeTrust';
 import { PRACTICE_PATHS as PATHS, testLink, testFor as pathTest } from '../../data/practicePaths';
 
 const STEPS = [
@@ -214,6 +215,9 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {/* ---------- hiring partners + testimonials ---------- */}
+      <HomeTrust companies={data?.partners} testimonials={data?.testimonials} />
 
       {/* ---------- FAQ ---------- */}
       <section className="home-sec" id="faq">
