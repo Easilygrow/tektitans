@@ -8,14 +8,14 @@ import { PageBanner, CtaBanner } from '../../components/SiteBanner';
 import { WhyGrid } from '../../components/WhyUs';
 import FaqList from '../../components/FaqList';
 import { faqLd } from '../../content';
-import { PRACTICE_PATHS, testLink, testFor } from '../../data/practicePaths';
+import { FIELD_PATHS, testLink, testFor } from '../../data/practicePaths';
 
 const FIRST = 12; // skill tiles shown before "Show all"
 
 const FEATURES = [
-  ['badge', 'Skill tests', 'Timed tests in Java, JavaScript, Python, SQL and many more. Your best score becomes your verified score.'],
+  ['badge', 'Skill tests', 'Timed tests for IT, banking, accounts, sales, HR and more. Your best score becomes your verified score.'],
   ['layers', 'Topic-wise practice', 'Practise one topic at a time at Beginner, Intermediate or Advanced level before the full test.'],
-  ['code', 'Coding practice', 'Solve DSA problems in JavaScript or Python and SQL queries, then check them against hidden tests.'],
+  ['code', 'Coding practice for tech roles', 'Solve DSA problems in JavaScript or Python and SQL queries, then check them against hidden tests.'],
   ['mic', 'AI mock interview', 'Answer interview questions by typing or speaking. AI scores each answer and shows what to improve.'],
   ['chart', 'Track your results', 'See every attempt, your best score per skill and the topics you need to work on.'],
   ['shield', 'Fair and proctored', 'Every test is timed and tab switches are recorded, so employers can trust your score.']
@@ -28,6 +28,7 @@ const STEPS = [
 ];
 
 const FAQS = [
+  ['Which fields do you have tests for?', 'All fields, not only IT: software, banking, finance and accounts, sales and marketing, HR, customer support, data, aptitude and more. New subjects are added as candidates add their skills.'],
   ['Are the practice tests free?', 'Yes. Create a free account and start practising and taking skill tests right away. Paid plans add extras like the AI Resume Builder and ATS Checker.'],
   ['How long is a skill test?', 'Each skill test has up to 20 questions and a 20 minute timer. Topic-wise practice tests are shorter and focus on one topic and level.'],
   ['What is a verified skill score?', 'It is your best score in a full skill test on TekTitans. It appears on your profile and job applications so employers can see what you can actually do.'],
@@ -69,18 +70,18 @@ export default function Practice() {
 
   return (
     <>
-      <Seo title="Free skill tests for job seekers" desc="Take free, timed skill tests in Java, JavaScript, Python, SQL and more. Earn a verified score that employers trust when shortlisting candidates." jsonLd={FAQ_LD} />
+      <Seo title="Free skill tests for job seekers" desc="Take free, timed skill tests for every field: IT, banking, finance, accounts, sales, HR, customer support and more. Earn a verified score that employers trust." jsonLd={FAQ_LD} />
 
-      <PageBanner eyebrow="Practice & mock tests" title="Practise skills. Earn a verified score. Get hired." icon="code"
+      <PageBanner eyebrow="Practice & mock tests" title="Practise skills. Earn a verified score. Get hired." icon="badge"
         nodes={[['book', 'Practise'], ['clock', 'Timed test'], ['badge', 'Verified score']]}
-        lead="Take timed skill tests, practise topic by topic and build a verified score that companies trust when they shortlist candidates.">
+        lead="IT, banking, finance, sales, HR or support: whatever your field, take timed skill tests, practise topic by topic and build a verified score that companies trust.">
         <div className="pw-actions">
           <Link className="pw-btn pw-btn--primary pw-btn--lg" to="/register">Start practising free</Link>
           <a className="pw-btn pw-btn--secondary pw-btn--lg" href="#tests">Browse all tests</a>
         </div>
         <ul className="emp-trust">
           <li><Icon name="check" size={16} /> Free to start</li>
-          <li><Icon name="check" size={16} /> 20 minute tests</li>
+          <li><Icon name="check" size={16} /> All fields, not only IT</li>
           <li><Icon name="check" size={16} /> Beginner to Advanced</li>
         </ul>
       </PageBanner>
@@ -94,9 +95,9 @@ export default function Practice() {
         </ul>
       </section>
 
-      <Section eyebrow="Choose a path" title="Practise for the role you want" lead="Start with a career path, or pick any single skill from the full list below.">
+      <Section eyebrow="Choose a path" title="Practise for your field" lead="Tests for every kind of job, from IT and banking to accounts, sales and HR. Pick a field, or search any skill below.">
         <div className="home-paths">
-          {PRACTICE_PATHS.map((p) => (
+          {FIELD_PATHS.map((p) => (
             <article key={p.title} className={`home-path home-path--${p.key}`}>
               <span className="home-path__icon"><Icon name={p.icon} size={24} /></span>
               <h3>{p.title}</h3>
@@ -111,7 +112,7 @@ export default function Practice() {
       <Section eyebrow="All skill tests" title="Find your skill test" id="tests">
         <div className="prac-search">
           <Icon name="search" size={20} />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search skills, e.g. Java, SQL" aria-label="Search skill tests" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search skills, e.g. Accounting, Excel" aria-label="Search skill tests" />
         </div>
         {loading ? <Spinner /> : (
           <>
