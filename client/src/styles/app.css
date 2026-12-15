@@ -2131,3 +2131,10 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
   .trust__voices { margin-top: var(--space-10); }
 }
 @media (max-width: 560px) { .trust-logo { min-width: 190px; } .trust-logo__img, .trust-logo__mono { width: 44px; height: 44px; } .trust__marquee { padding: var(--space-4) 0; } }
+/* Row actions menu (RowMenu in ui.jsx) */
+.row-menu__btn { border-color: var(--line) !important; background: var(--surface-raised) !important; }
+.cd-menu__list button { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 400 14px/1.3 var(--font-sans); text-align: left; white-space: nowrap; cursor: pointer; }
+.cd-menu__list button:hover, .cd-menu__list button:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.cd-menu__list button.is-accent { color: var(--accent); }
+.cd-menu__list button.is-danger { color: var(--danger); }
+.cd-menu__list button.is-danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised)); color: var(--danger); }

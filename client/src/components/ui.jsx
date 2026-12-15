@@ -283,3 +283,39 @@ export function PasswordInput({ id, value, onChange, autoComplete, minLength, re
     </div>
   );
 }
+
+// "⋮" button that opens a list of actions for a table row. Placed against the window so a sideways-scrolling table does not cut it off.
+// items: [{ icon, label, onClick, tone: 'danger' | 'accent', hidden }]
+export function RowMenu({ label, items }) {
+  const [open, setOpen] = useState(null); // { top | bottom, right } while open
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(null); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(null); };
+    const close = () => setOpen(null);
+    document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', close, true); window.addEventListener('resize', close);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [open]);
+  const shown = items.filter((i) => !i.hidden);
+  return (
+    <div className="cd-menu" ref={ref}>
+      <button type="button" className="icon-btn row-menu__btn" title="Actions" aria-label={label} aria-haspopup="menu" aria-expanded={!!open} onClick={(e) => {
+        if (open) { setOpen(null); return; }
+        const b = e.currentTarget.getBoundingClientRect();
+        const up = b.bottom + shown.length * 40 + 16 > window.innerHeight; // not enough room below: open upwards
+        setOpen(up ? { bottom: window.innerHeight - b.top + 4, right: window.innerWidth - b.right } : { top: b.bottom + 4, right: window.innerWidth - b.right });
+      }}><Icon name="moreV" size={20} /></button>
+      {open && (
+        <div className="cd-menu__list" role="menu" style={open}>
+          {shown.map((i) => (
+            <button key={i.label} type="button" role="menuitem" className={i.tone ? `is-${i.tone}` : undefined} onClick={() => { setOpen(null); i.onClick(); }}>
+              <Icon name={i.icon} size={16} />{i.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
