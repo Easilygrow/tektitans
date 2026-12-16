@@ -147,7 +147,7 @@ function useHashScroll() {
   }, [loc.pathname, loc.hash]);
 }
 
-const SITE_PAGES = /^\/(about|contact|privacy|terms|refund-policy|faq|pricing|plans|blog|employers|practice)(\/|$)/;
+const SITE_PAGES = /^\/(about|contact|privacy|terms|refund-policy|faq|pricing|plans|blog|employers|practice|review)(\/|$)/;
 
 export function PublicLayout() {
   const { user, logout } = useAuth();

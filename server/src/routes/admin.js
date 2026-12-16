@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const { readJobBody, requireJobBasics, checkJobTest, setStage, REJECTED_FINAL, ALL_REJECTED } = require('../utils/job');
 const { nextAiTest, prepareJobTest } = require('../utils/jobAiTest');
 const mongoose = require('mongoose');
-const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, CompanyDoc, Testimonial, APP_STATUSES } = require('../models');
+const { User, Company, Job, Application, Question, TestAttempt, AiTest, AiQuestion, Skill, Subject, Topic, Notification, Role, Plan, SubscriptionLog, PromoCode, CompanyDoc, Testimonial, ReviewLink, APP_STATUSES } = require('../models');
 const { listPlans, shape: planShape } = require('../utils/plans');
 const { LEVELS, keyOf: qKey, clean: qClean, ensureSubjectsSeeded, resolvePlacement, buildQuestion } = require('../utils/questions');
 const { addSkills, cleanSkill, skillKey, ensureSkillsSeeded } = require('../utils/skills');
@@ -1073,7 +1073,7 @@ const testimonialBody = (b = {}) => {
 };
 
 router.get('/testimonials', ah(async (_req, res) => {
-  res.json({ items: await Testimonial.find().sort({ order: 1, createdAt: -1 }).lean() });
+  res.json({ items: await Testimonial.find().sort({ order: 1, createdAt: -1 }).populate('link', 'label').lean() });
 }));
 
 router.post('/testimonials', ah(async (req, res) => {
@@ -1095,6 +1095,26 @@ router.delete('/testimonials/:id', ah(async (req, res) => {
   const t = await Testimonial.findByIdAndDelete(req.params.id);
   if (!t) throw new HttpError(404, 'Testimonial not found');
   res.json({ deleted: true });
+}));
+
+// ---------- review share links ----------
+// The super admin makes a link and shares it; people open /review/<token>, give stars and a comment.
+router.get('/review-links', ah(async (_req, res) => {
+  res.json({ items: await ReviewLink.find().sort({ createdAt: -1 }).lean() });
+}));
+
+router.post('/review-links', ah(async (req, res) => {
+  const label = String((req.body || {}).label || '').trim().slice(0, 80);
+  const token = require('crypto').randomBytes(9).toString('base64url');
+  res.status(201).json({ link: await ReviewLink.create({ token, label, createdBy: req.user._id }) });
+}));
+
+// PATCH /api/admin/review-links/:id { active } — turn a link off (it then shows "This link is closed") or on again
+router.patch('/review-links/:id', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Link not found');
+  const l = await ReviewLink.findByIdAndUpdate(req.params.id, { active: !!(req.body || {}).active }, { new: true });
+  if (!l) throw new HttpError(404, 'Link not found');
+  res.json({ link: l });
 }));
 
 module.exports = router;

@@ -41,7 +41,7 @@ const adminRules = (req) => {
   if (s === 'topics') return read ? ['topics', 'questions'] : ['topics'];
   if (s === 'questions') return ['questions'];
   if (s === 'plans' || s === 'subscriptions') return ['plans'];
-  if (s === 'testimonials') return ['testimonials'];
+  if (s === 'testimonials' || s === 'review-links') return ['testimonials'];
   return 'full';
 };
 

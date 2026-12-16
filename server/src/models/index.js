@@ -505,6 +505,21 @@ const testimonialSchema = new Schema(
     rating: { type: Number, min: 1, max: 5, default: 5 },
     visible: { type: Boolean, default: false },
     order: { type: Number, default: 0 }, // lower first
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    source: { type: String, enum: ['admin', 'link'], default: 'admin' }, // 'link': sent by a user from a review share link
+    link: { type: Schema.Types.ObjectId, ref: 'ReviewLink' }
+  },
+  { timestamps: true }
+);
+
+// A link the super admin shares (WhatsApp, email). Opening it shows a page where anyone gives stars and a comment.
+// Each answer becomes a hidden testimonial that the super admin can show on the home page.
+const reviewLinkSchema = new Schema(
+  {
+    token: { type: String, required: true, unique: true },
+    label: { type: String, trim: true, maxlength: 80 }, // who it was made for, e.g. "Candidates Dec batch"
+    active: { type: Boolean, default: true },
+    submissions: { type: Number, default: 0 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' }
   },
   { timestamps: true }
@@ -646,6 +661,7 @@ module.exports = {
   SubscriptionLog: mongoose.model('SubscriptionLog', subscriptionLogSchema),
   PromoCode: mongoose.model('PromoCode', promoCodeSchema),
   Testimonial: mongoose.model('Testimonial', testimonialSchema),
+  ReviewLink: mongoose.model('ReviewLink', reviewLinkSchema),
   PaymentOrder: mongoose.model('PaymentOrder', paymentOrderSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   Subject: mongoose.model('Subject', subjectSchema),

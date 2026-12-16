@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Spinner, Switch, useToast } from '../../components/ui';
 
 const BLANK = { quote: '', name: '', role: '', org: '', field: '', rating: 5, order: 0, visible: true };
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 // Super admin: the quotes in "What our users say" on the home page. Only ones switched on are shown (up to 6, by order).
 function EditTestimonial({ item, onClose, onSaved }) {
@@ -30,12 +31,61 @@ function EditTestimonial({ item, onClose, onSaved }) {
           {field('tm-role', 'Role', <input id="tm-role" className="input" maxLength={60} value={f.role} onChange={set('role')} placeholder="e.g. Credit Analyst, HR Manager" />)}
           {field('tm-org', 'Company or city', <input id="tm-org" className="input" maxLength={60} value={f.org} onChange={set('org')} placeholder="e.g. Pune" />)}
           {field('tm-field', 'Field tag', <input id="tm-field" className="input" maxLength={30} value={f.field} onChange={set('field')} placeholder="e.g. Banking, IT, Hiring" />)}
-          {field('tm-rating', 'Stars', <select id="tm-rating" className="select" value={f.rating} onChange={set('rating')}>{[5, 4, 3].map((n) => <option key={n} value={n}>{n} stars</option>)}</select>)}
+          {field('tm-rating', 'Stars', <select id="tm-rating" className="select" value={f.rating} onChange={set('rating')}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} stars</option>)}</select>)}
           {field('tm-order', 'Order', <input id="tm-order" className="input" type="number" value={f.order} onChange={set('order')} />, 'Lower numbers show first.')}
         </div>
         <Switch checked={!!f.visible} onChange={(v) => setF({ ...f, visible: v })} label="Show on home page" />
       </form>
     </Modal>
+  );
+}
+
+// Share links: anyone who opens one can give stars and a comment. Answers land below, hidden until switched on.
+function ShareLinks() {
+  const { data, reload } = useApi('/admin/review-links');
+  const toast = useToast();
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const url = (l) => `${window.location.origin}/review/${l.token}`;
+  async function create(e) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const { link } = await api('/admin/review-links', { method: 'POST', body: { label } });
+      setLabel(''); reload();
+      try { await navigator.clipboard.writeText(url(link)); toast('Link created and copied'); } catch { toast('Link created'); }
+    } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+  }
+  async function copy(l) {
+    try { await navigator.clipboard.writeText(url(l)); toast('Link copied'); } catch { toast(url(l)); }
+  }
+  async function toggle(l) {
+    try { await api(`/admin/review-links/${l._id}`, { method: 'PATCH', body: { active: !l.active } }); toast(l.active ? 'Link closed' : 'Link open again'); reload(); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+  const items = data?.items || [];
+  return (
+    <section className="pw-card share-links">
+      <div className="share-links__head">
+        <div><h2 className="pw-h4" style={{ margin: 0 }}>Share link</h2><p className="pw-support" style={{ margin: '4px 0 0' }}>Send a link on WhatsApp or email. People open it, give stars and a comment, and press Submit. Their review appears in the list below, hidden until you switch it on.</p></div>
+        <form className="share-links__form" onSubmit={create}>
+          <label className="sr-only" htmlFor="rl-label">Link name</label>
+          <input id="rl-label" className="input" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Link name (optional), e.g. Dec candidates" />
+          <button className="pw-btn pw-btn--primary" disabled={busy}><Icon name="link" size={18} />{busy ? 'Creating…' : 'Create share link'}</button>
+        </form>
+      </div>
+      {items.length > 0 && (
+        <ul className="share-links__list">
+          {items.map((l) => (
+            <li key={l._id} className={l.active ? '' : 'is-off'}>
+              <span className="share-links__text"><strong>{l.label || 'Review link'}</strong><code>{url(l)}</code></span>
+              <span className="share-links__count">{l.submissions || 0} {l.submissions === 1 ? 'review' : 'reviews'}</span>
+              <button type="button" className="pw-btn pw-btn--secondary pw-btn--sm" onClick={() => copy(l)} disabled={!l.active}><Icon name="share" size={16} />Copy</button>
+              <Switch checked={!!l.active} onChange={() => toggle(l)} ariaLabel={`${l.active ? 'Close' : 'Open'} link ${l.label || ''}`} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -68,6 +118,8 @@ export default function AdminTestimonials() {
         <button className="pw-btn pw-btn--primary" onClick={() => setEdit({})}><Icon name="plus" size={18} />Add testimonial</button>
       </div>
 
+      <ShareLinks />
+
       <section className="pw-card dt">
         {!items.length ? <Empty title="No testimonials yet" text="Add what candidates and companies say about TekTitans, then switch on the ones to show." action={<button className="pw-btn pw-btn--primary" onClick={() => setEdit({})}><Icon name="plus" size={18} />Add testimonial</button>} /> : (
           <div className="table-wrap"><table className="table" style={{ minWidth: 820 }}>
@@ -75,8 +127,8 @@ export default function AdminTestimonials() {
             <tbody>{items.map((t) => (
               <tr key={t._id}>
                 <td style={{ maxWidth: 420 }}><span style={{ fontSize: 14, lineHeight: 1.5 }}>{t.quote}</span></td>
-                <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{t.name}</strong><span>{[t.role, t.org].filter(Boolean).join(', ')}{t.field ? ` · ${t.field}` : ''}</span></div></td>
-                <td>{t.rating}</td>
+                <td><div className="cell-title"><strong style={{ fontWeight: 500 }}>{t.name}</strong><span>{[t.role, t.org].filter(Boolean).join(', ')}{t.field ? ` · ${t.field}` : ''}</span>{t.source === 'link' && <span className="status status--dot status--active" style={{ marginTop: 4, alignSelf: 'flex-start' }} title={t.link?.label ? `From link: ${t.link.label}` : 'Sent from a share link'}>{t.visible ? 'From link' : 'New from link'}</span>}</div></td>
+                <td><span style={{ color: '#f5b301', letterSpacing: 1, whiteSpace: 'nowrap' }} aria-label={`${t.rating} out of 5`}>{stars(t.rating || 5)}</span></td>
                 <td>{t.order}</td>
                 <td><Switch checked={!!t.visible} onChange={() => toggle(t)} ariaLabel={`Show testimonial by ${t.name} on home page`} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>

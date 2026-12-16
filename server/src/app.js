@@ -14,6 +14,7 @@ function createApp() {
 
   if (process.env.NODE_ENV !== 'test') {
     app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: true, legacyHeaders: false }));
+    app.use('/api/reviews', rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many tries. Please try again in an hour.' } }));
     app.use('/api/contact', rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many messages. Please try again in an hour or email us directly.' } }));
   }
 
@@ -34,6 +35,7 @@ function createApp() {
   app.use('/api/resumes', require('./routes/resumes'));
   app.use('/api/subscription', require('./routes/subscription'));
   app.use('/api/contact', require('./routes/contact'));
+  app.use('/api/reviews', require('./routes/reviews'));
   app.use(require('./routes/seo')); // /sitemap.xml
 
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
