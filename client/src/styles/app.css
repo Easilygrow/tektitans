@@ -1902,7 +1902,8 @@ td .status { text-transform: capitalize; }
 
 /* ---------- admin dashboard ---------- */
 .ad { display: flex; flex-direction: column; gap: var(--space-6); }
-.ad-kpis { display: grid; gap: var(--space-4); grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* 3 cards per row on desktop (2 rows of 3), so labels and values like "₹2,498" never wrap. */
+.ad-kpis { display: grid; gap: var(--space-4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ad-kpi { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: var(--space-3); min-height: 132px; padding: var(--space-5, 20px); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s; }
 a.ad-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .ad-kpi--highlight { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--surface-raised)), var(--surface-raised) 70%); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
@@ -1924,7 +1925,8 @@ a.ad-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .ad-range select { appearance: none; border: 0; background: transparent; color: var(--ink); font: 500 15px var(--font-sans); padding-right: 4px; cursor: pointer; outline: none; }
 .ad-range select option { background: var(--surface-raised); color: var(--ink); }
 
-.ad-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); height: 210px; }
+/* margin-top leaves headroom for the value label above the tallest bar, so it never touches the range picker. */
+.ad-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); height: 210px; margin-top: var(--space-5, 20px); }
 .ad-chart__axis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 26px; font-size: 13px; font-weight: 600; color: var(--ink-muted); text-align: right; font-variant-numeric: tabular-nums; line-height: 0; }
 .ad-chart__plot { position: relative; height: 100%; }
 .ad-chart__grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line); }
@@ -1953,13 +1955,11 @@ a.ad-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .ad-plan strong { font-variant-numeric: tabular-nums; }
 .ad-plan__dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
 
-@media (max-width: 1400px) { .ad-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .ad-main { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
   .ad-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .ad-kpi { flex-direction: column; min-height: 0; padding: var(--space-4); }
   .ad-kpi__value { font-size: 26px; }
-  .ad-kpi--highlight { grid-column: 1 / -1; }
   .ad-chart { height: 180px; }
   .ad-chart__bars { gap: 3px; }
   .ad-chart__value, .ad-chart__label { font-size: 11px; }
