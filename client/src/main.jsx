@@ -61,6 +61,7 @@ import Faq from './pages/info/Faq';
 import Pricing from './pages/info/Pricing';
 import Blog from './pages/info/Blog';
 import BlogPost from './pages/info/BlogPost';
+import Review from './pages/info/Review';
 import Analytics from './analytics';
 
 const employerNav = [
@@ -102,6 +103,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/employers" element={<Employers />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/review/:token" element={<Review />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/refund-policy" element={<Refund />} />

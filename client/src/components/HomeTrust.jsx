@@ -21,16 +21,14 @@ function Logo({ c }) {
   );
 }
 
-export default function HomeTrust({ companies = [], testimonials = [] }) {
-  if (!companies.length && !testimonials.length) return null;
+export function HomeCompanies({ companies = [] }) {
+  if (!companies.length) return null;
   // Few companies: one still row. Many: a slow loop that pauses on hover (doubled for a seamless loop).
   const loop = companies.length > 5;
   const row = loop ? [...companies, ...companies] : companies;
   return (
     <section className="home-sec trust" id="partners">
-      <div className="pw-container">
-        {companies.length > 0 && (
-          <div className="trust__companies">
+      <div className="pw-container trust__companies">
             <div className="why2__head">
               <p className="home-eyebrow">Our hiring partners</p>
               <h2>Companies hiring on TekTitans</h2>
@@ -41,11 +39,16 @@ export default function HomeTrust({ companies = [], testimonials = [] }) {
                 {row.map((c, i) => <Logo key={`${c.id}-${i}`} c={c} />)}
               </ul>
             </div>
-          </div>
-        )}
+      </div>
+    </section>
+  );
+}
 
-        {testimonials.length > 0 && (
-          <div className="trust__voices">
+export function HomeTestimonials({ testimonials = [] }) {
+  if (!testimonials.length) return null;
+  return (
+    <section className="home-sec trust trust--voices" id="testimonials">
+      <div className="pw-container trust__voices">
             <div className="why2__head">
               <p className="home-eyebrow">Testimonials</p>
               <h2>What our users say</h2>
@@ -70,8 +73,6 @@ export default function HomeTrust({ companies = [], testimonials = [] }) {
                 </li>
               ))}
             </ul>
-          </div>
-        )}
       </div>
     </section>
   );
