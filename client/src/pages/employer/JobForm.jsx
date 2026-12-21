@@ -78,6 +78,8 @@ export default function JobForm({ admin = false }) {
         ctcMin: toLakh(j.ctcMin), ctcMax: toLakh(j.ctcMax),
         deadline: j.deadline ? j.deadline.slice(0, 10) : '',
         minScores: j.minScores?.length ? j.minScores : [],
+        // Very old jobs may hold skills as one text ("Java, SQL"): open them as a list.
+        skills: Array.isArray(j.skills) ? j.skills : String(j.skills || '').split(',').map((x) => x.trim()).filter(Boolean),
         joining: joiningDays(j.joining),
         // Older free text that is not a number of days ("2-3 weeks") is kept until the poster enters days.
         joiningRaw: joiningDays(j.joining) === '' ? j.joining || '' : '',
@@ -90,7 +92,7 @@ export default function JobForm({ admin = false }) {
         applyMode: j.applyMode || (j.screening === 'test' && j.minScores?.length ? 'test' : 'direct'),
         applyUrl: j.applyUrl || '',
         // Older jobs used questions picked from the bank; they switch to an AI test when edited.
-        aiTest: j.aiTest?.skills?.length ? { skills: j.aiTest.skills, level: j.aiTest.level || 'mixed', perSkill: j.aiTest.perSkill || 10 } : emptyAiTest(j.skills || []),
+        aiTest: j.aiTest?.skills?.length ? { skills: j.aiTest.skills, level: j.aiTest.level || 'mixed', perSkill: j.aiTest.perSkill || 10 } : emptyAiTest(Array.isArray(j.skills) ? j.skills : []),
         aiStatus: j.aiTest?.skills?.length ? j.aiTest.status : null,
         testCutoff: j.testCutoff ?? 60,
         testMinutes: j.testMinutes ?? 20,
