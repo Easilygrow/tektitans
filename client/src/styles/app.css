@@ -730,6 +730,10 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 
 /* ---------- home: its own mint look in dark; light colours are in "home in the light theme" below ---------- */
 .pw-root--home { --home-gutter: var(--gutter-mobile); }
+/* One vertical rhythm for every section on home and the site pages (.home-sec and .pw-section use it). */
+.pw-root--home { --sec-y: var(--space-16); }
+@media (max-width: 1000px) { .pw-root--home { --sec-y: var(--space-12); } }
+@media (max-width: 640px) { .pw-root--home { --sec-y: var(--space-10); } }
 .pw-root--home[data-theme="dark"] {
   --surface: #02040f; --surface-subtle: #0d121f; --surface-raised: #11151f; --line: #2b313d;
   --ink: #f7f9fc; --ink-muted: #b4bcc9; --ink-subtle: #929cab;
@@ -804,9 +808,9 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .home-node { animation: none; } }
 
 /* sections: intro on the left, cards on the right */
-.home-sec { padding-block: var(--space-16); scroll-margin-top: 80px; }
+.home-sec { padding-block: var(--sec-y, var(--space-16)); scroll-margin-top: 80px; }
 .home-split { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: var(--space-8); align-items: center; }
-@media (max-width: 1000px) { .home-split { grid-template-columns: minmax(0, 1fr); } .home-sec { padding-block: var(--space-10); } }
+@media (max-width: 1000px) { .home-split { grid-template-columns: minmax(0, 1fr); } }
 .home-split--top { align-items: start; }
 .home-faq { display: flex; flex-direction: column; gap: var(--space-3); }
 .home-faq__item { border: 1px solid var(--line); border-radius: var(--radius-lg, 12px); background: var(--surface-raised); padding: var(--space-4) var(--space-6); }
@@ -950,7 +954,6 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
   .pw-root--home .pw-header__mobile-end { gap: var(--space-2); }
   .home-hero__actions { align-self: stretch; flex-direction: column; gap: var(--space-3); }
   .home-hero__actions .home-btn { height: 52px; font-size: 16px; }
-  .home-sec { padding-block: var(--space-8); }
   .home-intro h2 { font-size: 26px; text-wrap: balance; }
   .home-intro p:not(.home-eyebrow) { font-size: 16px; }
   .home-steps { gap: var(--space-3); }
@@ -1514,8 +1517,10 @@ td .status { text-transform: capitalize; }
 
 /* section look on site pages */
 .pw-root--site .pw-section--subtle { background: transparent; }
-.pw-root--site .pw-section--lg, .pw-root--site .pw-section { padding-block: var(--space-12); }
-@media (max-width: 760px) { .pw-root--site .pw-section--lg, .pw-root--site .pw-section { padding-block: var(--space-8); } }
+.pw-root--site .pw-section--lg, .pw-root--site .pw-section { padding-block: var(--sec-y); }
+/* A small note under a section's cards (e.g. "Prices in Indian Rupees") sits close to the cards, not halfway to the next section. */
+.pw-section-note { margin: calc(var(--space-4) - var(--space-8)) 0 0; text-align: center; }
+@media (min-width: 1024px) { .pw-section-note { margin-top: calc(var(--space-4) - var(--space-12)); } }
 .pw-root--site .site-after-banner { padding-top: var(--space-6); }
 .pw-root--site .pw-eyebrow { display: inline-flex; align-items: center; gap: var(--space-3); margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
 .pw-root--site .pw-eyebrow::after { content: ''; width: 28px; height: 2px; background: var(--accent); }

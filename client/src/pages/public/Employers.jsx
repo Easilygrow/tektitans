@@ -128,12 +128,12 @@ export default function Employers() {
             );
           })}
         </div>
-        <p className="pw-support" style={{ textAlign: 'center' }}>Prices in Indian Rupees. Plans do not renew automatically. See our <Link to="/refund-policy">refund policy</Link>.</p>
+        <p className="pw-support pw-section-note">Prices in Indian Rupees. Plans do not renew automatically. See our <Link to="/refund-policy">refund policy</Link>.</p>
       </Section>
 
       <Section eyebrow="FAQ" title="Questions companies ask" subtle>
         <FaqList items={COMPANY_FAQ} />
-        <p className="pw-support" style={{ textAlign: 'center' }}>More answers on our <Link to="/faq">FAQ page</Link>.</p>
+        <p className="pw-support pw-section-note">More answers on our <Link to="/faq">FAQ page</Link>.</p>
       </Section>
 
       <section className="pw-section" id="demo" style={{ scrollMarginTop: 80 }}>
