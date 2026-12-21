@@ -55,14 +55,14 @@ export default function Pricing() {
               })}
             </div>
           )}
-          <p className="pw-support" style={{ textAlign: 'center' }}>Prices in Indian Rupees. {who === 'employer' ? 'One plan covers your whole company.' : 'Practice and skill tests are included in every plan.'} See our <Link to="/refund-policy">refund policy</Link>.</p>
+          <p className="pw-support pw-section-note">Prices in Indian Rupees. {who === 'employer' ? 'One plan covers your whole company.' : 'Practice and skill tests are included in every plan.'} See our <Link to="/refund-policy">refund policy</Link>.</p>
         </div>
       </section>
       <section className="pw-section pw-section--subtle">
         <div className="pw-container pw-section-inner">
           <div className="pw-heading-group pw-heading-group--center"><p className="pw-eyebrow">FAQ</p><h2 className="pw-h2">Pricing questions</h2></div>
           <FaqList items={FAQ} />
-          <p className="pw-support" style={{ textAlign: 'center' }}>More answers on our <Link to="/faq">FAQ page</Link>.</p>
+          <p className="pw-support pw-section-note">More answers on our <Link to="/faq">FAQ page</Link>.</p>
         </div>
       </section>
       <CtaBanner title={who === 'employer' ? 'Make your next hire this week.' : 'Prove your skills, get hired.'}
