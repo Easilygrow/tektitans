@@ -1,11 +1,11 @@
 // Business details shown on About, Contact and the legal pages, and in the footer.
-// Fill in phone, address and grievance officer before applying for Razorpay: empty values are simply not shown.
+// Fill in address and grievance officer before applying for Razorpay: empty values are simply not shown.
 // Keep server/src/routes/prerender.js (CONTACT_EMAIL, SOCIAL) in step with this file.
 export const BUSINESS = {
   brand: 'TekTitans',
   legalName: 'TekTitans', // registered business name, e.g. "Easily Grow Pvt. Ltd."
   email: 'info@tektitans.in',
-  phone: '+91 92665 84111',
+  phone: '', // left empty on purpose: the site shows email only
   whatsapp: '', // digits only with country code, e.g. '9198xxxxxxxx'
   address: '', // registered address, as on GST / bank / Razorpay
   grievanceOfficer: '', // name, for the Privacy Policy (DPDP Act 2023)
