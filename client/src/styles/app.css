@@ -122,7 +122,8 @@ img { max-width: 100%; }
 .shell-main { flex: 1; min-width: 0; background: var(--surface-subtle); }
 .shell-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); height: 72px; padding: 0 var(--space-10); border-bottom: 1px solid var(--line); background: var(--surface-raised); }
 .shell-top .pw-menu-btn, .shell-top__title { display: none; }
-.shell-content { padding: var(--space-8) var(--space-10) var(--space-16); max-width: 1320px; display: flex; flex-direction: column; gap: var(--space-6); }
+/* Same side gutters as the site (.pw-container): 40px desktop, 28px tablet, 18px phone. Centred, so wide screens get equal space left and right. */
+.shell-content { padding: var(--space-8) var(--gutter-desktop) var(--space-16); max-width: 1320px; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-6); }
 @media (max-width: 1023px) {
   .shell { flex-direction: column; }
   .sidebar { display: none; }
@@ -130,8 +131,10 @@ img { max-width: 100%; }
   .shell-top { justify-content: space-between; height: 64px; padding: 0 var(--gutter-mobile); }
   .shell-top .pw-menu-btn, .shell-top__title { display: inline-flex; }
   .panel-user__text { display: none; }
-  .shell-content { padding: var(--space-6) var(--gutter-mobile) var(--space-12); }
+  .shell-content { padding: var(--space-6) var(--gutter-tablet) var(--space-12); }
+  .shell-top { padding-inline: var(--gutter-tablet); }
 }
+@media (max-width: 767px) { .shell-content { padding-inline: var(--gutter-mobile); } .shell-top { padding-inline: var(--gutter-mobile); } }
 .scrim { position: fixed; inset: 0; background: rgba(14, 17, 22, .45); z-index: 35; }
 
 /* ---------- page heads, tiles ---------- */
