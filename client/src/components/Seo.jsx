@@ -15,12 +15,14 @@ export const HOME_TITLE = `${SITE_NAME} – Skill Tests & Jobs for Freshers and 
  * path      canonical path; defaults to the current path without query
  * noindex   keep the page out of search results (login, dashboards, ...)
  * jsonLd    structured data object (or array) for Google, e.g. a JobPosting
+ * image     link preview picture (1200×630), imageAlt its description
  */
-export default function Seo({ title, desc = DEFAULT_DESC, path, image = DEFAULT_IMAGE, type = 'website', noindex = false, jsonLd }) {
+export default function Seo({ title, desc = DEFAULT_DESC, path, image, imageAlt, type = 'website', noindex = false, jsonLd }) {
   const loc = useLocation();
   const fullTitle = title ? `${title} | ${SITE_NAME}` : HOME_TITLE;
   const url = SITE_URL + (path ?? loc.pathname);
-  const img = /^https?:/.test(image) ? image : SITE_URL + image;
+  const pic = image || DEFAULT_IMAGE;
+  const img = /^https?:/.test(pic) ? pic : SITE_URL + pic;
   const description = String(desc).replace(/\s+/g, ' ').trim().slice(0, 300);
   return (
     <Helmet prioritizeSeoTags>
@@ -35,7 +37,7 @@ export default function Seo({ title, desc = DEFAULT_DESC, path, image = DEFAULT_
       <meta property="og:image" content={img} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
-      <meta property="og:image:alt" content={`${SITE_NAME}: Learn. Practice. Get Hired.`} />
+      <meta property="og:image:alt" content={imageAlt || `${SITE_NAME}: Learn. Practice. Get Hired.`} />
       {/* og-image.png is a 1200×630 banner, so link previews show it large. */}
       <meta property="og:locale" content="en_IN" />
       <meta name="twitter:card" content="summary_large_image" />

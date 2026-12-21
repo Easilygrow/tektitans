@@ -2,6 +2,7 @@
 import faq from '../../content/faq.json';
 import blog from '../../content/blog.json';
 import domains from '../../content/domains.json';
+import blogRedirects from '../../content/blog-redirects.json';
 
 // Candidate domains and the skills each one adds to the candidate's skill tests (the server reads the same file).
 export const DOMAINS = domains;
@@ -9,6 +10,8 @@ export const COMPANY_FAQ = faq.company;
 export const CANDIDATE_FAQ = faq.candidate;
 export const POSTS = [...blog].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 export const postBySlug = (slug) => POSTS.find((p) => p.slug === slug);
+// Removed posts: old slug -> new slug ("" = the blog list). The server sends the same as 301 redirects.
+export const POST_REDIRECTS = blogRedirects;
 
 export const faqLd = (items) => ({
   '@context': 'https://schema.org',

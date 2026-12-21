@@ -1453,6 +1453,11 @@ td .status { text-transform: capitalize; }
 .blog-card h2 { margin: 0; }
 .blog-card h2 a { color: var(--ink); text-decoration: none; }
 .blog-card h2 a:hover { color: var(--accent); }
+.blog-card__img { display: block; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-1); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+.blog-card__img img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; transition: transform .3s ease; }
+.blog-card:hover .blog-card__img img { transform: scale(1.03); }
+.blog-post__img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 14px; margin-bottom: var(--space-4); border: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .blog-card__img img { transition: none; } }
 .blog-card__tags { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .blog-card__tags span { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); padding: 3px 10px; border-radius: 999px; }
 .blog-meta { margin: 0; font-size: 14px; color: var(--ink-subtle); }
@@ -1494,7 +1499,8 @@ td .status { text-transform: capitalize; }
 .site-banner__art::before { content: ''; position: absolute; left: 50%; top: 50%; width: 62cqi; height: 62cqi; transform: translate(-50%, -50%); border: 2px dashed rgba(79, 247, 184, .45); border-radius: 50%; }
 .site-banner__orb { position: absolute; left: 50%; top: 50%; display: inline-flex; align-items: center; justify-content: center; width: 32cqi; height: 32cqi; transform: translate(-50%, -50%); border: 1px solid rgba(160, 255, 220, .4); border-radius: 50%; background: linear-gradient(150deg, rgba(110, 160, 145, .7), rgba(22, 92, 76, .85)); box-shadow: 0 0 60px rgba(30, 200, 140, .35); color: #fff; }
 .site-banner__orb svg { width: 13cqi; height: 13cqi; }
-.site-banner .site-banner__node { width: 27cqi; height: 23cqi; gap: 1.6cqi; border-radius: 3.4cqi; font-size: 3.8cqi; }
+/* Size to the label, with inner padding, so text never touches or spills past the card edge. */
+.site-banner .site-banner__node { width: auto; min-width: 27cqi; max-width: 42cqi; height: auto; min-height: 23cqi; padding: 2.6cqi 3.6cqi; gap: 1.6cqi; border-radius: 3.4cqi; font-size: 3.8cqi; line-height: 1.25; box-sizing: border-box; }
 .site-banner .site-banner__node svg { width: 7cqi; height: 7cqi; }
 .site-banner__node--1 { left: 0; top: 4%; }
 .site-banner__node--2 { right: 0; top: 34%; animation-delay: -1.6s; }

@@ -42,11 +42,11 @@ const oneLine = (s, n = 300) => String(s || '').replace(/\s+/g, ' ').trim().slic
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
 
-function headTags({ title, desc = DEFAULT_DESC, path: p, type = 'website', noindex = false, jsonLd }) {
+function headTags({ title, desc = DEFAULT_DESC, path: p, type = 'website', noindex = false, jsonLd, image = OG_IMAGE, imageAlt }) {
   const base = siteUrl();
   const fullTitle = title ? `${title} | ${SITE_NAME}` : HOME_TITLE;
   const url = base + p;
-  const img = base + OG_IMAGE;
+  const img = base + image;
   const d = oneLine(desc);
   const m = (attr, key, val) => `<meta ${attr}="${key}" content="${esc(val)}" data-rh="true">`;
   return [
@@ -61,7 +61,7 @@ function headTags({ title, desc = DEFAULT_DESC, path: p, type = 'website', noind
     m('property', 'og:image', img),
     m('property', 'og:image:width', '1200'),
     m('property', 'og:image:height', '630'),
-    m('property', 'og:image:alt', `${SITE_NAME}: Learn. Practice. Get Hired.`),
+    m('property', 'og:image:alt', imageAlt || `${SITE_NAME}: Learn. Practice. Get Hired.`),
     m('name', 'twitter:card', 'summary_large_image'),
     m('name', 'twitter:title', fullTitle),
     m('name', 'twitter:description', d),
@@ -122,8 +122,13 @@ const WHY_COMPANY = ['Scores, not keyword resumes', 'Shortlist in hours, not wee
 // FAQ and blog text shared with the React app.
 const CONTENT = path.resolve(__dirname, '../../../content');
 const FAQ = require(path.join(CONTENT, 'faq.json'));
-const POSTS = require(path.join(CONTENT, 'blog.json')).sort((x, y) => (x.date < y.date ? 1 : -1));
+const POSTS = [...require(path.join(CONTENT, 'blog.json'))].sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0));
+// Removed posts: old slug -> new slug ("" = the blog list), sent as permanent redirects.
+const POST_REDIRECTS = require(path.join(CONTENT, 'blog-redirects.json'));
 const COMPANY_FAQ = FAQ.company;
+// Keep in step with client/src/pages/info/Blog.jsx.
+const BLOG_TITLE = 'Blog: career guides for job seekers and hiring tips for companies';
+const BLOG_DESC = 'How to find a good company, spot fake job offers, compare salaries and switch jobs, plus hiring guides for employers, from the TekTitans team.';
 const faqLd = (items) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const faqHtml = (items) => items.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('');
 // Same rules as blocks() in client/src/content.js.
@@ -210,8 +215,8 @@ const PAGES = {
     };
   },
   '/blog': async () => ({
-    head: { path: '/blog', title: 'Blog: interview questions and career tips', desc: 'Interview questions with answers, career plans for job seekers and hiring guides for companies, from the TekTitans team.' },
-    body: `<h1>Interview prep and career tips</h1><ul>${POSTS.map((p) => `<li><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join('')}</ul>`
+    head: { path: '/blog', title: BLOG_TITLE, desc: BLOG_DESC, jsonLd: { '@context': 'https://schema.org', '@type': 'Blog', name: `${SITE_NAME} Blog`, url: `${siteUrl()}/blog` } },
+    body: `<h1>Career and hiring guides</h1><ul>${POSTS.map((p) => `<li><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join('')}</ul>`
   }),
   '/refund-policy': async () => ({
     head: { path: '/refund-policy', title: 'Refund and cancellation policy', desc: 'When TekTitans plans can be cancelled, when you get a refund and how long it takes.' },
@@ -238,6 +243,10 @@ router.get('/blog/:slug', ah(async (req, res, next) => {
   const html = template();
   if (!html) return next();
   const post = POSTS.find((p) => p.slug === req.params.slug);
+  if (!post && Object.prototype.hasOwnProperty.call(POST_REDIRECTS, req.params.slug)) {
+    const to = POST_REDIRECTS[req.params.slug];
+    return res.redirect(301, to ? `/blog/${to}` : '/blog');
+  }
   if (!post) return send(res, render(html, headTags({ path: req.path, title: 'Article not found', noindex: true }), ''), 404);
   const url = `${siteUrl()}/blog/${post.slug}`;
   const ld = {
@@ -245,10 +254,10 @@ router.get('/blog/:slug', ah(async (req, res, next) => {
     datePublished: post.date, dateModified: post.updated || post.date, mainEntityOfPage: url,
     author: { '@type': 'Organization', name: post.author || SITE_NAME },
     publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: `${siteUrl()}/logo.png` } },
-    image: siteUrl() + OG_IMAGE
+    image: siteUrl() + (post.ogImage || OG_IMAGE)
   };
-  send(res, render(html, headTags({ path: `/blog/${post.slug}`, type: 'article', title: post.title, desc: post.description, jsonLd: ld }),
-    wrap(`<p><a href="/blog">All articles</a></p><h1>${esc(post.title)}</h1><p>${esc(post.author)} · ${esc(post.date)}</p>${postHtml(post.body)}`)));
+  send(res, render(html, headTags({ path: `/blog/${post.slug}`, type: 'article', title: post.title, desc: post.description, jsonLd: ld, image: post.ogImage || OG_IMAGE, imageAlt: post.imageAlt }),
+    wrap(`<p><a href="/blog">All articles</a></p><h1>${esc(post.title)}</h1><p>${esc(post.author)} · ${esc(post.date)}</p>${post.image ? `<img src="${esc(post.image)}" alt="${esc(post.imageAlt || '')}" width="1200" height="630">` : ''}${postHtml(post.body)}`)));
 }));
 
 router.get('/jobs/:param', ah(async (req, res, next) => {

@@ -167,7 +167,7 @@ export function PublicLayout() {
     { to: '/#how', label: 'How it works', text: 'From practice to offer in four steps', icon: 'book' },
     { to: '/#paths', label: 'Learning paths', text: 'Frontend, Java, Data and QA', icon: 'layers' },
     { to: '/#jobs', label: 'Latest jobs', text: 'Roles open right now', icon: 'briefcase' },
-    { to: '/blog', label: 'Blog', text: 'Interview questions and career tips', icon: 'file' },
+    { to: '/blog', label: 'Blog', text: 'Career guides and hiring tips', icon: 'file' },
     { to: '/pricing', label: 'Pricing', text: 'Free trial, then simple plans', icon: 'rupee' },
     { to: '/faq', label: 'FAQ', text: 'Answers for candidates and companies', icon: 'info' }
   ];
