@@ -356,6 +356,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .cp-tag button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-full); background: none; color: inherit; cursor: pointer; }
 .cp-tag button:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .cp-tags__input { flex: 1; min-width: 120px; height: 32px; border: 0; outline: 0; background: none; color: var(--ink); font: 400 16px/1.4 var(--font-sans); }
+.cp-tags__input:focus, .cp-tags__input:focus-visible { outline: none; box-shadow: none; }
 .cp-tags__toggle { position: absolute; right: 4px; top: 4px; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 40px; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .cp-options { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; margin: 0; padding: var(--space-1); list-style: none; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
 .cp-options li { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: 15px; cursor: pointer; }
@@ -363,6 +364,19 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 .cp-options li.cp-options__others { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); color: var(--accent); font-weight: 600; }
 .cp-options li.cp-options__none { color: var(--ink-subtle); font-size: 14px; cursor: default; }
 .cp-options li.cp-options__none:hover { background: none; color: var(--ink-subtle); }
+.cp-options--multi { display: flex; flex-direction: column; max-height: none; overflow: hidden; padding: 0; }
+.cp-options--multi ul { max-height: 260px; overflow-y: auto; margin: 0; padding: var(--space-1); list-style: none; }
+.cp-options__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.cp-options__head button { border: 0; background: none; padding: 2px 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.cp-options__head button:hover { text-decoration: underline; }
+.cp-options__foot { display: flex; justify-content: flex-end; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); }
+.cp-options li.cp-opt { display: flex; align-items: center; gap: var(--space-3); }
+.cp-options li.is-active { background: var(--accent-soft); color: var(--accent); }
+.cp-options li.cp-opt.is-on { font-weight: 600; }
+.cp-options li.cp-opt.is-off { opacity: .5; cursor: not-allowed; }
+.cp-options li.cp-opt.is-off:hover, .cp-options li.cp-opt.is-off.is-active { background: none; color: inherit; }
+.cp-check { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--line-strong); border-radius: 5px; background: var(--surface-raised); color: #fff; }
+.cp-opt.is-on .cp-check { border-color: var(--accent); background: var(--accent); }
 .cp-others { grid-column: 1 / -1; padding: var(--space-4); border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-md); background: var(--accent-soft); }
 .cp-others__row { display: flex; gap: var(--space-2); }
 .cp-others__row .input { flex: 1; min-width: 0; width: auto; }
