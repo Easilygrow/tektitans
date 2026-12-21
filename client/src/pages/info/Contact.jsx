@@ -9,7 +9,7 @@ export default function Contact() {
   return (
     <>
       <PageBanner eyebrow="Contact us" title="We’d love to hear from you" icon="message"
-        nodes={[['mail', 'Email us'], ['sms', 'Send a message'], ['clock', '1-day reply']]}
+        nodes={[['mail', 'Email us'], ['sms', 'Message us'], ['clock', '1-day reply']]}
         lead="Hiring, partnering with us or need help with your account? Send us a message and we’ll reply within one working day." />
     <section className="pw-section">
       <Seo title="Contact us" desc={`Contact ${BUSINESS.brand} for hiring, partnerships, candidate help, payments or refunds. Email ${BUSINESS.email}. We reply within one working day.`} />
