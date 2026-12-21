@@ -762,7 +762,7 @@ button.tile { font: inherit; text-align: left; cursor: pointer; }
 /* hero */
 .home-hero__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-10); padding-block: var(--space-16) var(--space-12); }
 .home-hero__text { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
-.home-hero h1 { margin: 0; font-size: min(54px, 10.4cqi); line-height: 1.06; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; color: var(--accent); }
+.home-hero h1 { margin: 0; font-size: min(54px, 10.4cqi); line-height: 1.06; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); }
 .home-hero h1 span { display: block; width: fit-content; white-space: nowrap; }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
   .home-hero h1 { width: fit-content; background: linear-gradient(95deg, #5cf59b 0%, #3fd0c4 48%, #3d8bff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
