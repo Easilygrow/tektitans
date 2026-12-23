@@ -55,7 +55,7 @@ export default function Auth({ mode }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   // Back to the page that sent them to log in: candidates to any page, companies only to /plans (a promo link)
-  // or a job's applicants (the button in the "new qualified applicant" email).
+  // or a job's applicants (the button in the "new applicant" email).
   // New accounts complete their profile first.
   // A promo link (/plans?promo=CODE) is kept for the Plans page, even if the profile comes first.
   useEffect(() => { const m = /[?&]promo=([^&]+)/.exec(loc.state?.from || ''); if (m) sessionStorage.setItem('tt_promo', decodeURIComponent(m[1])); }, [loc.state]);

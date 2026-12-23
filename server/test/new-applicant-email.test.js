@@ -1,4 +1,4 @@
-// Email to the company when a candidate clears the job's skill test and applies. Runs without MongoDB.
+// Email to the company about a new applicant (cleared the job's skill test, or the job has none). Runs without MongoDB.
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 process.env.SITE_URL = 'https://tektitans.in';
@@ -11,7 +11,7 @@ const mail = require('../src/utils/mail');
 let sent = [];
 mail.sendMail = async (m) => { sent.push(m); }; // before notify.js loads it
 const M = require('../src/models');
-const { notifyQualified } = require('../src/utils/notify');
+const { notifyNewApplicant } = require('../src/utils/notify');
 const { signToken } = require('../src/middleware/auth');
 const { createApp } = require('../src/app');
 
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 test('the job poster gets the score, next steps and a link to the applicant', async () => {
-  await notifyQualified(app._id);
+  await notifyNewApplicant(app._id);
   assert.equal(sent.length, 1);
   const [m] = sent;
   assert.equal(m.to, 'ravi@acme.test');
@@ -46,22 +46,31 @@ test('the job poster gets the score, next steps and a link to the applicant', as
 
 test('the company owner gets it when the poster is not available; super admin links go to the admin panel', async () => {
   users = [owner];
-  await notifyQualified(app._id);
+  await notifyNewApplicant(app._id);
   assert.equal(sent[0].to, 'owner@acme.test');
   users = [{ ...poster, role: 'superadmin' }];
-  await notifyQualified(app._id);
+  await notifyNewApplicant(app._id);
   assert.match(sent[1].text, /tektitans\.in\/admin\/jobs\//);
+});
+
+test('a job without a test: new applicant email with the profile match, no test wording', async () => {
+  app.jobTest = undefined; app.match = 75;
+  await notifyNewApplicant(app._id);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /^New applicant: /);
+  assert.ok(sent[0].text.includes('Profile match: 75%'));
+  assert.ok(!/test|undefined|pass mark/i.test(sent[0].text.replace(/@\S+/g, '')));
 });
 
 test('no email for a failed test, and a mail failure does not throw', async () => {
   app.jobTest = { score: 40, passed: false };
-  await notifyQualified(app._id);
+  await notifyNewApplicant(app._id);
   assert.equal(sent.length, 0);
   M.Application.findById = () => { throw new Error('down'); };
-  await notifyQualified(app._id);
+  await notifyNewApplicant(app._id);
 });
 
-test('applying with a passing score emails the company; a failing score does not', async () => {
+test('applying with a passing score emails the company; a failing score does not; a direct application does', async () => {
   const cand = M.User.hydrate({ _id: oid(), name: 'Asha', email: 'a@t.test', role: 'candidate', status: 'active', resume: { name: 'cv.pdf' }, skills: [], skillScores: [], subscription: { plan: 'basic' } });
   M.User.findById = () => chain(() => cand);
   const job = M.Job.hydrate({ _id: oid(), company: oid(), title: 'Dev', applyMode: 'test', skills: ['Java'], testCutoff: 60, aiTest: { skills: ['Java'], perSkill: 10, key: 'k', status: 'ready', questions: [] } });
@@ -79,4 +88,8 @@ test('applying with a passing score emails the company; a failing score does not
   assert.equal((await apply()).status, 201);
   await new Promise((r) => { setTimeout(r, 20); });
   assert.equal(sent.length, 1);
+  job.applyMode = 'direct';
+  assert.equal((await apply()).status, 201);
+  await new Promise((r) => { setTimeout(r, 20); });
+  assert.equal(sent.length, 2, 'a job without a test emails for every applicant');
 });

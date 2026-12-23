@@ -35,7 +35,7 @@ export default function Applicants({ admin = false }) {
   const [compose, setCompose] = useState(null); // applications being messaged
   const paged = usePaged(data?.items, { resetKey: `${id}${query}` });
 
-  // ?applicant=<id> (from the "new qualified applicant" email) opens that candidate once the list is in.
+  // ?applicant=<id> (from the "new applicant" email) opens that candidate once the list is in.
   const [params, setParams] = useSearchParams();
   const openId = params.get('applicant');
   useEffect(() => {

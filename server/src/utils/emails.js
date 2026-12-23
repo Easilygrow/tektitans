@@ -364,16 +364,20 @@ ${site}`;
   return { subject, text, html };
 }
 
-// To the company: a candidate applied after clearing the job's skill test. Score, what to do next, and a button to the applicant.
-function qualifiedApplicantEmail({ name, candidate, job, company, score, cutoff, appliedAt, steps, link }) {
+// To the company: a new applicant. For a job with a skill test (score given) the candidate has cleared it; other jobs
+// show the profile match instead. What to do next, and a button to the applicant.
+function newApplicantEmail({ name, candidate, job, company, score, cutoff, match, appliedAt, steps, link }) {
   const site = siteUrl();
   const email = supportEmail();
-  const subject = `New qualified applicant: ${candidate} for ${job} | ${BRAND}`;
-  const rows = [['Candidate', candidate], ['Job', job], ['Company', company], ['Test score', `${score}% (pass mark ${cutoff}%)`],
-    ['Applied on', new Date(appliedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })]];
+  const tested = score !== undefined && score !== null;
+  const subject = `New ${tested ? 'qualified ' : ''}applicant: ${candidate} for ${job} | ${BRAND}`;
+  const rows = [['Candidate', candidate], ['Job', job], ['Company', company]];
+  if (tested) rows.push(['Test score', `${score}% (pass mark ${cutoff}%)`]);
+  else if (match !== undefined && match !== null) rows.push(['Profile match', `${match}%`]);
+  rows.push(['Applied on', new Date(appliedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })]);
   if (steps && steps.length) rows.push(['Your hiring steps', steps.join(' > ')]);
   const next = [
-    ['Review the profile', 'Open the applicant to see the test result, skills and resume.'],
+    ['Review the profile', `Open the applicant to see the ${tested ? 'test result, ' : ''}skills and resume.`],
     ['Shortlist', 'If the profile fits, move the candidate to Shortlisted.'],
     ['Schedule the interview', 'Select the candidate, click Schedule interview, then add the date, time and a note.'],
     ['Make your decision', 'Move the candidate to Offer, or reject if it is not a match. A rejection is final and cannot be changed.']
@@ -381,7 +385,7 @@ function qualifiedApplicantEmail({ name, candidate, job, company, score, cutoff,
   const outro = `The candidate gets an email from ${BRAND} each time you update the status, so you do not need to inform them separately.`;
   const text = `Hi ${name},
 
-Good news! ${candidate} has cleared the skill test for ${job} and applied for the job.
+${tested ? `Good news! ${candidate} has cleared the skill test for ${job} and applied for the job.` : `Good news! ${candidate} has applied for ${job}.`}
 
 Applicant details:
 ${rows.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
@@ -399,9 +403,11 @@ Best regards,
 Team ${BRAND}
 ${site}`;
   const html = layout({
-    preheader: `${candidate} scored ${score}% in your ${job} test. Review the profile and take the next step.`,
+    preheader: `${candidate} ${tested ? `scored ${score}% in your ${job} test` : `applied for ${job}`}. Review the profile and take the next step.`,
     body: `${p(`Hi ${esc(name)},`)}
-      ${p(`Good news! <strong>${esc(candidate)}</strong> has cleared the skill test for <strong>${esc(job)}</strong> and applied for the job.`)}
+      ${p(tested
+        ? `Good news! <strong>${esc(candidate)}</strong> has cleared the skill test for <strong>${esc(job)}</strong> and applied for the job.`
+        : `Good news! <strong>${esc(candidate)}</strong> has applied for <strong>${esc(job)}</strong>.`)}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border:1px solid ${C.line};border-radius:10px;border-collapse:separate;">
         <tr><td colspan="2" style="padding:12px 16px;background:${C.accentSoft};border-radius:10px 10px 0 0;font-size:14px;font-weight:700;color:${C.accent};">Applicant details</td></tr>
         ${rows.map(([k, v]) => `<tr>
@@ -428,4 +434,4 @@ ${site}`;
   return { subject, text, html };
 }
 
-module.exports = { qualifiedApplicantEmail, jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
+module.exports = { newApplicantEmail, jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
