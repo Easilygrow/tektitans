@@ -95,11 +95,11 @@ export default function AdminCompanies() {
   }
   const [doc, setDoc] = useState(null); // company whose business document is open
 
-  // Show or hide the company's logo in "Companies hiring on TekTitans" on the home page.
+  // Show or hide the company's logo in "Companies Associated with Us" on the home and For Companies pages.
   async function toggleHome(c) {
     try {
       await api(`/admin/companies/${c._id}/home`, { method: 'POST', body: { show: !c.showOnHome } });
-      toast(c.showOnHome ? `${c.name} removed from the home page` : `${c.name} now shows on the home page${c.status === 'inactive' ? ' (once it is active)' : ''}`);
+      toast(c.showOnHome ? `${c.name} removed from the home and For Companies pages` : `${c.name} now shows on the home and For Companies pages${c.status === 'inactive' ? ' (once it is active)' : ''}`);
       reload();
     } catch (e) { toast(e.message, 'error'); }
   }
@@ -112,7 +112,7 @@ export default function AdminCompanies() {
   return (
     <>
       <div className="page-head">
-        <div><h1 className="pw-h2">Employer verification</h1><p className="pw-support">Check GSTIN, business document, company domain email and website before verifying. Use the ⋮ menu to show a company's logo on the home page.{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.items.length}</strong> {data.items.length === 1 ? 'company' : 'companies'}.</> : ''}</p></div>
+        <div><h1 className="pw-h2">Employer verification</h1><p className="pw-support">Check GSTIN, business document, company domain email and website before verifying. Use the ⋮ menu to show a company's logo on the home and For Companies pages.{data ? <> <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{data.items.length}</strong> {data.items.length === 1 ? 'company' : 'companies'}.</> : ''}</p></div>
       </div>
 
       <section className="pw-card dt">
@@ -141,11 +141,11 @@ export default function AdminCompanies() {
                   {c.document?.name && <button type="button" className="pw-btn pw-btn--ghost pw-btn--sm" style={{ alignSelf: 'flex-start', paddingInline: 0, height: 'auto' }} title="View or download" aria-label={`View document of ${c.name}`} onClick={() => setDoc(c)}><Icon name="eye" size={16} />{c.document.kind || 'Document'}</button>}</div></td>
                 <td style={{ fontVariantNumeric: 'tabular-nums' }}>{c.jobs ? <Link className="co-jobs-link" to={`/admin/jobs?company=${c._id}&cname=${encodeURIComponent(c.name)}`} title={`See all jobs of ${c.name}`}>{c.jobs}</Link> : 0}</td>
                 <td><div className="cell-title" style={{ minWidth: 120 }}>{c.subscription?.plan ? <><strong style={{ fontWeight: 500 }}>{c.subscription.name || c.subscription.plan}</strong><span>{c.subscription.price ? 'Paid' : 'Free'} · {new Date(c.subscription.endsAt) > new Date() ? `till ${date(c.subscription.endsAt)}` : 'ended'}</span></> : <span className="muted">No plan</span>}{c.paymentDue && <span className="status status--dot status--blocked" style={{ marginTop: 4, alignSelf: 'flex-start' }}>Payment pending</span>}</div></td>
-                <td><div className="stack-2" style={{ gap: 6 }}><Status value={c.verification} />{c.status === 'inactive' && <span className="status status--dot status--blocked">Inactive</span>}{c.showOnHome && <span className="status status--dot status--active" title="Logo shows on the home page">On home page</span>}</div></td>
+                <td><div className="stack-2" style={{ gap: 6 }}><Status value={c.verification} />{c.status === 'inactive' && <span className="status status--dot status--blocked">Inactive</span>}{c.showOnHome && <span className="status status--dot status--active" title="Logo shows on the home and For Companies pages">Logo on website</span>}</div></td>
                 <td className="dt__actions"><div className="row" style={{ justifyContent: 'flex-end' }}>
                   <RowMenu label={`Actions for ${c.name}`} items={[
                     { icon: 'edit', label: 'Edit details', onClick: () => setEdit(c) },
-                    { icon: 'home', label: c.showOnHome ? 'Hide from home page' : 'Show logo on home page', onClick: () => toggleHome(c) },
+                    { icon: 'home', label: c.showOnHome ? 'Hide logo from website' : 'Show logo on website', onClick: () => toggleHome(c) },
                     { icon: 'rupee', label: c.paymentDue ? 'Remove payment request' : 'Ask for payment', onClick: () => setConfirm({ c, kind: 'payment' }) },
                     { icon: 'power', label: c.status === 'inactive' ? 'Make active' : 'Make inactive', tone: c.status === 'inactive' ? undefined : 'danger', onClick: () => setConfirm({ c, kind: 'status' }) },
                     { icon: 'check', label: 'Verify', tone: 'accent', hidden: c.verification === 'verified', onClick: () => act(c, 'verify') },

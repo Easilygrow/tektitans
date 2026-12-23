@@ -7,14 +7,27 @@ const { computeMatch } = require('../utils/match');
 const { verifiedSkillNames } = require('../utils/skills');
 const { IN_SKILL_TEST } = require('../utils/questions');
 const { getCatalog } = require('../utils/aiTests');
+const { liveJobs } = require('../utils/liveJobs');
 
-const live = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: new Date() } }] });
+// "Companies Associated with Us" (home and For Companies pages): companies the super admin chose to show, while active. Logo or initials.
+async function partnerCompanies() {
+  const items = await Company.aggregate([
+    { $match: { showOnHome: true, status: 'active' } },
+    { $sort: { verification: -1, createdAt: 1 } },
+    { $limit: 40 },
+    { $project: { _id: 0, id: '$_id', name: 1, industry: 1, city: 1, hasLogo: { $gt: [{ $strLenCP: { $ifNull: ['$logo', ''] } }, 0] } } }
+  ]);
+  return items.map(({ hasLogo, ...c }) => ({ ...c, logo: hasLogo ? `/api/meta/companies/${c.id}/logo` : '' }));
+}
+
+// GET /api/meta/partners — the same companies, for the For Companies page
+router.get('/partners', ah(async (_req, res) => res.json({ partners: await partnerCompanies() })));
 
 // GET /api/meta/home — landing page data (real counts only, no marketing numbers)
 router.get('/home', optionalAuth, ah(async (req, res) => {
-  const latest = await Job.find(live()).sort({ plan: -1, createdAt: -1 }).limit(6).populate('company', 'name type city');
+  const latest = await Job.find(liveJobs()).sort({ plan: -1, createdAt: -1 }).limit(6).populate('company', 'name type city');
   const topCompanies = await Job.aggregate([
-    { $match: live() },
+    { $match: liveJobs() },
     { $group: { _id: '$company', jobs: { $sum: 1 } } },
     { $sort: { jobs: -1 } },
     { $limit: 8 },
@@ -23,21 +36,15 @@ router.get('/home', optionalAuth, ah(async (req, res) => {
     { $project: { _id: 0, id: '$company._id', name: '$company.name', verification: '$company.verification', jobs: 1 } }
   ]);
   const popularSkills = await Job.aggregate([
-    { $match: live() }, { $unwind: '$skills' }, { $group: { _id: '$skills', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }
+    { $match: liveJobs() }, { $unwind: '$skills' }, { $group: { _id: '$skills', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }
   ]);
   const catalog = await getCatalog();
   const testSkills = catalog ? catalog.map((s) => ({ _id: s.name })) : await Question.aggregate([{ $match: IN_SKILL_TEST }, { $group: { _id: '$skill', n: { $sum: 1 } } }, { $match: { n: { $gte: 5 } } }, { $sort: { _id: 1 } }]);
-  // "Companies hiring on TekTitans": companies the super admin chose to show, while active. Logo or initials.
-  const partners = await Company.aggregate([
-    { $match: { showOnHome: true, status: 'active' } },
-    { $sort: { verification: -1, createdAt: 1 } },
-    { $limit: 40 },
-    { $project: { _id: 0, id: '$_id', name: 1, industry: 1, city: 1, hasLogo: { $gt: [{ $strLenCP: { $ifNull: ['$logo', ''] } }, 0] } } }
-  ]);
+  const partners = await partnerCompanies();
   const testimonials = await Testimonial.find({ visible: true }).sort({ order: 1, createdAt: -1 }).limit(6).select('quote name role org field rating').lean();
   const u = req.user;
   res.json({
-    partners: partners.map(({ hasLogo, ...c }) => ({ ...c, logo: hasLogo ? `/api/meta/companies/${c.id}/logo` : '' })),
+    partners,
     testimonials,
     latest: latest.map((j) => {
       const m = u && u.role === 'candidate' ? computeMatch(j, u) : null;
@@ -95,7 +102,7 @@ router.get('/companies/:id/logo', ah(async (req, res) => {
 router.get('/companies/:id', ah(async (req, res) => {
   const company = await Company.findById(req.params.id).select('name website about city industry size type verification');
   if (!company) return res.status(404).json({ error: 'Company not found' });
-  const jobs = await Job.find({ company: company._id, ...live() }).sort({ createdAt: -1 });
+  const jobs = await Job.find({ company: company._id, ...liveJobs() }).sort({ createdAt: -1 });
   res.json({ company, jobs });
 }));
 

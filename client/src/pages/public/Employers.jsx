@@ -10,6 +10,7 @@ import ContactForm from '../../components/ContactForm';
 import { WhyGrid, CompareTable, WHY_COMPANY } from '../../components/WhyUs';
 import { BUSINESS, FOUNDING_OFFER } from '../../data/business';
 import { COMPANY_FAQ, faqLd } from '../../content';
+import { HomeCompanies } from '../../components/HomeTrust';
 import FaqList from '../../components/FaqList';
 import { PageBanner } from '../../components/SiteBanner';
 
@@ -51,6 +52,7 @@ const Section = ({ eyebrow, title, lead, subtle, id, children }) => (
 
 export default function Employers() {
   const plans = useApi('/subscription/plans');
+  const partners = useApi('/meta/partners');
   const { user } = useAuth();
   const { hash } = useLocation();
   // Footer links like /employers#pricing: scroll once the section is on the page (plans load later).
@@ -87,6 +89,8 @@ export default function Employers() {
           </div>
         </section>
       )}
+
+      <HomeCompanies companies={partners.data?.partners} />
 
       <Section eyebrow="The problem" title="Hiring is slow and full of guesswork">
         <WhyGrid items={PROBLEMS} />

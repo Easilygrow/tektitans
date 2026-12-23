@@ -1,7 +1,7 @@
 import { Icon } from './ui';
 
-// Home page: logos of the companies hiring on TekTitans, then what candidates and companies say.
-// The super admin picks both: companies with "Show on home page" (Employer verification) and visible testimonials (Testimonials).
+// Logos of the companies associated with TekTitans (home and For Companies pages), then what candidates and companies say (home).
+// The super admin picks both: companies with "Show logo on website" (Employer verification) and visible testimonials (Testimonials).
 // companies: [{ id, name, industry, city, logo }] (logo is a URL, or empty for the initials badge).
 // testimonials: [{ _id, quote, name, role, org, field, rating }]. Each part hides itself when it has nothing to show.
 
@@ -31,7 +31,7 @@ export function HomeCompanies({ companies = [] }) {
       <div className="pw-container trust__companies">
             <div className="why2__head">
               <p className="home-eyebrow">Our hiring partners</p>
-              <h2>Companies hiring on TekTitans</h2>
+              <h2>Companies Associated with Us</h2>
               <p>Companies across IT, banking, finance, sales and more shortlist candidates here on proven skills.</p>
             </div>
             <div className={`trust__marquee${loop ? ' trust__marquee--loop' : ''}`}>
