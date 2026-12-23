@@ -28,7 +28,19 @@
 <script>
   // Paint the page in the right theme before the app loads (light unless the visitor chose dark), so there is no flash of the wrong colour.
   try { document.documentElement.dataset.theme = localStorage.getItem('portal_theme_v3') === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
+  // Cover the page until the app is ready (client/src/boot.js removes the class), so visitors never see the plain
+  // text the server puts in #root for crawlers (server/src/routes/prerender.js). If the app fails to start, show that text after 8 s.
+  document.documentElement.classList.add('booting');
+  setTimeout(function () { document.documentElement.classList.remove('booting'); }, 8000);
 </script>
+<style>
+  html.booting body::before { content: ""; position: fixed; inset: 0; z-index: 99999; background: #ffffff; }
+  html.booting[data-theme="dark"] body::before { background: #0e1116; }
+  /* The spinner only appears when loading takes longer than a moment. */
+  html.booting body::after { content: ""; position: fixed; top: 50%; left: 50%; z-index: 100000; width: 36px; height: 36px; margin: -18px 0 0 -18px; box-sizing: border-box; border: 3px solid rgba(22, 133, 104, .2); border-top-color: #168568; border-radius: 50%; opacity: 0; animation: boot-spin .8s linear infinite, boot-show .2s .4s forwards; }
+  @keyframes boot-spin { to { transform: rotate(360deg); } }
+  @keyframes boot-show { to { opacity: 1; } }
+</style>
 </head>
 <body>
 <div id="root"></div>

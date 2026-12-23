@@ -5,6 +5,7 @@
 #    (/about, /contact, /privacy, /terms, /refund-policy, /faq, /pricing, /blog, /blog/<slug>) from nginx to the API
 #    (server/src/routes/prerender.js). Backs up the site config, checks it with `nginx -t`
 #    and restores the backup if the check fails. Never fails the deploy.
+# 3. Turns on gzip for JS, CSS, JSON and SVG (nginx compresses only HTML by default).
 set -u
 APP_DIR=/opt/tektitans
 MARK="# tektitans-seo"
@@ -21,6 +22,22 @@ fi
 
 # --- nginx ------------------------------------------------------------------
 if ! command -v nginx >/dev/null || ! sudo -n true 2>/dev/null; then echo "nginx SEO: no nginx or no sudo, skipped"; exit 0; fi
+GZIP_CONF=/etc/nginx/conf.d/tektitans-gzip.conf
+if [ ! -f "$GZIP_CONF" ]; then
+  sudo tee "$GZIP_CONF" >/dev/null <<'EOF'
+# Written by deploy/setup-nginx-seo.sh
+gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+gzip_vary on;
+gzip_min_length 1024;
+EOF
+  if sudo nginx -t 2>&1; then
+    sudo systemctl reload nginx && echo "nginx gzip: on for JS and CSS"
+  else
+    echo "nginx gzip: config test failed, removed"
+    sudo rm -f "$GZIP_CONF"
+  fi
+fi
+
 CONF=$(sudo grep -lE 'server_name[^;]*tektitans\.in' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null | head -1)
 if [ -z "$CONF" ]; then echo "nginx SEO: site config not found, skipped"; exit 0; fi
 CONF=$(readlink -f "$CONF")
