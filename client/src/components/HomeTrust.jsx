@@ -2,7 +2,7 @@ import { Icon } from './ui';
 
 // Logos of the companies associated with TekTitans (home and For Companies pages), then what candidates and companies say (home).
 // The super admin picks both: companies with "Show logo on website" (Employer verification) and visible testimonials (Testimonials).
-// companies: [{ id, name, industry, city, logo }] (logo is a URL, or empty for the initials badge).
+// companies: [{ id, name, logo }] (logo is a URL, or empty for the initials badge).
 // testimonials: [{ _id, quote, name, role, org, field, rating }]. Each part hides itself when it has nothing to show.
 
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
@@ -13,10 +13,7 @@ function Logo({ c }) {
       {c.logo
         ? <img className="trust-logo__img" src={c.logo} alt="" loading="lazy" />
         : <span className="trust-logo__mono" aria-hidden="true">{initials(c.name)}</span>}
-      <span className="trust-logo__text">
-        <strong>{c.name}</strong>
-        {(c.industry || c.city) && <span>{c.industry || c.city}</span>}
-      </span>
+      <strong className="trust-logo__name">{c.name}</strong>
     </li>
   );
 }

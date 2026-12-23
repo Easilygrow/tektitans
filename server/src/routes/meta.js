@@ -15,7 +15,7 @@ async function partnerCompanies() {
     { $match: { showOnHome: true, status: 'active' } },
     { $sort: { verification: -1, createdAt: 1 } },
     { $limit: 40 },
-    { $project: { _id: 0, id: '$_id', name: 1, industry: 1, city: 1, hasLogo: { $gt: [{ $strLenCP: { $ifNull: ['$logo', ''] } }, 0] } } }
+    { $project: { _id: 0, id: '$_id', name: 1, hasLogo: { $gt: [{ $strLenCP: { $ifNull: ['$logo', ''] } }, 0] } } }
   ]);
   return items.map(({ hasLogo, ...c }) => ({ ...c, logo: hasLogo ? `/api/meta/companies/${c.id}/logo` : '' }));
 }
