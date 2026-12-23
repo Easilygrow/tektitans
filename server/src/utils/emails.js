@@ -364,4 +364,74 @@ ${site}`;
   return { subject, text, html };
 }
 
-module.exports = { jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
+// To the company: a new applicant. For a job with a skill test (score given) the candidate has cleared it; other jobs
+// show the profile match instead. What to do next, and a button to the applicant.
+function newApplicantEmail({ name, candidate, job, company, score, cutoff, match, appliedAt, steps, link }) {
+  const site = siteUrl();
+  const email = supportEmail();
+  const tested = score !== undefined && score !== null;
+  const subject = `New ${tested ? 'qualified ' : ''}applicant: ${candidate} for ${job} | ${BRAND}`;
+  const rows = [['Candidate', candidate], ['Job', job], ['Company', company]];
+  if (tested) rows.push(['Test score', `${score}% (pass mark ${cutoff}%)`]);
+  else if (match !== undefined && match !== null) rows.push(['Profile match', `${match}%`]);
+  rows.push(['Applied on', new Date(appliedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })]);
+  if (steps && steps.length) rows.push(['Your hiring steps', steps.join(' > ')]);
+  const next = [
+    ['Review the profile', `Open the applicant to see the ${tested ? 'test result, ' : ''}skills and resume.`],
+    ['Shortlist', 'If the profile fits, move the candidate to Shortlisted.'],
+    ['Schedule the interview', 'Select the candidate, click Schedule interview, then add the date, time and a note.'],
+    ['Make your decision', 'Move the candidate to Offer, or reject if it is not a match. A rejection is final and cannot be changed.']
+  ];
+  const outro = `The candidate gets an email from ${BRAND} each time you update the status, so you do not need to inform them separately.`;
+  const text = `Hi ${name},
+
+${tested ? `Good news! ${candidate} has cleared the skill test for ${job} and applied for the job.` : `Good news! ${candidate} has applied for ${job}.`}
+
+Applicant details:
+${rows.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+
+View the applicant: ${link}
+
+What to do next:
+${next.map(([t, d], i) => `${i + 1}. ${t}: ${d}`).join('\n')}
+
+${outro}
+
+If you have any questions, please contact our support team at ${email}.
+
+Best regards,
+Team ${BRAND}
+${site}`;
+  const html = layout({
+    preheader: `${candidate} ${tested ? `scored ${score}% in your ${job} test` : `applied for ${job}`}. Review the profile and take the next step.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(tested
+        ? `Good news! <strong>${esc(candidate)}</strong> has cleared the skill test for <strong>${esc(job)}</strong> and applied for the job.`
+        : `Good news! <strong>${esc(candidate)}</strong> has applied for <strong>${esc(job)}</strong>.`)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border:1px solid ${C.line};border-radius:10px;border-collapse:separate;">
+        <tr><td colspan="2" style="padding:12px 16px;background:${C.accentSoft};border-radius:10px 10px 0 0;font-size:14px;font-weight:700;color:${C.accent};">Applicant details</td></tr>
+        ${rows.map(([k, v]) => `<tr>
+          <td style="padding:10px 16px;font-size:14px;color:${C.muted};width:32%;border-top:1px solid ${C.line};">${k}</td>
+          <td style="padding:10px 16px;font-size:14px;color:${C.ink};font-weight:600;border-top:1px solid ${C.line};">${k === 'Test score'
+            ? `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${STATUS_STYLE.offer.bg};color:${STATUS_STYLE.offer.fg};font-weight:700;">${score}% &middot; Passed</span> <span style="color:${C.muted};font-weight:400;white-space:nowrap;">Pass mark ${cutoff}%</span>`
+            : esc(v)}</td></tr>`).join('')}
+      </table>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 28px;"><tr>
+        <td style="border-radius:10px;background:${C.accent};">
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">View Applicant</a>
+        </td></tr></table>
+      ${p('<strong>What to do next</strong>', 'margin-bottom:8px;')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
+        ${next.map(([t, d], i) => `<tr>
+          <td valign="top" style="width:28px;padding:6px 12px 6px 0;font-size:15px;line-height:1.6;font-weight:700;color:${C.accent};">${i + 1}.</td>
+          <td style="padding:6px 0;font-size:15px;line-height:1.6;color:${C.ink};"><strong>${t}</strong><br><span style="color:${C.muted};font-size:14px;">${d}</span></td></tr>`).join('')}
+      </table>
+      ${muted(outro)}
+      ${p(`If you have any questions, please contact our support team${email ? ` at <a href="mailto:${esc(email)}" style="color:${C.accent};text-decoration:none;">${esc(email)}</a>` : ''}.`)}`,
+    team: `Team ${BRAND}`,
+    footerLink: { href: site, label: site.replace(/^https?:\/\//, '') }
+  });
+  return { subject, text, html };
+}
+
+module.exports = { newApplicantEmail, jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
