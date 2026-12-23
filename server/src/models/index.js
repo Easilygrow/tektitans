@@ -194,7 +194,7 @@ const companySchema = new Schema(
     // paymentDue ends a free trial or promo plan and makes the company buy a paid plan.
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
     paymentDue: Boolean,
-    // The super admin picks which companies appear in "Companies hiring on TekTitans" on the home page (only while active).
+    // The super admin picks which companies appear in "Companies Associated with Us" on the home and For Companies pages (only while active).
     showOnHome: { type: Boolean, default: false },
     // Extra job posts bought on top of the plan's own. They count in the plan period they were bought in.
     extraJobs: [{ _id: false, count: Number, price: Number, paidAt: Date, orderId: String, paymentId: String }]
