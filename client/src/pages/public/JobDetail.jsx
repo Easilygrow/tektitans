@@ -1,6 +1,6 @@
 import { useApply } from '../../components/useApply';
 import JobCard from '../../components/JobCard';
-import Seo, { SITE_URL } from '../../components/Seo';
+import Seo from '../../components/Seo';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../../api/hooks';
 import { api } from '../../api/client';
@@ -10,43 +10,6 @@ import { useEffect } from 'react';
 import { ago, ctcRange, date, expRange, idFromParam, joiningText, jobPath, modeLabel, stepTrack } from '../../utils';
 
 export const EMPLOYMENT = { 'full-time': 'Full-time', internship: 'Internship', contract: 'Contract', 'part-time': 'Part-time' };
-
-// Google Jobs structured data (schema.org JobPosting) for one job.
-const GOOGLE_EMPLOYMENT = { 'full-time': 'FULL_TIME', internship: 'INTERN', contract: 'CONTRACTOR', 'part-time': 'PART_TIME' };
-function jobPostingLd(job, url) {
-  const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'JobPosting',
-    title: job.title,
-    description: [job.description, list(job.responsibilities), list(job.requirements), job.eligibility].filter(Boolean).join('\n'),
-    datePosted: job.createdAt,
-    employmentType: GOOGLE_EMPLOYMENT[job.employmentType] || 'FULL_TIME',
-    hiringOrganization: { '@type': 'Organization', name: job.company?.name || 'Company', ...(job.company?.website && { sameAs: job.company.website }) },
-    identifier: { '@type': 'PropertyValue', name: job.company?.name || 'TekTitans', value: String(job._id) },
-    url,
-    skills: (job.skills || []).join(', '),
-    directApply: job.applyMode !== 'external',
-    experienceRequirements: job.experienceMax === 0
-      ? 'No experience required'
-      : { '@type': 'OccupationalExperienceRequirements', monthsOfExperience: (job.experienceMin || 0) * 12 }
-  };
-  if (job.deadline) ld.validThrough = job.deadline;
-  if (job.workMode === 'remote') {
-    ld.jobLocationType = 'TELECOMMUTE';
-    ld.applicantLocationRequirements = { '@type': 'Country', name: 'India' };
-  }
-  if (job.workMode !== 'remote' || (job.location && !/remote/i.test(job.location))) {
-    ld.jobLocation = { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: job.location, addressCountry: 'IN' } };
-  }
-  if (job.ctcMin || job.ctcMax) {
-    ld.baseSalary = {
-      '@type': 'MonetaryAmount', currency: 'INR',
-      value: { '@type': 'QuantitativeValue', minValue: job.ctcMin || job.ctcMax, maxValue: job.ctcMax || job.ctcMin, unitText: 'YEAR' }
-    };
-  }
-  return ld;
-}
 
 // Older jobs only have free-text hiring process / eligibility; turn them into lists.
 const stepsOf = (job) => (job.selectionSteps?.length ? job.selectionSteps : String(job.hiringProcess || '').split(/→|->|\n|,/).map((s) => s.trim()).filter(Boolean));
@@ -219,15 +182,17 @@ export default function JobDetail() {
 
   return (
     <div className="db-page">
-      {/* Unapproved jobs (seen only by their employer or an admin) stay out of search engines. */}
+      {/* Unapproved jobs (seen only by their employer or an admin) and expired ones stay out of search engines.
+          jobPosting is the Google Jobs data, built by the API (server/src/utils/jobPosting.js); null for those jobs. */}
       <Seo type="article" path={jobPath(job)}
         title={`${job.title} at ${companyName}${job.location ? `, ${job.location}` : ''}`}
         desc={`${job.title} at ${companyName}. ${[job.location, expRange(job), ctcRange(job)].filter(Boolean).join(' · ')}. ${job.description || ''}`}
-        noindex={job.status !== 'approved'}
-        jsonLd={job.status === 'approved' ? jobPostingLd(job, SITE_URL + jobPath(job)) : undefined} />
+        noindex={job.status !== 'approved' || job.expired}
+        jsonLd={data.jobPosting || undefined} />
       <div className="pw-container db-wrap">
         <Link to="/jobs" className="jd-back"><Icon name="arrowLeft" size={18} />Back to jobs</Link>
         {job.status !== 'approved' && <div className="callout callout--muted">This job is <Status value={job.status} /> and is not visible to candidates.</div>}
+        {job.status === 'approved' && job.expired && <div className="callout callout--muted">This job is no longer accepting applications.</div>}
 
         {/* ---------- header ---------- */}
         <section className="db-card jd-hero" aria-labelledby="jd-title">

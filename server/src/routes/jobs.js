@@ -9,6 +9,8 @@ const { closeOverdue } = require('../utils/attempts');
 const { isActive } = require('../utils/plans');
 const { hasJobTest, expectedQuestions } = require('../utils/jobAiTest');
 const { relatedQuery, rankRelated } = require('../utils/relatedJobs');
+const { jobPostingFor } = require('../utils/seo');
+const { isExpired } = require('../utils/jobPosting');
 
 const LIVE = () => ({ status: 'approved', $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: startOfToday() } }] });
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -100,13 +102,14 @@ router.get('/', optionalAuth, ah(async (req, res) => {
 
 // GET /api/jobs/:id — public detail (owner employer and admin can see non-live jobs)
 router.get('/:id', optionalAuth, ah(async (req, res) => {
-  const job = await Job.findById(req.params.id).populate('company', 'name type city website about verification size industry');
+  const job = await Job.findById(req.params.id).populate('company', 'name type city state website about verification size industry');
   if (!job) throw new HttpError(404, 'Job not found');
   const u = req.user;
   const isOwner = u && u.role === 'employer' && String(u.company) === String(job.company._id);
   const isAdmin = u && u.role === 'superadmin';
   if (job.status !== 'approved' && !isOwner && !isAdmin) throw new HttpError(404, 'Job not found');
-  if (!isOwner && !isAdmin) await Job.updateOne({ _id: job._id }, { $inc: { views: 1 } });
+  // timestamps off: a view is not an edit, and updatedAt is the job's <lastmod> in sitemap.xml.
+  if (!isOwner && !isAdmin) await Job.updateOne({ _id: job._id }, { $inc: { views: 1 } }, { timestamps: false });
 
   let application = null;
   if (u && u.role === 'candidate') {
@@ -142,7 +145,7 @@ router.get('/:id', optionalAuth, ah(async (req, res) => {
     const done = new Set((await Application.find({ candidate: u._id, job: { $in: similar.map((j) => j._id) } }).select('job')).map((a) => String(a.job)));
     similar.forEach((j) => { j.applied = done.has(String(j._id)); });
   }
-  res.json({ job: shapeJob(job, u, { application, applicants, moreFromCompany }), similar });
+  res.json({ job: shapeJob(job, u, { application, applicants, moreFromCompany, expired: isExpired(job) }), similar, jobPosting: await jobPostingFor(job) });
 }));
 
 // POST /api/jobs/:id/save — toggle bookmark
