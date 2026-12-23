@@ -1,8 +1,10 @@
-// Tells a candidate their application moved: a bell notification plus an email to their registered address.
-// Never throws: a failed email must not undo a status change.
-const { Application, Notification } = require('../models');
+// Emails about applications.
+// notifyStatus tells a candidate their application moved: a bell notification plus an email to their registered address.
+// notifyQualified tells the company that a candidate cleared the job's skill test and applied.
+// Neither throws: a failed email must not undo a status change or an application.
+const { Application, Notification, User } = require('../models');
 const { sendMail } = require('./mail');
-const { applicationStatusEmail, siteUrl } = require('./emails');
+const { applicationStatusEmail, qualifiedApplicantEmail, siteUrl } = require('./emails');
 
 const LABEL = { applied: 'Applied', shortlisted: 'Shortlisted', interview: 'Interview', offer: 'Offer', rejected: 'Not selected' };
 
@@ -35,4 +37,31 @@ async function notifyStatus(appId) {
   }
 }
 
-module.exports = { notifyStatus };
+// Who hears about a job's applicants: the person who posted it, or the company's main account if that person is blocked or gone.
+async function jobContact(job) {
+  const ok = { status: 'active', emailVerified: { $ne: false }, role: { $in: ['employer', 'superadmin'] } };
+  const find = (id) => (id ? User.findOne({ _id: id, ...ok }).select('name email role') : null);
+  return (await find(job.postedBy)) || find(job.company?.owner);
+}
+
+async function notifyQualified(appId) {
+  try {
+    const app = await Application.findById(appId)
+      .populate('candidate', 'name')
+      .populate({ path: 'job', select: 'title company postedBy testCutoff selectionSteps', populate: { path: 'company', select: 'name owner' } });
+    if (!app || !app.candidate || !app.job || !app.jobTest?.passed) return;
+    const to = await jobContact(app.job);
+    if (!to) return;
+    const area = to.role === 'superadmin' ? 'admin' : 'employer';
+    const mail = qualifiedApplicantEmail({
+      name: to.name, candidate: app.candidate.name, job: app.job.title, company: app.job.company?.name || 'Your company',
+      score: app.jobTest.score, cutoff: app.job.testCutoff ?? 60, appliedAt: app.createdAt, steps: app.job.selectionSteps,
+      link: `${siteUrl()}/${area}/jobs/${app.job._id}/applicants?applicant=${app._id}`
+    });
+    await sendMail({ to: to.email, ...mail });
+  } catch (e) {
+    if (process.env.NODE_ENV !== 'test') console.error('[notify] qualified applicant email not sent:', e.message);
+  }
+}
+
+module.exports = { notifyStatus, notifyQualified };

@@ -4,7 +4,7 @@ const { Job, Application, Company, User, TestAttempt } = require('../models');
 const { ah, HttpError, escapeRegex, toList } = require('../utils/http');
 const { optionalAuth, requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch, applyModeOf } = require('../utils/match');
-const { notifyStatus } = require('../utils/notify');
+const { notifyStatus, notifyQualified } = require('../utils/notify');
 const { closeOverdue } = require('../utils/attempts');
 const { isActive } = require('../utils/plans');
 const { hasJobTest, expectedQuestions } = require('../utils/jobAiTest');
@@ -198,6 +198,8 @@ router.post('/:id/apply', requireAuth, requireRole('candidate'), ah(async (req, 
     await app.save();
     notifyStatus(app._id);
   }
+  // Cleared the job's test: email the company with what to do next.
+  if (jobTest && jobTest.passed) notifyQualified(app._id);
   res.status(201).json({ application: app });
 }));
 

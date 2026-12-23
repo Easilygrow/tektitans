@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApi, useDebounced } from '../../api/hooks';
 import { api, download, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, usePaged, useToast } from '../../components/ui';
@@ -34,6 +34,16 @@ export default function Applicants({ admin = false }) {
   const [busy, setBusy] = useState(false);
   const [compose, setCompose] = useState(null); // applications being messaged
   const paged = usePaged(data?.items, { resetKey: `${id}${query}` });
+
+  // ?applicant=<id> (from the "new qualified applicant" email) opens that candidate once the list is in.
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('applicant');
+  useEffect(() => {
+    if (!openId || !data) return;
+    const found = data.items.find((a) => a._id === openId);
+    if (found) setView(found);
+    setParams({}, { replace: true });
+  }, [openId, data, setParams]);
 
   if (loading && !data) return <Spinner />;
   if (error && !data) return <ErrorBox error={error} onRetry={reload} />;
