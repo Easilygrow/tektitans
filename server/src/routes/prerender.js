@@ -82,7 +82,8 @@ function render(html, head, body) {
     .replace(/<div id="root">\s*<\/div>/, `<div id="root">${body}</div>`);
 }
 
-// Plain, readable version of the page. React replaces it as soon as the app starts.
+// Plain, readable version of the page. React replaces it as soon as the app starts; until then
+// client/index.html covers it (html.booting), so visitors do not see it unstyled.
 const NAV = `<nav aria-label="Main"><a href="/">${SITE_NAME}</a> · <a href="/jobs">Jobs</a> · <a href="/practice">Practice tests</a> · <a href="/employers">For companies</a> · <a href="/blog">Blog</a> · <a href="/register">Sign up free</a></nav>`;
 const wrap = (inner) => `<div class="ssr-page" style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,sans-serif;line-height:1.6">${NAV}<main>${inner}</main></div>`;
 

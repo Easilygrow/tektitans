@@ -11,6 +11,7 @@ const { expectedQuestions } = require('../utils/jobAiTest');
 const { findDomain, personalSkills } = require('../utils/domains');
 const { ensureSubjects } = require('../utils/aiTests');
 const { clean } = require('../utils/questions');
+const { liveJobs } = require('../utils/liveJobs');
 
 router.use(requireAuth, requireRole('candidate'));
 
@@ -40,7 +41,7 @@ router.get('/dashboard', ah(async (req, res) => {
     .populate({ path: 'job', select: 'title location workMode selectionSteps', populate: { path: 'company', select: 'name' } });
   const appliedIds = applications.map((a) => a.job && a.job._id).filter(Boolean);
 
-  const live = await Job.find({ status: 'approved', _id: { $nin: appliedIds }, $or: [{ deadline: null }, { deadline: { $exists: false } }, { deadline: { $gte: new Date() } }] })
+  const live = await Job.find({ ...liveJobs(), _id: { $nin: appliedIds } })
     .sort({ createdAt: -1 }).limit(200).populate('company', 'name type city');
   const recommended = live
     .map((j) => { const m = computeMatch(j, user); return { ...j.toObject(), match: m.match, qualifies: m.qualifies, saved: user.savedJobs.some((id) => String(id) === String(j._id)) }; })

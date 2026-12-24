@@ -1,4 +1,4 @@
-// Home page "Companies hiring on TekTitans" and "What our users say": the super admin picks what shows. Runs without MongoDB.
+// "Companies Associated with Us" and "What our users say": the super admin picks what shows. Runs without MongoDB.
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 const { test, beforeEach } = require('node:test');
@@ -17,7 +17,8 @@ let company; let saved; let tQuery; let aggMatch;
 User.findById = () => chain(() => admin);
 Company.findByIdAndUpdate = async (_id, u) => { Object.assign(company, u); return company; };
 Company.aggregate = async (p) => { aggMatch = p[0].$match; return [{ id: company._id, name: 'Sahyog Finance', industry: 'Banking', hasLogo: true }, { id: id(), name: 'Mitra Hub', hasLogo: false }]; };
-Job.find = () => chain(() => []);
+let jobQuery;
+Job.find = (q) => { jobQuery = q; return chain(() => []); };
 Job.aggregate = async () => [];
 Question.aggregate = async () => [];
 AiCatalog.findById = () => chain(() => null);
@@ -50,6 +51,23 @@ test('home data lists only chosen active companies and visible testimonials', as
   assert.equal(r.body.partners[0].hasLogo, undefined);
   assert.deepEqual(tQuery, { visible: true });
   assert.equal(r.body.testimonials[0].name, 'Priya');
+});
+
+test('partners list for the For Companies page uses the same chosen companies', async () => {
+  aggMatch = null;
+  const r = await request(app).get('/api/meta/partners');
+  assert.equal(r.status, 200);
+  assert.deepEqual(aggMatch, { showOnHome: true, status: 'active' });
+  assert.equal(r.body.partners[0].name, 'Sahyog Finance');
+  assert.equal(r.body.partners[0].logo, `/api/meta/companies/${company._id}/logo`);
+});
+
+test('home latest jobs keep a job through its last date', async () => {
+  await request(app).get('/api/meta/home');
+  const from = jobQuery.$or.find((c) => c.deadline?.$gte).deadline.$gte;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  assert.equal(jobQuery.status, 'approved');
+  assert.equal(from.getTime(), today.getTime());
 });
 
 test('testimonials: add needs text and name; visible alone toggles', async () => {

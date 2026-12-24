@@ -7,12 +7,13 @@ import { ErrorBox, Icon, useToast } from '../../components/ui';
 import { CheckYourEmail, ResendVerification } from '../../components/EmailVerify';
 
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const APPLICANTS_RX = /^\/(employer|admin)\/jobs\/[^/]+\/applicants/;
 
 export default function Auth({ mode }) {
   const isLogin = mode === 'login';
   const [params] = useSearchParams();
-  const [role, setRole] = useState(params.get('role') === 'employer' ? 'employer' : 'candidate');
   const loc = useLocation();
+  const [role, setRole] = useState(params.get('role') === 'employer' || loc.state?.from?.startsWith('/employer/') ? 'employer' : 'candidate');
   // Coming from the email link: the address is filled in and a note says it is verified.
   const [f, setF] = useState({ name: '', email: loc.state?.email || '', password: '', phone: '', companyName: '', companyWebsite: '' });
   const [error, setError] = useState(null);
@@ -53,11 +54,12 @@ export default function Auth({ mode }) {
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  // Back to the page that sent them to log in: candidates to any page, companies only to /plans (a promo link).
+  // Back to the page that sent them to log in: candidates to any page, companies only to /plans (a promo link)
+  // or a job's applicants (the button in the "new applicant" email).
   // New accounts complete their profile first.
   // A promo link (/plans?promo=CODE) is kept for the Plans page, even if the profile comes first.
   useEffect(() => { const m = /[?&]promo=([^&]+)/.exec(loc.state?.from || ''); if (m) sessionStorage.setItem('tt_promo', decodeURIComponent(m[1])); }, [loc.state]);
-  const goIn = (u) => { const from = loc.state?.from; const back = from && !u.profilePending && (u.role === 'candidate' || from.startsWith('/plans')); nav(back ? from : homeFor(u), { replace: true }); };
+  const goIn = (u) => { const from = loc.state?.from; const back = from && !u.profilePending && (u.role === 'candidate' || from.startsWith('/plans') || APPLICANTS_RX.test(from)); nav(back ? from : homeFor(u), { replace: true }); };
   const phone = f.phone ? `+91${f.phone.replace(/\D/g, '').slice(-10)}` : undefined;
 
   async function submit(e) {

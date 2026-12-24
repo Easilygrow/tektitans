@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, tokenStore } from './client';
+import { showApp } from '../boot';
 
 const AuthCtx = createContext(null);
 
@@ -15,6 +16,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+  // Show the page once we know who is signed in, so the Login / Sign Up header does not flash for signed-in users.
+  // A slow session check holds it for 3 s at most.
+  useEffect(() => {
+    if (ready) { showApp(); return undefined; }
+    const t = setTimeout(showApp, 3000);
+    return () => clearTimeout(t);
+  }, [ready]);
   useEffect(() => {
     const onLogout = () => setUser(null);
     window.addEventListener('portal:logout', onLogout);
