@@ -434,4 +434,37 @@ ${site}`;
   return { subject, text, html };
 }
 
-module.exports = { newApplicantEmail, jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };
+// Daily email to the main super admin: the message to paste in the WhatsApp channel.
+function whatsappDigestEmail({ name, message, count, included, link, channel }) {
+  const jobs = `${count} ${count === 1 ? 'job' : 'jobs'}`;
+  const subject = `${jobs} to post on your WhatsApp channel | ${BRAND}`;
+  const more = count > included ? `This message has the newest ${included}. The others come next, after you post it from the admin page.` : '';
+  const intro = `${count === 1 ? '1 live job is' : `${count} live jobs are`} not on your WhatsApp channel yet. Copy this message and paste it in the channel, or post it from the admin page.`;
+  const text = `Hi ${name},
+
+${intro}${more ? ` ${more}` : ''}
+
+----------
+${message}
+----------
+
+Open the admin page: ${link}
+Open the channel: ${channel}
+
+Team ${BRAND}`;
+  const html = layout({
+    preheader: `${jobs} not on your WhatsApp channel yet. The message is ready.`,
+    body: `${p(`Hi ${esc(name)},`)}
+      ${p(esc(intro))}
+      ${more ? muted(esc(more)) : ''}
+      <div style="margin:4px 0 20px;padding:16px;border:1px solid ${C.line};border-radius:10px;background:#fafbfc;font-size:14px;line-height:1.6;color:${C.ink};word-break:break-word;">${esc(message).replace(/\n/g, '<br>')}</div>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr>
+        <td style="border-radius:10px;background:${C.accent};">
+          <a href="${esc(link)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Open WhatsApp sharing</a>
+        </td></tr></table>`,
+    team: `Team ${BRAND}`
+  });
+  return { subject, text, html };
+}
+
+module.exports = { whatsappDigestEmail, newApplicantEmail, jobAlertEmail, loginOtpEmail, resetOtpEmail, loginAlertEmail, verifyEmail, promoEmail, applicationStatusEmail, readAgent, siteUrl };

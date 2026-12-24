@@ -2194,3 +2194,7 @@ a.cd-kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .share-links__text code { font-size: 13px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-links__count { font-size: 14px; color: var(--ink-muted); white-space: nowrap; }
 @media (max-width: 640px) { .share-links__form { flex-direction: column; } .share-links__list li { flex-wrap: wrap; } }
+
+/* Admin: WhatsApp sharing */
+.wa-digest { display: flex; flex-direction: column; gap: var(--space-4); margin-bottom: var(--space-6); padding: var(--space-6); }
+.wa-text { min-height: 300px; font-size: 14px; line-height: 1.55; }

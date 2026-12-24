@@ -17,6 +17,8 @@ const { parseCSV, toCSV } = require('../utils/csv');
 const { generateQuestions } = require('../utils/ai');
 const { sendMail } = require('../utils/mail');
 const { promoEmail } = require('../utils/emails');
+const whatsapp = require('../utils/whatsapp');
+const { liveJobs } = require('../utils/liveJobs');
 
 router.use(requireAuth, requireRole('superadmin'), guard(adminRules));
 
@@ -1057,6 +1059,43 @@ router.get('/subscriptions', ah(async (req, res) => {
     SubscriptionLog.countDocuments(filter)
   ]);
   res.json({ items, total, page: p, pages: Math.max(1, Math.ceil(total / l)) });
+}));
+
+// ---------- WhatsApp channel ----------
+// The messages are written here; the super admin pastes them in the channel (see utils/whatsapp.js).
+const forWhatsapp = (j) => ({ _id: j._id, title: j.title, company: j.company?.name || '', location: j.location, liveAt: j.alertsFrom || j.createdAt, sharedAt: j.whatsappSharedAt || null, message: whatsapp.jobMessage(j) });
+
+// GET /api/admin/whatsapp — live jobs not posted yet, one message with the newest of them, and the last posted jobs
+router.get('/whatsapp', ah(async (_req, res) => {
+  const [jobs, total, shared] = await Promise.all([
+    whatsapp.waitingJobs(100),
+    Job.countDocuments(whatsapp.waiting()),
+    Job.find({ ...liveJobs(), whatsappSharedAt: { $ne: null } }).sort({ whatsappSharedAt: -1 }).limit(50).select(whatsapp.FIELDS).populate('company', 'name').lean()
+  ]);
+  const inDigest = jobs.slice(0, whatsapp.DIGEST_MAX);
+  res.json({
+    channel: whatsapp.CHANNEL_URL, total,
+    digest: { message: whatsapp.digestMessage(inDigest), ids: inDigest.map((j) => j._id) },
+    waiting: jobs.map(forWhatsapp), shared: shared.map(forWhatsapp)
+  });
+}));
+
+// GET /api/admin/whatsapp/jobs/:id — the message for one live job (share button on Job approvals)
+router.get('/whatsapp/jobs/:id', ah(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Job not found');
+  const j = await Job.findOne({ _id: req.params.id, ...liveJobs() }).select(whatsapp.FIELDS).populate('company', 'name').lean();
+  if (!j) throw new HttpError(404, 'This job is not live now, so it cannot be shared');
+  res.json({ channel: whatsapp.CHANNEL_URL, job: forWhatsapp(j) });
+}));
+
+// POST /api/admin/whatsapp/shared { ids, shared } — mark jobs as posted on the channel, or put them back
+router.post('/whatsapp/shared', ah(async (req, res) => {
+  const { ids, shared } = req.body || {};
+  const list = (Array.isArray(ids) ? ids : []).filter((id) => mongoose.isValidObjectId(id)).slice(0, 100);
+  if (!list.length || typeof shared !== 'boolean') throw new HttpError(400, 'Choose at least one job');
+  // No timestamps: sharing is not an edit of the job (the sitemap reads updatedAt).
+  const r = await Job.updateMany({ _id: { $in: list } }, shared ? { $set: { whatsappSharedAt: new Date() } } : { $unset: { whatsappSharedAt: 1 } }, { timestamps: false });
+  res.json({ updated: r.modifiedCount || 0 });
 }));
 
 // ---------- testimonials (home page "What our users say") ----------

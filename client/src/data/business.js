@@ -17,7 +17,8 @@ export const SOCIAL = {
   Facebook: 'https://www.facebook.com/profile.php?id=61597046832346',
   Instagram: 'https://www.instagram.com/tektitans_official',
   LinkedIn: 'https://www.linkedin.com/company/tektitans/',
-  X: 'https://x.com/tektitans_'
+  X: 'https://x.com/tektitans_',
+  'WhatsApp channel': 'https://whatsapp.com/channel/0029VbE6iTkEquiSifY6ab3P'
 };
 
 // Launch offer shown on the For Companies page. Set to null to hide it.

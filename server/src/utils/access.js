@@ -33,7 +33,7 @@ const adminRules = (req) => {
   const s = seg(req.path); const read = req.method === 'GET';
   if (s === 'roles') return read ? ['users'] : 'owner';
   if (s === 'stats') return ['dashboard'];
-  if (s === 'jobs' || s === 'portal') return ['jobs'];
+  if (s === 'jobs' || s === 'portal' || s === 'whatsapp') return ['jobs'];
   if (s === 'companies') return ['companies'];
   if (s === 'users' || s === 'admins') return ['users'];
   if (s === 'skills') return ['skills'];

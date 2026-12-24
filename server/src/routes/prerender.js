@@ -116,7 +116,7 @@ const FAQS = [
 
 // Keep in step with client/src/data/business.js.
 const CONTACT_EMAIL = 'info@tektitans.in';
-const SOCIAL = ['https://www.facebook.com/profile.php?id=61597046832346', 'https://www.instagram.com/tektitans_official', 'https://www.linkedin.com/company/tektitans/', 'https://x.com/tektitans_'];
+const SOCIAL = ['https://www.facebook.com/profile.php?id=61597046832346', 'https://www.instagram.com/tektitans_official', 'https://www.linkedin.com/company/tektitans/', 'https://x.com/tektitans_', 'https://whatsapp.com/channel/0029VbE6iTkEquiSifY6ab3P'];
 
 // Keep in step with client/src/components/WhyUs.jsx (WHY_COMPANY).
 const WHY_COMPANY = ['Scores, not keyword resumes', 'Shortlist in hours, not weeks', 'For every experience level', 'Your own test questions', 'Free to start, fair pricing', 'Verified, spam-free jobs'];
