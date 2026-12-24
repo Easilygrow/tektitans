@@ -48,6 +48,7 @@ import AdminSubjects from './pages/admin/Subjects';
 import AdminTopics from './pages/admin/Topics';
 import AdminRoles from './pages/admin/Roles';
 import AdminPlans from './pages/admin/Plans';
+import AdminWhatsapp from './pages/admin/Whatsapp';
 import AdminTestimonials from './pages/admin/Testimonials';
 import Team from './pages/employer/Team';
 import Plans from './pages/public/Plans';
@@ -75,6 +76,7 @@ const employerNav = [
 const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: 'chart', end: true, key: 'dashboard' },
   { to: '/admin/jobs', label: 'Job approvals', icon: 'briefcase', key: 'jobs' },
+  { to: '/admin/whatsapp', label: 'WhatsApp sharing', icon: 'share', key: 'jobs' },
   { to: '/admin/companies', label: 'Employer verification', icon: 'shield', key: 'companies' },
   { to: '/admin/skills', label: 'Verified skills', icon: 'badge', key: 'skills' },
   { to: '/admin/plans', label: 'Plans & pricing', icon: 'rupee', key: 'plans' },
@@ -160,6 +162,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <Route path="/admin/jobs" element={<AdminJobs />} />
                 <Route path="/admin/jobs/new" element={<JobForm admin />} />
                 <Route path="/admin/jobs/:id/applicants" element={<Applicants admin />} />
+                <Route path="/admin/whatsapp" element={<AdminWhatsapp />} />
                 <Route path="/admin/companies" element={<AdminCompanies />} />
                 <Route path="/admin/users" element={<AdminUsers />} />
                 <Route path="/admin/questions" element={<QuestionBank />} />

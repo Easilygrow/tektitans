@@ -266,6 +266,9 @@ const jobSchema = new Schema(
     alertsFrom: Date,
     alertsEarlyAt: Date,
     alertsLateAt: Date,
+    // WhatsApp channel: when the super admin posted the job there, and when the daily email listed it. See utils/whatsapp.js.
+    whatsappSharedAt: Date,
+    whatsappMailedAt: Date,
     aiWrittenAt: Date, // first save that used AI writing on the job form
     plan: { type: String, enum: ['basic', 'standard', 'featured'], default: 'basic' }, // featured: 1 year company plan, shown first
     featuredUntil: Date, // when the company's 1 year plan ends; then the job goes back to basic (utils/featuredJobs.js)
