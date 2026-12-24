@@ -4,6 +4,7 @@ import { useApi } from '../../api/hooks';
 import { api, qs } from '../../api/client';
 import { Empty, ErrorBox, Icon, Modal, Pager, Spinner, Status, useToast } from '../../components/ui';
 import { ctcRange, date } from '../../utils';
+import ShareJob from '../../components/ShareJob';
 
 const JOB_STATUSES = [['', 'All statuses'], ['approved', 'Live'], ['pending', 'Pending'], ['rejected', 'Rejected'], ['closed', 'Closed']];
 const APPLY_LABEL ={ direct: 'Direct', test: 'Skill test', external: 'Company site' };
@@ -28,6 +29,7 @@ export default function AdminJobs() {
   const toast = useToast();
   const [reject, setReject] = useState(null);
   const [open, setOpen] = useState(null);
+  const [share, setShare] = useState(null);
 
   async function review(job, action, note) {
     try { await api(`/admin/jobs/${job._id}/review`, { method: 'POST', body: { action, note } }); toast(action === 'approve' ? 'Job approved and live' : 'Job rejected'); setReject(null); reload(); }
@@ -70,6 +72,7 @@ export default function AdminJobs() {
                 <td><Status value={j.status} /></td>
                 <td className="dt__actions"><div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
                   <Link className="icon-btn" title="View applicants" aria-label={`View applicants for ${j.title}`} to={`/admin/jobs/${j._id}/applicants`}><Icon name="users" size={18} /></Link>
+                  {j.status === 'approved' && <button className="icon-btn" title={j.whatsappSharedAt ? 'Share on WhatsApp again' : 'Share on WhatsApp'} aria-label={`Share ${j.title} on WhatsApp`} onClick={() => setShare(j._id)}><Icon name="share" size={18} /></button>}
                   {j.status !== 'approved' && j.status !== 'closed' && <button className="icon-btn" title="Approve" aria-label={`Approve ${j.title}`} style={{ color: 'var(--accent)' }} onClick={() => review(j, 'approve')}><Icon name="check" size={18} /></button>}
                   {j.status !== 'rejected' && j.status !== 'closed' && <button className="icon-btn" title="Reject" aria-label={`Reject ${j.title}`} style={{ color: 'var(--danger)' }} onClick={() => setReject({ job: j, note: '' })}><Icon name="close" size={18} /></button>}
                 </div></td>
@@ -79,6 +82,7 @@ export default function AdminJobs() {
         )}
         {data && <Pager page={data.page} total={data.total} limit={limit} onPage={(n) => go({ page: String(n) })} onLimit={(n) => go({ limit: String(n) })} />}
       </section>
+      {share && <ShareJob id={share} onClose={() => setShare(null)} onShared={() => { setShare(null); reload(); }} />}
       {reject && (
         <Modal title="Reject job" onClose={() => setReject(null)} footer={<><button className="pw-btn pw-btn--secondary" onClick={() => setReject(null)}>Cancel</button><button className="pw-btn pw-btn--primary" disabled={!reject.note.trim()} onClick={() => review(reject.job, 'reject', reject.note.trim())}>Reject job</button></>}>
           <p className="pw-support">{reject.job.title} · {reject.job.company?.name}</p>
