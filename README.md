@@ -13,13 +13,14 @@ already in the HTML (`server/src/routes/prerender.js`):
 |---|---|
 | `/` | Home copy, latest 6 jobs |
 | `/jobs` | Latest 50 live jobs with links |
-| `/jobs/<slug>-<id>` | Job title, company, details, `JobPosting` JSON-LD. Old `/jobs/<id>` links get a 301 to the keyword URL; missing jobs return 404 |
+| `/jobs/<slug>-<id>` | Job title, company, details, `JobPosting` JSON-LD. Old `/jobs/<id>` links get a 301 to the keyword URL; missing jobs return 404; jobs past their last date are `noindex` without `JobPosting` |
 | `/practice`, `/employers`, `/register` | Page copy |
 | `/about`, `/contact`, `/privacy`, `/terms`, `/refund-policy` | Short summary of the page (full text is in `client/src/pages/info`) |
 | `/faq`, `/blog`, `/blog/<slug>` | Full FAQ and article text from `content/` (shared with the React app), FAQPage / BlogPosting JSON-LD |
 | `/pricing` | Plans and prices from the database |
 
 Job URLs look like `/jobs/react-developer-acme-noida-6b13cc84bfe74919800dba2d`.
+The `JobPosting` data is built in one place, `server/src/utils/jobPosting.js`, and also sent by `GET /api/jobs/:id` for the React page.
 `jobPath()` in `client/src/utils.js` and `server/src/utils/seo.js` must build the same path.
 
 ### nginx (one-time, on the server)

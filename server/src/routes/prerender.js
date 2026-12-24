@@ -15,7 +15,8 @@ const router = require('express').Router();
 const mongoose = require('mongoose');
 const { Job } = require('../models');
 const { ah } = require('../utils/http');
-const { siteUrl, jobPath, idFromParam, ctcRange, expRange, jobPostingLd } = require('../utils/seo');
+const { siteUrl, jobPath, idFromParam, ctcRange, expRange, jobPostingFor } = require('../utils/seo');
+const { isExpired, descriptionHtml } = require('../utils/jobPosting');
 const { listPlans } = require('../utils/plans');
 
 const SITE_NAME = 'TekTitans';
@@ -265,7 +266,7 @@ router.get('/jobs/:param', ah(async (req, res, next) => {
   if (!html) return next();
   const id = idFromParam(req.params.param);
   const job = id && mongoose.isValidObjectId(id)
-    ? await Job.findById(id).populate('company', 'name website').lean()
+    ? await Job.findById(id).populate('company', 'name website city state').lean()
     : null;
   // Missing or not public: a real 404 for crawlers; the app still shows its own "not found" (or the job, to its employer).
   if (!job || job.status !== 'approved') {
@@ -279,20 +280,18 @@ router.get('/jobs/:param', ah(async (req, res, next) => {
   }
   const company = job.company?.name || 'Company';
   const facts = [job.location, expRange(job), ctcRange(job)].filter(Boolean).join(' · ');
-  const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  // Past its last date: the page still opens from old links, but leaves search results and Google Jobs.
+  const expired = isExpired(job);
   const body = `<p><a href="/jobs">Back to jobs</a></p><h1>${esc(job.title)}</h1><p>${esc(company)} · ${esc(facts)}</p>
-${job.skills?.length ? `<p>Skills: ${esc(job.skills.join(', '))}</p>` : ''}
-<h2>About the role</h2><p>${esc(job.description)}</p>
-${job.responsibilities?.length ? `<h2>What you’ll do</h2>${list(job.responsibilities)}` : ''}
-${job.requirements?.length ? `<h2>What we’re looking for</h2>${list(job.requirements)}` : ''}
-${job.eligibility ? `<p><strong>Eligibility:</strong> ${esc(job.eligibility)}</p>` : ''}
-<p><a href="/register">Sign up free to apply</a></p>`;
+${descriptionHtml(job)}
+${expired ? '<p>This job is no longer accepting applications.</p>' : '<p><a href="/register">Sign up free to apply</a></p>'}`;
   send(res, render(html, headTags({
     path: canonical,
     type: 'article',
     title: `${job.title} at ${company}${job.location ? `, ${job.location}` : ''}`,
     desc: `${job.title} at ${company}. ${facts}. ${job.description || ''}`,
-    jsonLd: jobPostingLd(job, siteUrl() + canonical)
+    noindex: expired,
+    jsonLd: await jobPostingFor(job)
   }), wrap(body)));
 }));
 
